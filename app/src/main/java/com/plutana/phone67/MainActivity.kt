@@ -152,7 +152,7 @@ class MainActivity : Activity() {
         addCard(root) {
             addHeading(this, "Touch permission", "Android requires you to explicitly enable this service. It does not read screen text or window contents.")
             val restrictedGuide = TextView(this@MainActivity).apply {
-                text = "If Android says “App was denied access” or “Controlled by Restricted Setting”:\n1. Open this app's App info.\n2. Tap ⋮ in the top-right.\n3. Choose Allow restricted settings and authenticate.\n4. Return to Accessibility → Installed apps → 67_phone drag control and enable it."
+                text = "Why Android blocks this: Google classifies APKs installed from a browser or local file as sideloaded. Accessibility is a sensitive setting, so Android may gray out its switch until you explicitly approve this app.\n\nTo approve it (Android 13+):\n1. Tap Open 67_phone app settings below.\n2. On App info, open the More menu (⋮) if your phone shows it.\n3. Tap Allow restricted settings and confirm your screen lock.\n4. Return to Settings → Accessibility → Installed apps → 67_phone drag control and turn it on.\n\nIf the More menu or Allow restricted settings is missing, this app cannot unlock it itself. Do not use ADB tricks or disable phone security. The supported long-term distribution route is installation from a recognized app store, such as Google Play, after the app is approved there."
                 textSize = 13f
                 setTextColor(Color.rgb(67, 89, 108))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
@@ -222,7 +222,7 @@ class MainActivity : Activity() {
                         MotionEvent.ACTION_DOWN -> {
                             val accessibility = GestureAccessibilityService.instance
                             if (accessibility == null) {
-                                showStatus("Touch service is off", "Enable 67_phone drag control in Accessibility settings. If Android blocks it, allow restricted settings from this app's App info.")
+                                showStatus("Touch service is off", "Android has not connected the drag service. Open the Touch permission card and follow the restricted-settings steps; the app cannot enable this sensitive permission automatically.")
                                 try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
                             } else {
                                 val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
@@ -407,7 +407,7 @@ class MainActivity : Activity() {
         val view = root.findViewWithTag<TextView>("gesture_service_status") ?: return
         val connected = GestureAccessibilityService.instance != null
         view.text = if (connected) "● Gesture service connected — HOLD can drag on screen."
-            else "○ Gesture service not connected — enable 67_phone drag control below. Android may require Allow restricted settings."
+            else "○ Gesture service not connected. If its switch is gray, use the App info instructions above; this app cannot grant the restricted setting for you."
         view.setTextColor(if (connected) Color.rgb(35, 117, 91) else Color.rgb(137, 89, 45))
     }
 
