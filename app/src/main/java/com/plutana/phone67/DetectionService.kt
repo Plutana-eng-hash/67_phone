@@ -263,7 +263,7 @@ class DetectionService : Service() {
             pointPrefs.getFloat("move_x", .5f),
             pointPrefs.getFloat("move_y", .5f)
         )
-        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true))
+        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true), fpsVisible = pointPrefs.getBoolean("show_fps", true))
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
 
@@ -386,7 +386,7 @@ class DetectionService : Service() {
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
-        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true))
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true))
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
         holdControlParams?.let { lp ->
@@ -469,7 +469,8 @@ class DetectionService : Service() {
             prefs.getBoolean("show_markers", true),
             prefs.getBoolean("show_boxes", false),
             prefs.getBoolean("show_skeleton", true),
-            poses
+            poses,
+            prefs.getBoolean("show_fps", true)
         )
         val bestPose = poses.maxByOrNull { it.confidence }
         if (bestPose == null) {
@@ -484,6 +485,8 @@ class DetectionService : Service() {
             }
             return
         }
+        if (!prefs.getBoolean("track_person", true)) return
+
         val torsoIndices = intArrayOf(5, 6, 11, 12)
         val torso = torsoIndices.mapNotNull { index ->
             bestPose.points.getOrNull(index)?.takeIf { it.confidence >= .20f }
