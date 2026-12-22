@@ -23,7 +23,7 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var poses: List<DetectedPose> = emptyList()
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(91, 225, 190); strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(91, 225, 190); style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
     }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; style = Paint.Style.FILL
