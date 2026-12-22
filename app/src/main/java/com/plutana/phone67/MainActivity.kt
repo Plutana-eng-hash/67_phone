@@ -455,7 +455,10 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-tflite"))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/octet-stream", "application/x-tflite",
+                "application/zip", "application/x-pytorch"
+            ))
         }
         startActivityForResult(intent, modelRequest)
     }
@@ -464,7 +467,13 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
         val name = prefs.getString("selected_name", null)
         val path = prefs.getString("selected_tflite", null)
-        modelStatus.text = if (name == null) "Active: built-in MoveNet MultiPose Lightning" else if (path != null) "Selected: $name (TFLite engine)" else "Imported: $name — not executable without a matching runtime adapter. Built-in MoveNet remains active."
+        modelStatus.text = if (name == null) "Active: built-in MoveNet MultiPose Lightning" else if (path != null) "Selected: $name (TFLite engine)" else {
+            when (name.substringAfterLast('.', "").lowercase()) {
+                "pt" -> "Imported: $name — PyTorch file stored locally; requires a compatible TorchScript/runtime adapter. Built-in MoveNet remains active."
+                "pth" -> "Imported: $name — PyTorch weights stored locally; requires the original architecture and export. Built-in MoveNet remains active."
+                else -> "Imported: $name — stored locally; a matching runtime adapter is required. Built-in MoveNet remains active."
+            }
+        }
     }
 
     private fun displayName(uri: Uri): String {
@@ -478,22 +487,42 @@ class MainActivity : Activity() {
     private fun importModel(uri: Uri) {
         try {
             val name = displayName(uri)
-            if (!name.endsWith(".tflite", true)) {
-                modelStatus.text = "Only compatible .tflite models can be selected for the built-in inference engine."
+            val extension = name.substringAfterLast('.', "").lowercase()
+            if (extension !in setOf("tflite", "pt", "pth")) {
+                modelStatus.text = "Supported imports: .tflite, .pt, and .pth."
                 return
             }
-            val dir = File(filesDir, "models").apply { mkdirs() }
+            val dir = File(filesDir, "models").apply { if (!exists() && !mkdirs()) error("Cannot create model storage") }
             val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val target = File(dir, safeName)
+            var copied = 0L
             contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output) }
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        copied += count
+                        if (copied > 500L * 1024L * 1024L) error("Model exceeds the 500 MB import limit")
+                        output.write(buffer, 0, count)
+                    }
+                }
             } ?: throw IllegalStateException("Could not read selected file")
-            getSharedPreferences("models", MODE_PRIVATE).edit()
+            if (copied == 0L) {
+                target.delete()
+                error("The selected model file is empty")
+            }
+            val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
                 .putString("selected_name", safeName)
-                .putString("selected_tflite", target.absolutePath)
-                .apply()
+            if (extension == "tflite") prefs.putString("selected_tflite", target.absolutePath)
+            else prefs.remove("selected_tflite")
+            prefs.apply()
             refreshModelStatus()
-            showStatus("Model selected", "The model will be validated when detection starts.")
+            when (extension) {
+                "pt" -> showStatus("PyTorch file imported", "Saved locally. TorchScript files still need a compatible Android runtime and model adapter; training checkpoints need their original architecture and export.")
+                "pth" -> showStatus("PyTorch weights imported", "Saved locally. A .pth state dictionary needs its exact model architecture and an Android-compatible export.")
+                else -> showStatus("Model selected", "The model will be validated when detection starts.")
+            }
         } catch (e: Exception) {
             modelStatus.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
         }
