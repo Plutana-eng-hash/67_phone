@@ -261,13 +261,12 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Controller movement", "Xbox, PlayStation DualSense (PS5), and DualShock 4 (PS4). Hold LT/L2 and move the left stick.")
-            addView(createMiniToggle("CONTROLLER MODE", "controller_enabled", true))
+            addHeading(this, "Controller passthrough", "Xbox, PlayStation DualSense (PS5), and DualShock 4 (PS4).")
             addView(TextView(this@MainActivity).apply {
-                text = "Hold the left trigger to place a virtual touch at the exact screen center. Move the left stick to move that touch within an 18% screen-radius circle. Release LT/L2 to lift the touch. A 16% dead zone filters stick drift. Background analog input requires Android 14 or newer. While enabled, joystick motion events are routed to 67_phone for touch conversion; turn controller mode off to restore normal gamepad joystick input."
+                text = "Controller inputs now pass directly to Android and compatible games. The physical left and right sticks, triggers, bumpers, D-pad, and face buttons are not captured, remapped, or converted into touchscreen movement by 67_phone. Screen detection and the separate on-screen HOLD drag continue to work independently. Connect your controller through Android Bluetooth or USB settings, then use the game's controller settings."
                 textSize = 12f
                 setTextColor(Color.rgb(160, 160, 160))
-                setPadding(0, dp(10), 0, 0)
+                setPadding(0, dp(4), 0, 0)
             })
         }
 
