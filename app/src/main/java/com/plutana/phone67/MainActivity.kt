@@ -116,10 +116,12 @@ class MainActivity : Activity() {
                             val metrics = DisplayMetrics()
                             @Suppress("DEPRECATION")
                             (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+                            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
+                            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
                             val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-                            val sy = prefs.getFloat("drag_y", .72f) * metrics.heightPixels
+                            val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
                             val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-                            val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
+                            val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
                             if (!prefs.getBoolean("move_valid", false)) {
                                 status.text = "No detected wrist yet. Start screen detection and wait for a person to be detected."
                             } else {
@@ -200,6 +202,7 @@ class MainActivity : Activity() {
     }
 
     private fun startCapture() {
+        getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             status.text = "Allow display over other apps, then tap Start screen detection again."
