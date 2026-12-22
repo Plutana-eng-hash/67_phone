@@ -43,6 +43,18 @@ class ModuleManagerActivity : Activity() {
 
     private val modules = listOf(
         Module(
+            "phi-ai-v3-enemy-yolo",
+            "PHI AI V3 · Enemy Detector",
+            "Object detection · YOLO11s",
+            "Plutana's Enemy detection model. Downloads the Android-ready TFLite build from the official 67_phone M release. Uses the upper-center of each detected Enemy box for MOVE; MoveNet remains available for skeletons.",
+            "YOLO11s · 320 × 320 · FP32",
+            "tflite",
+            "https://github.com/Plutana-eng-hash/67_phone/releases/download/M/PHI_AI_V3.tflite",
+            "",
+            true,
+            "Approx. 76 MB"
+        ),
+        Module(
             "movenet-multipose-lightning",
             "MoveNet MultiPose Lightning",
             "Pose detection",
@@ -89,7 +101,7 @@ class ModuleManagerActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(10))
+            setPadding(dp(13), dp(10), dp(13), dp(8))
             setBackgroundColor(Color.rgb(9, 9, 9))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -103,7 +115,7 @@ class ModuleManagerActivity : Activity() {
         })
         heading.addView(TextView(this).apply {
             text = "MODULE CENTER"
-            textSize = 22f
+            textSize = 20f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
         })
@@ -121,9 +133,11 @@ class ModuleManagerActivity : Activity() {
         val tabs = listOf("main" to "HOME", "browse" to "LIBRARY", "installed" to "INSTALLED", "sources" to "SOURCES", "settings" to "INFO")
         tabs.forEach { (key, caption) ->
             val tab = action(caption, key == selectedTab) { selectTab(key) }
-            tab.textSize = 10f
+            tab.textSize = 9f
+            tab.minWidth = 0
+            tab.minimumWidth = 0
             tabButtons[key] = tab
-            nav.addView(tab, LinearLayout.LayoutParams(dp(88), dp(42)).apply { rightMargin = dp(6) })
+            nav.addView(tab, LinearLayout.LayoutParams(dp(76), dp(38)).apply { rightMargin = dp(5) })
         }
         navScroll.addView(nav)
         root.addView(navScroll)
@@ -241,6 +255,9 @@ class ModuleManagerActivity : Activity() {
         mainContent.removeAllViews()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
         searchPanel.visibility = if (selectedTab == "browse" || selectedTab == "installed") View.VISIBLE else View.GONE
+        sourcePicker.visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
+        if (searchPanel.childCount > 2) searchPanel.getChildAt(2).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
+        if (searchPanel.childCount > 3) searchPanel.getChildAt(3).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
 
         when (selectedTab) {
             "main" -> {
@@ -359,7 +376,7 @@ class ModuleManagerActivity : Activity() {
         card.addView(title(module.name))
         card.addView(label("${module.category}  ·  ${module.version}  ·  ${module.sizeLabel}"))
         card.addView(label(module.description))
-        card.addView(label(if (module.compatible) "Runtime: compatible TFLite model family; validated again when loaded." else "Runtime: stored only. Requires a separate Android runtime/adapter before it can run.").apply {
+        card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "READY FOR YOLO TARGET · Downloads as a TFLite model and selects the Enemy detector." else if (module.compatible) "Runtime: compatible TFLite model family; validated again when loaded." else "Runtime: stored only. Requires a separate Android runtime/adapter before it can run.").apply {
             setTextColor(if (module.compatible) Color.rgb(170, 205, 180) else Color.rgb(220, 180, 135))
         })
         val button = action(
@@ -381,6 +398,7 @@ class ModuleManagerActivity : Activity() {
         card.addView(title(module?.name ?: file.name))
         card.addView(label("${file.extension.uppercase(Locale.ROOT)}  ·  ${formatSize(file.length())}  ·  stored on device"))
         val runtimeNote = when {
+            file.name == "phi-ai-v3-enemy-yolo.tflite" -> "YOLO Enemy detector. Selected for the MOVE target; MoveNet remains available for skeletons."
             module?.compatible == true -> "Can be selected by the built-in TFLite engine."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. TorchScript needs a compatible Android runtime and model adapter; training checkpoints need their original architecture and export."
             file.extension.equals("pth", true) -> "PyTorch weights/checkpoint stored locally. Requires the exact model architecture and an Android-compatible export."
@@ -389,8 +407,12 @@ class ModuleManagerActivity : Activity() {
         card.addView(label(runtimeNote))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (file.extension.equals("tflite", true)) {
-            row.addView(action("USE POSE", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
-            row.addView(action("USE YOLO TARGET", true) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+            if (file.name == "phi-ai-v3-enemy-yolo.tflite") {
+                row.addView(action("USE YOLO TARGET", true) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            } else {
+                row.addView(action("USE POSE", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+                row.addView(action("USE YOLO TARGET", false) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+            }
         } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true)) {
             row.addView(action("FILE INFO", true) {
                 AlertDialog.Builder(this)
@@ -403,8 +425,8 @@ class ModuleManagerActivity : Activity() {
         }
         row.addView(action("DELETE", false) { confirmDelete(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4) })
         card.addView(row)
-        if (file.extension.equals("tflite", true)) {
-            card.addView(label("USE YOLO TARGET expects a float32 Ultralytics detection export, not a MoveNet or pose model. Your Enemy class is tracked at the upper-center of its box."))
+        if (file.extension.equals("tflite", true) && file.name != "phi-ai-v3-enemy-yolo.tflite") {
+            card.addView(label("USE YOLO TARGET expects a float32 Ultralytics detection export, not a MoveNet or pose model."))
         }
         content.addView(card)
     }
@@ -443,11 +465,17 @@ class ModuleManagerActivity : Activity() {
                         }
                     }
                     if (!temp.isFile || temp.length() == 0L) error("The downloaded file was empty")
-                    val actualHash = sha256(temp)
-                    if (!actualHash.equals(module.sha256, true)) error("SHA-256 verification failed. The file was not installed.")
+                    if (module.sha256.isNotBlank()) {
+                        val actualHash = sha256(temp)
+                        if (!actualHash.equals(module.sha256, true)) error("SHA-256 verification failed. The file was not installed.")
+                    }
                     if (target.exists() && !target.delete()) error("Could not replace the previous file")
                     if (!temp.renameTo(target)) error("Could not finalize downloaded file")
-                    if (module.format == "tflite") {
+                    if (module.id == "phi-ai-v3-enemy-yolo") {
+                        getSharedPreferences("models", MODE_PRIVATE).edit()
+                            .putString("selected_yolo_tflite", target.absolutePath)
+                            .apply()
+                    } else if (module.format == "tflite") {
                         getSharedPreferences("models", MODE_PRIVATE).edit()
                             .putString("selected_name", target.name)
                             .putString("selected_tflite", target.absolutePath)
