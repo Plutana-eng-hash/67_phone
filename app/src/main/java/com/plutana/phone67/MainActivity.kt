@@ -159,6 +159,13 @@ class MainActivity : Activity() {
                 background = rounded(Color.rgb(239, 246, 251), dp(14))
             }
             addView(restrictedGuide)
+            addView(TextView(this@MainActivity).apply {
+                tag = "gesture_service_status"
+                textSize = 12f
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = rounded(Color.rgb(239, 246, 251), dp(12))
+                setTextColor(Color.rgb(67, 89, 108))
+            })
             addActionButton(this, "Open 67_phone app settings", false) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
@@ -216,6 +223,7 @@ class MainActivity : Activity() {
                             val accessibility = GestureAccessibilityService.instance
                             if (accessibility == null) {
                                 showStatus("Touch service is off", "Enable 67_phone drag control in Accessibility settings. If Android blocks it, allow restricted settings from this app's App info.")
+                                try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
                             } else {
                                 val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                                 if (!prefs.getBoolean("move_valid", false)) {
@@ -386,6 +394,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshGestureStatus() {
+        if (!::root.isInitialized) return
+        val view = root.findViewWithTag<TextView>("gesture_service_status") ?: return
+        val connected = GestureAccessibilityService.instance != null
+        view.text = if (connected) "● Gesture service connected — HOLD can drag on screen."
+            else "○ Gesture service not connected — enable 67_phone drag control below. Android may require Allow restricted settings."
+        view.setTextColor(if (connected) Color.rgb(35, 117, 91) else Color.rgb(137, 89, 45))
+    }
+
     private fun refreshDebugOutput() {
         if (!::root.isInitialized) return
         val terminal = root.findViewWithTag<TextView>("debug_terminal") ?: return
@@ -507,6 +524,7 @@ class MainActivity : Activity() {
         super.onResume()
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
+        refreshGestureStatus()
         if (::pointPreview.isInitialized) {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
