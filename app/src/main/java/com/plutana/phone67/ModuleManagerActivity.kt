@@ -389,7 +389,8 @@ class ModuleManagerActivity : Activity() {
         card.addView(label(runtimeNote))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (file.extension.equals("tflite", true)) {
-            row.addView(action("USE MODEL", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            row.addView(action("USE POSE", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            row.addView(action("USE YOLO TARGET", true) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
         } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true)) {
             row.addView(action("FILE INFO", true) {
                 AlertDialog.Builder(this)
@@ -400,8 +401,11 @@ class ModuleManagerActivity : Activity() {
                     .setPositiveButton("OK", null).show()
             }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
         }
-        row.addView(action("DELETE", false) { confirmDelete(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+        row.addView(action("DELETE", false) { confirmDelete(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4) })
         card.addView(row)
+        if (file.extension.equals("tflite", true)) {
+            card.addView(label("USE YOLO TARGET expects a float32 Ultralytics detection export, not a MoveNet or pose model. Your Enemy class is tracked at the upper-center of its box."))
+        }
         content.addView(card)
     }
 
@@ -476,6 +480,13 @@ class ModuleManagerActivity : Activity() {
         android.widget.Toast.makeText(this, "Selected. Restart detection to load the model.", android.widget.Toast.LENGTH_LONG).show()
     }
 
+    private fun activateYolo(file: File) {
+        getSharedPreferences("models", MODE_PRIVATE).edit()
+            .putString("selected_yolo_tflite", file.absolutePath)
+            .apply()
+        android.widget.Toast.makeText(this, "YOLO Enemy target selected. Restart screen detection to load it.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     private fun confirmDelete(file: File) {
         AlertDialog.Builder(this)
             .setTitle("Delete module?")
@@ -485,6 +496,9 @@ class ModuleManagerActivity : Activity() {
                 val prefs = getSharedPreferences("models", MODE_PRIVATE)
                 if (prefs.getString("selected_tflite", null) == file.absolutePath) {
                     prefs.edit().remove("selected_tflite").remove("selected_name").apply()
+                }
+                if (prefs.getString("selected_yolo_tflite", null) == file.absolutePath) {
+                    prefs.edit().remove("selected_yolo_tflite").apply()
                 }
                 if (file.delete()) {
                     android.widget.Toast.makeText(this, "Module deleted", android.widget.Toast.LENGTH_SHORT).show()
