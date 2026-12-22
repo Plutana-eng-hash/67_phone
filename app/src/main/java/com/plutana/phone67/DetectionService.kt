@@ -163,7 +163,7 @@ class DetectionService : Service() {
         try {
             val compatibility = CompatibilityList()
             if (compatibility.isDelegateSupportedOnThisDevice) {
-                val delegate = GpuDelegate(compatibility.bestOptionsForThisDevice)
+                val delegate = GpuDelegate()
                 try {
                     val options = Interpreter.Options().setNumThreads(1).addDelegate(delegate)
                     val candidate = Interpreter(newModelBuffer(), options)
@@ -337,6 +337,169 @@ class DetectionService : Service() {
         letterboxInput = true
         DebugLog.info("MoveNet input fixed at [1, ${INPUT_SIZE}, ${INPUT_SIZE}, 3]; display=${screenWidth}x${screenHeight}, aspect-preserving letterbox enabled")
     }
+    private fun showOverlay() {
+        if (!Settings.canDrawOverlays(this)) return
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        overlay = PoseOverlayView(this)
+        val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setPoints(
+            pointPrefs.getFloat("drag_x", .5f),
+            pointPrefs.getFloat("drag_y", .5f),
+            pointPrefs.getFloat("move_x", .5f),
+            pointPrefs.getFloat("move_y", .5f)
+        )
+        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true), fpsVisible = pointPrefs.getBoolean("show_fps", true), dragLabelVisible = pointPrefs.getBoolean("show_drag_label", true), moveLabelVisible = pointPrefs.getBoolean("show_move_label", true))
+        val maxRefreshRate = if (Build.VERSION.SDK_INT >= 23) {
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: wm.defaultDisplay.refreshRate
+        } else {
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.refreshRate
+        }
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+            alpha = 0.8f
+            preferredRefreshRate = maxRefreshRate
+        }
+        DebugLog.info("Overlay requested display refresh preference: ${maxRefreshRate}Hz; Android/Samsung may select a different active mode")
+        wm.addView(overlay, params)
+
+        // Circular translucent HOLD bubble. Drag it to reposition; a stationary press activates drag.
+        val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 92)
+        holdControl = TextView(this).apply {
+            text = "HOLD"
+            gravity = Gravity.CENTER
+            textSize = 11f
+            letterSpacing = .08f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(205, 80, 80, 80))
+                setStroke(dp(1), Color.argb(210, 222, 222, 222))
+            }
+            elevation = dp(8).toFloat()
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        holdDownRawX = event.rawX
+                        holdDownRawY = event.rawY
+                        holdStartWindowX = holdControlParams?.x ?: dp(14)
+                        holdStartWindowY = holdControlParams?.y ?: dp(128)
+                        holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
+                        holdMoving = false
+                        holdStarted = false
+                        holdPending = !holdEditGesture
+                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                        if (!holdEditGesture) {
+                            holdStartRunnable = Runnable {
+                                if (holdPending && !holdMoving) {
+                                    beginHoldDrag()
+                                    holdStarted = true
+                                }
+                            }
+                            holdHandler.postDelayed(holdStartRunnable!!, 150L)
+                        } else {
+                            holdControl?.text = "MOVE"
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - holdDownRawX
+                        val dy = event.rawY - holdDownRawY
+                        if (holdEditGesture && !holdMoving && hypot(dx, dy) > dp(9)) {
+                            holdMoving = true
+                            holdControl?.text = "..."
+                        }
+                        if (holdEditGesture && holdMoving) {
+                            holdControlParams?.let { lp ->
+                                lp.x = (holdStartWindowX - dx.toInt()).coerceAtLeast(0)
+                                lp.y = (holdStartWindowY + dy.toInt()).coerceAtLeast(0)
+                                try {
+                                    (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, lp)
+                                    pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
+                                } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
+                            }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        holdPending = false
+                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                        if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
+                        holdStarted = false
+                        holdMoving = false
+                        holdControl?.text = "HOLD"
+                        holdEditGesture = false
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        val buttonParams = WindowManager.LayoutParams(
+            dp(savedSize), dp(savedSize),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = pointPrefs.getInt("hold_x", dp(14)).coerceAtLeast(0)
+            y = pointPrefs.getInt("hold_y", dp(128)).coerceAtLeast(0)
+            alpha = pointPrefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+        }
+        holdControlParams = buttonParams
+        holdControl?.let { wm.addView(it, buttonParams) }
+        refreshOverlaySettings()
+    }
+
+    private fun beginHoldDrag() {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val accessibility = GestureAccessibilityService.instance
+        if (accessibility == null) {
+            holdControl?.text = "SETUP"
+            DebugLog.warn("Accessibility Service is not connected; opening Android Accessibility settings")
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
+            return
+        }
+        if (!prefs.getBoolean("move_valid", false)) {
+            holdControl?.text = "WAIT"
+            DebugLog.warn("Floating HOLD pressed before a target was detected")
+            return
+        }
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
+        val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
+        val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
+        val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
+        accessibility.startDrag(sx, sy, tx, ty)
+        holdControl?.text = "LIVE"
+        DebugLog.info("Floating HOLD activated; drag started")
+    }
+
+    private fun refreshOverlaySettings() {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
+        holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
+        val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
+        holdControlParams?.let { lp ->
+            if (lp.width != size || lp.height != size) {
+                lp.width = size
+                lp.height = size
+            }
+            lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+            val colors = intArrayOf(Color.rgb(80, 80, 80), Color.rgb(104, 104, 104), Color.rgb(114, 114, 114), Color.rgb(57, 57, 57))
+            val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
+            (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
+            try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun runPose(image: Image) {
         val model = interpreter ?: return
         val plane = image.planes[0]
@@ -481,7 +644,7 @@ class DetectionService : Service() {
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
         GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height)
-        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), targetX, targetY)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
             publishStatus("Person detected", "Tracking head / upper-chest point at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
