@@ -86,19 +86,40 @@ class DetectionService : Service() {
     }
 
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
+        DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=${bytes.size}")
         val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
         val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
-        val inputShape = candidate.getInputTensor(0).shape()
-        val outputShape = candidate.getOutputTensor(0).shape()
-        val compatible = candidate.getInputTensor(0).dataType() == DataType.UINT8 &&
-            candidate.getOutputTensor(0).dataType() == DataType.FLOAT32 &&
-            inputShape.size == 4 && inputShape[1] == INPUT_SIZE && inputShape[2] == INPUT_SIZE && inputShape[3] == 3 &&
-            outputShape.size == 3 && outputShape[1] == 6 && outputShape[2] == 56
-        if (!compatible) {
+        try {
+            val initialInputShape = candidate.getInputTensor(0).shape()
+            val initialSignature = candidate.getInputTensor(0).shapeSignature()
+            DebugLog.info("MoveNet input before resize: shape=${initialInputShape.contentToString()}, signature=${initialSignature.contentToString()}, type=${candidate.getInputTensor(0).dataType()}")
+            // TF Hub MoveNet MultiPose exports a dynamic spatial input ([1,1,1,3]).
+            // Resize it explicitly before allocating tensors and validating output.
+            if (initialInputShape.size != 4 || initialInputShape[0] != 1 || initialInputShape[3] != 3) {
+                throw IllegalArgumentException("Unexpected MoveNet input tensor: ${initialInputShape.contentToString()}")
+            }
+            if (initialInputShape[1] != INPUT_SIZE || initialInputShape[2] != INPUT_SIZE) {
+                candidate.resizeInput(0, intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3))
+            }
+            candidate.allocateTensors()
+            val inputShape = candidate.getInputTensor(0).shape()
+            val outputShape = candidate.getOutputTensor(0).shape()
+            val inputType = candidate.getInputTensor(0).dataType()
+            val outputType = candidate.getOutputTensor(0).dataType()
+            DebugLog.info("MoveNet tensors allocated: input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
+            val compatible = inputType == DataType.UINT8 &&
+                outputType == DataType.FLOAT32 &&
+                inputShape.contentEquals(intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3)) &&
+                outputShape.size == 3 && outputShape[0] == 1 && outputShape[1] == 6 && outputShape[2] == 56
+            if (!compatible) {
+                throw IllegalArgumentException("Unsupported MoveNet tensor contract. Input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
+            }
+            DebugLog.info("MoveNet model validated successfully")
+            return candidate
+        } catch (e: Exception) {
             candidate.close()
-            throw IllegalArgumentException("Expected a MoveNet MultiPose 256x256 RGB TFLite model with [1,6,56] output")
+            throw e
         }
-        return candidate
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DebugLog.info("DetectionService onStartCommand; action=${intent?.action ?: "none"}")
