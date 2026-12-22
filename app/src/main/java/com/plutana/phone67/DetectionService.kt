@@ -59,6 +59,9 @@ class DetectionService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private var imageCallbackThread: HandlerThread? = null
     private var inputBuffer: ByteBuffer? = null
+    private val sourceXMap = IntArray(INPUT_SIZE)
+    private val sourceYMap = IntArray(INPUT_SIZE)
+    private val zeroInput = ByteArray(INPUT_SIZE * INPUT_SIZE * 3)
     private var modelInputWidth = INPUT_SIZE
     private var modelInputHeight = INPUT_SIZE
     private var letterboxInput = true
@@ -68,6 +71,11 @@ class DetectionService : Service() {
     @Volatile private var previousInferenceMs = 0L
     @Volatile private var smoothedTargetX = Float.NaN
     @Volatile private var smoothedTargetY = Float.NaN
+    @Volatile private var trackedBoxLeft = Float.NaN
+    @Volatile private var trackedBoxTop = Float.NaN
+    @Volatile private var trackedBoxRight = Float.NaN
+    @Volatile private var trackedBoxBottom = Float.NaN
+    private var lastPipelineLogMs = 0L
     private var lastTargetPrefsWriteMs = 0L
     private var persistedMoveValid = false
     private var projection: MediaProjection? = null
@@ -317,6 +325,10 @@ class DetectionService : Service() {
                     configureModelForDisplay(width, height)
                     smoothedTargetX = Float.NaN
                     smoothedTargetY = Float.NaN
+                    trackedBoxLeft = Float.NaN
+                    trackedBoxTop = Float.NaN
+                    trackedBoxRight = Float.NaN
+                    trackedBoxBottom = Float.NaN
                     persistedMoveValid = false
                     getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
                     DebugLog.info("Landscape/portrait capture recalibrated to ${width}x${height}; pose coordinates now map to the full display")
@@ -525,23 +537,29 @@ class DetectionService : Service() {
         val offsetY = if (letterboxInput) (inputHeight - scaledHeight) / 2 else 0
         val input = inputBuffer ?: ByteBuffer.allocateDirect(inputWidth * inputHeight * 3)
             .order(ByteOrder.nativeOrder()).also { inputBuffer = it }
+        val preprocessStarted = SystemClock.elapsedRealtime()
+        // Reuse sampling maps and write RGB sequentially to reduce per-pixel math and buffer calls.
+        for (x in 0 until scaledWidth) sourceXMap[x] = (x / scale).toInt().coerceIn(0, srcWidth - 1)
+        for (y in 0 until scaledHeight) sourceYMap[y] = (y / scale).toInt().coerceIn(0, srcHeight - 1)
         input.clear()
-        if (letterboxInput) while (input.hasRemaining()) input.put(0.toByte())
+        input.put(zeroInput)
         val base = buffer.position()
         for (y in 0 until scaledHeight) {
-            val sourceY = (y / scale).toInt().coerceIn(0, srcHeight - 1)
-            val rowBase = base + sourceY * rowStride
+            val rowBase = base + sourceYMap[y] * rowStride
+            input.position(((y + offsetY) * inputWidth + offsetX) * 3)
             for (x in 0 until scaledWidth) {
-                val sourceX = (x / scale).toInt().coerceIn(0, srcWidth - 1)
-                val index = rowBase + sourceX * pixelStride
-                val targetIndex = ((y + offsetY) * inputWidth + x + offsetX) * 3
-                input.put(targetIndex, buffer.get(index))
-                input.put(targetIndex + 1, buffer.get(index + 1))
-                input.put(targetIndex + 2, buffer.get(index + 2))
+                val index = rowBase + sourceXMap[x] * pixelStride
+                input.put(buffer.get(index))
+                input.put(buffer.get(index + 1))
+                input.put(buffer.get(index + 2))
             }
         }
         input.rewind()
+        val preprocessMs = SystemClock.elapsedRealtime() - preprocessStarted
+        val inferenceStarted = SystemClock.elapsedRealtime()
         model.run(input, outputBuffer)
+        val inferenceMs = SystemClock.elapsedRealtime() - inferenceStarted
+        val postprocessStarted = SystemClock.elapsedRealtime()
         val poses = ArrayList<DetectedPose>(6)
         // Map model coordinates through the exact letterbox transform; do not apply a device-specific offset.
         fun screenX(value: Float): Float = value.coerceIn(0f, 1f)
@@ -572,7 +590,6 @@ class DetectionService : Service() {
             smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
         }
         previousInferenceMs = now
-        overlay?.setFps(smoothedFps)
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setOptions(
             prefs.getBoolean("show_markers", true),
@@ -581,9 +598,11 @@ class DetectionService : Service() {
             poses,
             prefs.getBoolean("show_fps", true),
             prefs.getBoolean("show_drag_label", true),
-            prefs.getBoolean("show_move_label", true)
+            prefs.getBoolean("show_move_label", true),
+            fpsValue = smoothedFps
         )
         if (poses.isEmpty()) {
+            logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
             if (now - lastNoPoseStatusMs > 3000L) {
                 val highestScore = outputBuffer[0].maxOfOrNull { it[55] } ?: 0f
                 DebugLog.info("Pose diagnostics: no accepted person; max instance score=" + String.format(java.util.Locale.US, "%.3f", highestScore) +
@@ -596,6 +615,10 @@ class DetectionService : Service() {
                 }
                 smoothedTargetX = Float.NaN
                 smoothedTargetY = Float.NaN
+                trackedBoxLeft = Float.NaN
+                trackedBoxTop = Float.NaN
+                trackedBoxRight = Float.NaN
+                trackedBoxBottom = Float.NaN
             }
             if (now - lastNoPoseStatusMs > 3000L) {
                 lastNoPoseStatusMs = now
@@ -603,24 +626,27 @@ class DetectionService : Service() {
             }
             return
         }
-        if (!prefs.getBoolean("track_person", true)) return
+        if (!prefs.getBoolean("track_person", true)) {
+            logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
+            return
+        }
 
-        // Favor the same person between frames so nearby detections do not steal the target.
+        // Associate by last target position and bounding-box overlap so changing model row
+        // order is less likely to make the MOVE point jump to a different person.
         val previousX = smoothedTargetX
         val previousY = smoothedTargetY
         val bestPose = poses.maxByOrNull { pose ->
-            val nose = pose.points.getOrNull(0)
-            val shoulders = listOfNotNull(pose.points.getOrNull(5), pose.points.getOrNull(6))
-                .filter { it.confidence >= .14f }
-            val candidate = if (nose != null && nose.confidence >= .14f) nose
-                else if (shoulders.isNotEmpty()) PosePoint(shoulders.map { it.x }.average().toFloat(),
-                    shoulders.map { it.y }.average().toFloat(), pose.confidence)
-                else PosePoint((pose.boxLeft + pose.boxRight) / 2f,
-                    pose.boxTop + (pose.boxBottom - pose.boxTop) * .22f, pose.confidence)
+            val candidate = trackingAnchor(pose)
             val distancePenalty = if (previousX.isNaN() || previousY.isNaN()) 0f
-                else hypot(candidate.x - previousX, candidate.y - previousY) * 1.15f
-            pose.confidence - distancePenalty
+                else hypot(candidate.x - previousX, candidate.y - previousY) * 1.10f
+            val overlap = boxIoU(trackedBoxLeft, trackedBoxTop, trackedBoxRight, trackedBoxBottom,
+                pose.boxLeft, pose.boxTop, pose.boxRight, pose.boxBottom)
+            pose.confidence + overlap * 0.70f - distancePenalty
         } ?: return
+        trackedBoxLeft = bestPose.boxLeft
+        trackedBoxTop = bestPose.boxTop
+        trackedBoxRight = bestPose.boxRight
+        trackedBoxBottom = bestPose.boxBottom
 
         // Target the head slightly below its centre; fall back to the upper chest if obscured.
         val headPoints = bestPose.points.take(5).filter { it.confidence >= .14f }
@@ -663,7 +689,51 @@ class DetectionService : Service() {
             lastNoPoseStatusMs = now
             publishStatus("Person detected", "Tracking head / upper-chest point at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
         }
+        logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
     }
+
+    private fun trackingAnchor(pose: DetectedPose): PosePoint {
+        var sumX = 0f
+        var sumY = 0f
+        var count = 0
+        for (index in 0..4) {
+            val point = pose.points[index]
+            if (point.confidence >= .14f) { sumX += point.x; sumY += point.y; count++ }
+        }
+        if (count == 0) {
+            for (index in 5..6) {
+                val point = pose.points[index]
+                if (point.confidence >= .14f) { sumX += point.x; sumY += point.y; count++ }
+            }
+        }
+        return if (count > 0) PosePoint(sumX / count, sumY / count, pose.confidence)
+        else PosePoint((pose.boxLeft + pose.boxRight) * .5f,
+            pose.boxTop + (pose.boxBottom - pose.boxTop) * .22f, pose.confidence)
+    }
+
+    private fun boxIoU(
+        oldLeft: Float, oldTop: Float, oldRight: Float, oldBottom: Float,
+        newLeft: Float, newTop: Float, newRight: Float, newBottom: Float
+    ): Float {
+        if (oldLeft.isNaN() || oldTop.isNaN() || oldRight.isNaN() || oldBottom.isNaN()) return 0f
+        val iw = (minOf(oldRight, newRight) - maxOf(oldLeft, newLeft)).coerceAtLeast(0f)
+        val ih = (minOf(oldBottom, newBottom) - maxOf(oldTop, newTop)).coerceAtLeast(0f)
+        val intersection = iw * ih
+        val oldArea = (oldRight - oldLeft).coerceAtLeast(0f) * (oldBottom - oldTop).coerceAtLeast(0f)
+        val newArea = (newRight - newLeft).coerceAtLeast(0f) * (newBottom - newTop).coerceAtLeast(0f)
+        val union = oldArea + newArea - intersection
+        return if (union > 0f) intersection / union else 0f
+    }
+
+    private fun logPipelinePerformance(
+        now: Long, preprocessMs: Long, inferenceMs: Long, postprocessStarted: Long, poseCount: Int
+    ) {
+        if (now - lastPipelineLogMs < 5000L) return
+        val postprocessMs = SystemClock.elapsedRealtime() - postprocessStarted
+        DebugLog.info("Pipeline timing: preprocess=${preprocessMs}ms inference=${inferenceMs}ms postprocess=${postprocessMs}ms fps=${smoothedFps.toInt()} poses=${poseCount}")
+        lastPipelineLogMs = now
+    }
+
     private fun publishStatus(status: String, detail: String = "") {
         val update = Intent(ACTION_STATUS).setPackage(packageName)
             .putExtra(EXTRA_STATUS, status)
