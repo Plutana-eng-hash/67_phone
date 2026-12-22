@@ -12,6 +12,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.provider.Settings
 import android.view.WindowManager
+import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.File
 import java.nio.ByteBuffer
@@ -70,7 +71,9 @@ class DetectionService : Service() {
         val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
         val inputShape = candidate.getInputTensor(0).shape()
         val outputShape = candidate.getOutputTensor(0).shape()
-        val compatible = inputShape.size == 4 && inputShape[1] == INPUT_SIZE && inputShape[2] == INPUT_SIZE && inputShape[3] == 3 &&
+        val compatible = candidate.getInputTensor(0).dataType() == DataType.UINT8 &&
+            candidate.getOutputTensor(0).dataType() == DataType.FLOAT32 &&
+            inputShape.size == 4 && inputShape[1] == INPUT_SIZE && inputShape[2] == INPUT_SIZE && inputShape[3] == 3 &&
             outputShape.size == 3 && outputShape[1] == 6 && outputShape[2] == 56
         if (!compatible) {
             candidate.close()
