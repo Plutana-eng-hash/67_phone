@@ -128,33 +128,51 @@ class DetectionService : Service() {
         } catch (e: Exception) { DebugLog.error("startForeground failed", e); throw e }
         publishStatus("Preparing the human-detection model…")
         try {
-            val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
+            val prefs = getSharedPreferences("models", MODE_PRIVATE)
+            val selectedPath = prefs.getString("selected_tflite", null)
             val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            val modelBytes = if (selectedFile != null) {
-                try { selectedFile.readBytes() } catch (_: Exception) {
-                    DebugLog.warn("Selected model could not be read; using built-in model")
-                    assets.open(MODEL_FILE).use { it.readBytes() }
+            val builtInBytes = assets.open(MODEL_FILE).use { it.readBytes() }
+            var selectedFileIsPoseModel = false
+
+            // Imported TFLite files are not necessarily pose models. In particular,
+            // PHI_AI_V3 is a float32 YOLO detector; trying to use it as MoveNet used
+            // to abort service startup and report "built-in model did not load".
+            interpreter = if (selectedFile != null) {
+                try {
+                    val bytes = selectedFile.readBytes()
+                    worker.submit<Interpreter> { createCompatibleInterpreter(bytes) }.get().also {
+                        selectedFileIsPoseModel = true
+                        DebugLog.info("Selected TFLite validated as a compatible MoveNet pose model")
+                    }
+                } catch (selectedError: Exception) {
+                    DebugLog.warn("Selected TFLite is not a compatible MoveNet pose model; falling back to built-in MoveNet: ${selectedError.message}")
+                    worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
                 }
-            } else assets.open(MODEL_FILE).use { it.readBytes() }
-            // GPU delegates require interpreter creation, resize, invoke and close on one thread.
-            // The single worker is also the only thread that runs inference.
-            interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(modelBytes) }.get()
-            val yoloPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_yolo_tflite", null)
-            val yoloFile = yoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+            } else {
+                worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
+            }
+
+            // A custom imported .tflite that failed the MoveNet tensor contract may
+            // instead be a YOLO detector. Prefer the explicit YOLO selection, then
+            // safely probe that imported file with the YOLO adapter.
+            val explicitYoloPath = prefs.getString("selected_yolo_tflite", null)
+            val explicitYoloFile = explicitYoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+            val yoloFile = explicitYoloFile ?: selectedFile?.takeIf { !selectedFileIsPoseModel }
             if (yoloFile != null) {
                 try {
                     yoloEngine = worker.submit<YoloTfliteEngine> { YoloTfliteEngine(yoloFile) }.get()
                     yoloTargetMode = true
+                    DebugLog.info("YOLO detector loaded from ${yoloFile.name}")
                     publishStatus("YOLO target model ready", "Enemy boxes drive the MOVE point; MoveNet remains active for skeletons.")
                 } catch (e: Exception) {
                     DebugLog.error("YOLO TFLite initialization failed; keeping MoveNet target mode", e)
-                    publishStatus("YOLO model could not load", e.message ?: e.javaClass.simpleName)
+                    publishStatus("Model ready", "MoveNet is active. The selected object detector could not load: ${e.message ?: e.javaClass.simpleName}")
                 }
             } else {
                 publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
             }
         } catch (e: Exception) {
-            DebugLog.error("MoveNet model initialization failed", e)
+            DebugLog.error("Detection model initialization failed", e)
             publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
             stopSelf()
         }
