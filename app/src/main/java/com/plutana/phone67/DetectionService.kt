@@ -38,7 +38,7 @@ class DetectionService : Service() {
         private const val CHANNEL = "67_phone_detection"
         private const val NOTIFICATION_ID = 67
         private const val MODEL_FILE = "movenet_multipose.tflite"
-        private const val INPUT_SIZE = 256
+        private const val INPUT_SIZE = 384
     }
     private val inferenceBusy = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor()
@@ -266,7 +266,7 @@ class DetectionService : Service() {
             pointPrefs.getFloat("move_x", .5f),
             pointPrefs.getFloat("move_y", .5f)
         )
-        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true), fpsVisible = pointPrefs.getBoolean("show_fps", true))
+        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true), fpsVisible = pointPrefs.getBoolean("show_fps", true), dragLabelVisible = pointPrefs.getBoolean("show_drag_label", true), moveLabelVisible = pointPrefs.getBoolean("show_move_label", true))
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
 
@@ -389,7 +389,7 @@ class DetectionService : Service() {
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
-        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true))
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
         holdControlParams?.let { lp ->
@@ -447,7 +447,7 @@ class DetectionService : Service() {
         val poses = ArrayList<DetectedPose>(6)
         for (row in outputBuffer[0]) {
             val score = row[55]
-            if (score < .20f) continue
+            if (score < .15f) continue
             val points = ArrayList<PosePoint>(17)
             for (k in 0 until 17) {
                 val modelY = row[k * 3] * inputHeight
@@ -479,41 +479,64 @@ class DetectionService : Service() {
             prefs.getBoolean("show_boxes", false),
             prefs.getBoolean("show_skeleton", true),
             poses,
-            prefs.getBoolean("show_fps", true)
+            prefs.getBoolean("show_fps", true),
+            prefs.getBoolean("show_drag_label", true),
+            prefs.getBoolean("show_move_label", true)
         )
-        val bestPose = poses.maxByOrNull { it.confidence }
-        if (bestPose == null) {
+        if (poses.isEmpty()) {
             if (now - lastNoPoseStatusMs > 3000L) {
                 val highestScore = outputBuffer[0].maxOfOrNull { it[55] } ?: 0f
                 DebugLog.info("Pose diagnostics: no accepted person; max instance score=" + String.format(java.util.Locale.US, "%.3f", highestScore) +
                     ", input=" + modelInputWidth + "x" + modelInputHeight + ", fps=" + smoothedFps.toInt())
             }
-            if (now - lastPoseMs > 650L) {
+            if (now - lastPoseMs > 900L) {
                 prefs.edit().putBoolean("move_valid", false).apply()
                 smoothedTargetX = Float.NaN
                 smoothedTargetY = Float.NaN
             }
             if (now - lastNoPoseStatusMs > 3000L) {
                 lastNoPoseStatusMs = now
-                publishStatus("Scanning screen", "No confident person pose in the latest frame. Keep the full person visible.")
+                publishStatus("Scanning screen", "No confident person pose in the latest frame. Keep the person visible.")
             }
             return
         }
         if (!prefs.getBoolean("track_person", true)) return
 
-        val torso = ArrayList<PosePoint>(4)
-        for (index in intArrayOf(5, 6, 11, 12)) {
-            val point = bestPose.points.getOrNull(index)
-            if (point != null && point.confidence >= .20f) torso.add(point)
-        }
-        val target = if (torso.size >= 2) {
-            PosePoint(torso.map { it.x }.average().toFloat(), torso.map { it.y }.average().toFloat(),
-                torso.map { it.confidence }.average().toFloat())
-        } else {
-            val visible = bestPose.points.filter { it.confidence >= .20f }
-            if (visible.isEmpty()) return
-            PosePoint((visible.minOf { it.x } + visible.maxOf { it.x }) / 2f,
-                (visible.minOf { it.y } + visible.maxOf { it.y }) / 2f, bestPose.confidence)
+        // Favor the same person between frames so nearby detections do not steal the target.
+        val previousX = smoothedTargetX
+        val previousY = smoothedTargetY
+        val bestPose = poses.maxByOrNull { pose ->
+            val nose = pose.points.getOrNull(0)
+            val shoulders = listOfNotNull(pose.points.getOrNull(5), pose.points.getOrNull(6))
+                .filter { it.confidence >= .14f }
+            val candidate = if (nose != null && nose.confidence >= .14f) nose
+                else if (shoulders.isNotEmpty()) PosePoint(shoulders.map { it.x }.average().toFloat(),
+                    shoulders.map { it.y }.average().toFloat(), pose.confidence)
+                else PosePoint((pose.boxLeft + pose.boxRight) / 2f,
+                    pose.boxTop + (pose.boxBottom - pose.boxTop) * .22f, pose.confidence)
+            val distancePenalty = if (previousX.isNaN() || previousY.isNaN()) 0f
+                else hypot(candidate.x - previousX, candidate.y - previousY) * 1.15f
+            pose.confidence - distancePenalty
+        } ?: return
+
+        // Target the head slightly below its centre; fall back to the upper chest if obscured.
+        val headPoints = bestPose.points.take(5).filter { it.confidence >= .14f }
+        val shoulders = listOfNotNull(bestPose.points.getOrNull(5), bestPose.points.getOrNull(6))
+            .filter { it.confidence >= .14f }
+        val head = if (headPoints.isNotEmpty()) {
+            PosePoint(headPoints.map { it.x }.average().toFloat(), headPoints.map { it.y }.average().toFloat(),
+                headPoints.map { it.confidence }.average().toFloat())
+        } else null
+        val shoulderCenter = if (shoulders.isNotEmpty()) {
+            PosePoint(shoulders.map { it.x }.average().toFloat(), shoulders.map { it.y }.average().toFloat(),
+                shoulders.map { it.confidence }.average().toFloat())
+        } else null
+        val target = if (head != null && shoulderCenter != null) {
+            PosePoint(head.x * .78f + shoulderCenter.x * .22f, head.y * .78f + shoulderCenter.y * .22f, head.confidence)
+        } else head ?: shoulderCenter ?: run {
+            val boxHeight = (bestPose.boxBottom - bestPose.boxTop).coerceAtLeast(.04f)
+            PosePoint((bestPose.boxLeft + bestPose.boxRight) / 2f,
+                (bestPose.boxTop + boxHeight * .24f).coerceIn(0f, 1f), bestPose.confidence)
         }
         val oldX = smoothedTargetX
         val oldY = smoothedTargetY
@@ -527,7 +550,7 @@ class DetectionService : Service() {
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
-            publishStatus("Person detected", "Tracking torso centre at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
+            publishStatus("Person detected", "Tracking head / upper-chest point at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
         }
     }
     private fun publishStatus(status: String, detail: String = "") {
