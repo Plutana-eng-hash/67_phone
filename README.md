@@ -84,3 +84,20 @@ To deploy the proxy, add these additional repository Actions secrets:
 Then run **Actions → Deploy private model API proxy → Run workflow**. The Worker source and endpoint contract are documented in [model-proxy/README.md](model-proxy/README.md).
 
 **Important:** The proxy is a separate backend deployment. It is not automatically reachable just because the APK workflow runs, and the Android app still needs to be pointed at the resulting Worker URL before authenticated provider search/download is active. The provider keys are never embedded in the APK. MossyModels model downloads continue to require a real Turnstile response token (`cf_token`); no bypass is implemented.
+
+
+## Live model providers
+
+The Android Module Library now routes Hugging Face model search, repository inspection, and model-file downloads through the Cloudflare Worker. The Hugging Face read token stays in the Worker secret store; it is never compiled into the APK. Repositories marked gated can be downloaded only when the account behind the server token has already been granted access and accepted the repository terms.
+
+MossyModels search uses the server-side `MOSSY_MODELS_API` key through the Worker. Model cards open the official MossyModels page for downloads so the site's required Cloudflare Turnstile challenge is completed normally; the app does not bypass or fabricate challenge tokens. MossyModels files are stored-only unless a supported Android runtime is added.
+
+The APK build resolves the Worker URL from Cloudflare using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The deploy token needs Account → Workers Scripts → Edit for the target account. The Worker uses a Cloudflare rate-limit binding (60 weighted requests per minute per client IP; downloads consume more units). This is an abuse-reduction measure, not a substitute for per-user authentication, and Cloudflare documents that this limit is approximate and local to each edge location.
+
+Required GitHub Actions repository secrets:
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `YUHHHH_HUGG` (Hugging Face read token)
+- `MOSSY_MODELS_API`
+
+After adding or correcting these secrets, run **Deploy private model API proxy**, then run **Build 67_phone APK**. The debug APK is first-install-only; a signed update APK requires the existing persistent Android signing secrets.
