@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Live screen points", "Purple is your saved Drag start. Green follows the detected wrist.")
+            addHeading(this, "Live screen points", "Purple is your saved Drag start. Green follows the detected person torso centre.")
             pointPreview = ScreenPointPreviewView(this@MainActivity)
             getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
             val metrics = DisplayMetrics()
@@ -264,6 +264,10 @@ class MainActivity : Activity() {
             rowTwo.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(rowTwo)
+            val trackingRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+            trackingRow.addView(createMiniToggle("TRACK PERSON", "track_person", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            trackingRow.addView(createMiniToggle("FPS HUD", "show_fps", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            addView(trackingRow)
             val moveRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
             moveRow.addView(createMiniToggle("MOVE BUTTON", "move_hold_button", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             moveRow.addView(TextView(this@MainActivity).apply {
