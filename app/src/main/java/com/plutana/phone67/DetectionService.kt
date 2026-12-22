@@ -132,7 +132,10 @@ class DetectionService : Service() {
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
         DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=${bytes.size}")
         val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
-        val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
+        val threadCount = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        val options = Interpreter.Options().setNumThreads(threadCount).setUseXNNPACK(true)
+        DebugLog.info("TensorFlow Lite CPU acceleration: XNNPACK enabled, threads=$threadCount")
+        val candidate = Interpreter(model, options)
         try {
             val initialInputShape = candidate.getInputTensor(0).shape()
             val initialSignature = candidate.getInputTensor(0).shapeSignature()
@@ -212,7 +215,7 @@ class DetectionService : Service() {
                 DebugLog.error("ImageReader acquireLatestImage failed", e); return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
             val now = SystemClock.elapsedRealtime()
-            if (reconfiguringCapture.get() || now - lastInferenceMs < 33L || !inferenceBusy.compareAndSet(false, true)) {
+            if (reconfiguringCapture.get() || now - lastInferenceMs < 16L || !inferenceBusy.compareAndSet(false, true)) {
                 image.close()
                 return@setOnImageAvailableListener
             }
@@ -255,9 +258,9 @@ class DetectionService : Service() {
             ?: throw IllegalStateException("Android did not create a virtual display")
         displayManager = getSystemService(DISPLAY_SERVICE) as DisplayManager
         displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
-        DebugLog.info("Virtual display created successfully; rotation listener registered")
+        DebugLog.info("Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).")
         showOverlay()
-        publishStatus("Detection running", "Screen frames are being analyzed locally.")
+        publishStatus("Detection running", "Screen frames are analyzed locally. Capture uses latest-frame dropping and a 60 FPS inference ceiling; actual rate depends on model latency and device load.")
     }
 
     private fun updateCaptureForRotation() {
@@ -348,8 +351,8 @@ class DetectionService : Service() {
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(205, 94, 69, 150))
-                setStroke(dp(1), Color.argb(210, 225, 218, 255))
+                setColor(Color.argb(205, 80, 80, 80))
+                setStroke(dp(1), Color.argb(210, 222, 222, 222))
             }
             elevation = dp(8).toFloat()
             setOnTouchListener { view, event ->
@@ -465,7 +468,7 @@ class DetectionService : Service() {
                 lp.height = size
             }
             lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
-            val colors = intArrayOf(Color.rgb(94, 69, 150), Color.rgb(54, 113, 164), Color.rgb(32, 137, 122), Color.rgb(48, 58, 72))
+            val colors = intArrayOf(Color.rgb(80, 80, 80), Color.rgb(104, 104, 104), Color.rgb(114, 114, 114), Color.rgb(57, 57, 57))
             val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
             (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
             try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
