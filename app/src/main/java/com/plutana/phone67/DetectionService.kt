@@ -46,6 +46,7 @@ class DetectionService : Service() {
     private var interpreter: Interpreter? = null
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
+    @Volatile private var lastNoPoseStatusMs = 0L
     private val toggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             overlayVisible = !overlayVisible
@@ -99,7 +100,16 @@ class DetectionService : Service() {
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: return START_NOT_STICKY
         @Suppress("DEPRECATION")
         val data = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java) else intent.getParcelableExtra(EXTRA_RESULT_DATA)
-        if (data == null) { stopSelf(); return START_NOT_STICKY }
+        if (data == null) {
+            publishStatus("Screen capture data missing", "Tap Start screen detection and approve the Android capture prompt again.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (interpreter == null) {
+            publishStatus("Detection model unavailable", "The built-in model did not load. Rebuild or reinstall the app, then try again.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         try {
             projection = manager.getMediaProjection(resultCode, data)
@@ -256,6 +266,13 @@ class DetectionService : Service() {
             poses.add(DetectedPose(points, score))
         }
         val bestPose = poses.maxByOrNull { it.confidence }
+        if (bestPose == null) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastNoPoseStatusMs > 3000L) {
+                lastNoPoseStatusMs = now
+                publishStatus("Scanning screen", "No person detected in the latest frame yet. Keep the person visible and well lit.")
+            }
+        }
         val wrists = bestPose?.points?.let { points -> listOfNotNull(points.getOrNull(9), points.getOrNull(10)) }
             ?.filter { it.confidence >= .25f }
         val target = wrists?.maxByOrNull { it.confidence }
@@ -302,6 +319,7 @@ class DetectionService : Service() {
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
         virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
         publishStatus("Detection stopped", "Screen capture and local analysis have stopped.")
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
