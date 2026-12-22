@@ -66,8 +66,6 @@ jobs:
 
       - name: Build update APK with persistent signature
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload signed update APK
