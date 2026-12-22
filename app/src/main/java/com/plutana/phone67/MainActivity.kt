@@ -3,6 +3,8 @@ package com.plutana.phone67
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
@@ -41,7 +43,9 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val label = intent?.getStringExtra(DetectionService.EXTRA_STATUS) ?: return
             val detail = intent.getStringExtra(DetectionService.EXTRA_DETAIL).orEmpty()
+            DebugLog.info("Service status: $label — $detail")
             showStatus(label, detail)
+            refreshDebugOutput()
             if (label == "Person detected") {
                 val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                 pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
@@ -57,6 +61,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugLog.install(this)
+        DebugLog.info("MainActivity created")
         window.statusBarColor = Color.rgb(235, 244, 250)
         window.navigationBarColor = Color.rgb(235, 244, 250)
         if (Build.VERSION.SDK_INT >= 23) {
@@ -113,6 +119,33 @@ class MainActivity : Activity() {
                 GestureAccessibilityService.instance?.stopDrag()
                 stopService(Intent(this@MainActivity, DetectionService::class.java))
                 showStatus("Detection stopped", "Screen capture has been stopped.")
+            }
+        }
+
+        addCard(root) {
+            addHeading(this, "Debug terminal", "Local diagnostic output. Copy this log and send it here if detection stops or crashes.")
+            val terminal = TextView(this@MainActivity).apply {
+                tag = "debug_terminal"
+                text = DebugLog.read()
+                textSize = 10f
+                typeface = Typeface.MONOSPACE
+                setTextColor(Color.rgb(190, 225, 207))
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(Color.rgb(22, 31, 40), dp(14))
+                maxHeight = dp(230)
+                setTextIsSelectable(true)
+            }
+            addView(terminal)
+            addActionButton(this, "Copy debug log", true) {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("67_phone debug log", DebugLog.read()))
+                showStatus("Debug log copied", "Paste the copied diagnostic output into your chat.")
+            }
+            addActionButton(this, "Refresh debug output", false) { refreshDebugOutput() }
+            addActionButton(this, "Clear debug log", false) {
+                DebugLog.clear()
+                DebugLog.info("Log cleared by user")
+                refreshDebugOutput()
             }
         }
 
@@ -271,7 +304,14 @@ class MainActivity : Activity() {
         parent.addView(button)
     }
 
+    private fun refreshDebugOutput() {
+        if (!::root.isInitialized) return
+        val terminal = root.findViewWithTag<TextView>("debug_terminal") ?: return
+        terminal.text = DebugLog.read().takeLast(16000)
+    }
+
     private fun showStatus(title: String, detail: String) {
+        DebugLog.info("UI status: $title — $detail")
         if (!::status.isInitialized) return
         status.text = title
         statusDetail.text = detail
@@ -334,15 +374,23 @@ class MainActivity : Activity() {
     }
 
     private fun startCapture() {
+        DebugLog.info("Start screen detection tapped")
         getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
         if (!Settings.canDrawOverlays(this)) {
+            DebugLog.warn("Overlay permission missing; opening Android overlay settings")
             showStatus("Display permission needed", "Allow display over other apps so the live tracking markers can be shown, then tap Start screen detection again.")
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             return
         }
         showStatus("Waiting for screen permission", "Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.")
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
+        try {
+            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
+            DebugLog.info("MediaProjection consent activity launched")
+        } catch (e: Exception) {
+            DebugLog.error("Failed to launch screen-capture consent", e)
+            showStatus("Could not open screen capture", e.message ?: e.javaClass.simpleName)
+        }
     }
 
     @Deprecated("Deprecated by platform; retained for broad Android compatibility")
@@ -353,17 +401,21 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == captureRequest) {
+            DebugLog.info("Screen-capture result received: resultCode=$resultCode, dataPresent=${data != null}")
             if (resultCode == RESULT_OK && data != null) {
                 try {
                     val service = Intent(this, DetectionService::class.java)
                         .putExtra(DetectionService.EXTRA_RESULT_CODE, resultCode)
                         .putExtra(DetectionService.EXTRA_RESULT_DATA, data)
                     if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+                    DebugLog.info("DetectionService start request submitted")
                     showStatus("Starting detection…", "Screen permission was granted. Waiting for the model and first detected frame.")
                 } catch (e: Exception) {
+                    DebugLog.error("Failed to start DetectionService", e)
                     showStatus("Could not start detection", e.message ?: e.javaClass.simpleName)
                 }
             } else {
+                DebugLog.warn("Screen-capture permission denied or cancelled")
                 showStatus("Screen capture cancelled", "Tap Start screen detection and approve the screen-capture prompt to try again.")
             }
         }
@@ -371,6 +423,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        DebugLog.info("MainActivity resumed")
+        refreshDebugOutput()
         if (::pointPreview.isInitialized) {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
