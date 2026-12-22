@@ -1,6 +1,7 @@
 export interface Env {
   HF_TOKEN?: string;
   MOSSY_MODELS_API?: string;
+  MODEL_API_LIMITER: { limit(input: { key: string; delta?: number }): Promise<{ success: boolean }> };
 }
 
 const cors = {
@@ -20,6 +21,12 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, service: "67_phone-model-proxy", providers: { huggingface: !!env.HF_TOKEN, mossymodels: !!env.MOSSY_MODELS_API } });
     if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+    if (url.pathname.startsWith("/hf/") || url.pathname.startsWith("/mossy/")) {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const delta = url.pathname.includes("/resolve/") || url.pathname.endsWith("/download") ? 4 : 1;
+      const allowed = await env.MODEL_API_LIMITER.limit({ key: ip, delta });
+      if (!allowed.success) return json({ error: "Rate limit exceeded. Try again in about one minute." }, 429);
+    }
 
     if (url.pathname.startsWith("/hf/")) {
       if (!env.HF_TOKEN) return json({ error: "Hugging Face server token is not configured" }, 503);
