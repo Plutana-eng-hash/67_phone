@@ -71,12 +71,13 @@ class ModuleManagerActivity : Activity() {
 
     private lateinit var content: LinearLayout
     private lateinit var search: EditText
-    private lateinit var browseTab: Button
-    private lateinit var installedTab: Button
     private lateinit var summary: TextView
     private lateinit var sourcePicker: Spinner
+    private lateinit var searchPanel: LinearLayout
+    private lateinit var mainContent: LinearLayout
+    private val tabButtons = linkedMapOf<String, Button>()
     private var selectedSource = "Built-in catalog"
-    private var selectedTab = "browse"
+    private var selectedTab = "main"
     private var busyIds = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,21 +90,50 @@ class ModuleManagerActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            setPadding(dp(16), dp(14), dp(16), dp(10))
             setBackgroundColor(Color.rgb(9, 9, 9))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val title = TextView(this).apply {
-            text = "Module library"
-            textSize = 25f
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply {
+            text = "67_phone"
+            textSize = 12f
+            letterSpacing = .12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(175, 175, 175))
+        })
+        heading.addView(TextView(this).apply {
+            text = "MODULE CENTER"
+            textSize = 22f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-        }
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(action("DONE", false) { finish() }, LinearLayout.LayoutParams(-2, dp(42)))
+        })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(action("CLOSE", false) { finish() }, LinearLayout.LayoutParams(-2, dp(40)))
         root.addView(header)
-        root.addView(label("Browse verified model downloads or manage files already stored on this phone. Choose an external model source to search its live catalog."), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        root.addView(label("Discover, download, select, and manage on-device models."), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
 
+        val navScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabs = listOf("main" to "HOME", "browse" to "LIBRARY", "installed" to "INSTALLED", "sources" to "SOURCES", "settings" to "INFO")
+        tabs.forEach { (key, caption) ->
+            val tab = action(caption, key == selectedTab) { selectTab(key) }
+            tab.textSize = 10f
+            tabButtons[key] = tab
+            nav.addView(tab, LinearLayout.LayoutParams(dp(88), dp(42)).apply { rightMargin = dp(6) })
+        }
+        navScroll.addView(nav)
+        root.addView(navScroll)
+
+        summary = label("")
+        summary.textSize = 12f
+        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+
+        searchPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sourcePicker = Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
                 "Built-in catalog", "Hugging Face", "MossyModels", "TensorFlow Hub",
@@ -118,8 +148,7 @@ class ModuleManagerActivity : Activity() {
                 }
             }
         }
-        root.addView(sourcePicker, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
-
+        searchPanel.addView(sourcePicker, LinearLayout.LayoutParams(-1, dp(46)))
         search = EditText(this).apply {
             hint = "Search modules by name or category"
             setHintTextColor(Color.rgb(135, 135, 135))
@@ -134,25 +163,17 @@ class ModuleManagerActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) })
-        root.addView(action("SEARCH SELECTED WEBSITE", true) { openSelectedSource() },
-            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
-        root.addView(label("External sites open in your browser. Their model files are not automatically treated as compatible; import a file and use it only when its runtime contract is supported."),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(10)) }
-        browseTab = action("DISCOVER", true) { selectTab("browse") }
-        installedTab = action("INSTALLED", false) { selectTab("installed") }
-        tabs.addView(browseTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
-        tabs.addView(installedTab, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
-        root.addView(tabs)
-        summary = label("")
-        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        searchPanel.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+        searchPanel.addView(action("SEARCH / LOAD RESULTS", true) { openSelectedSource() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+        searchPanel.addView(label("Choose a source, search, inspect a model, then download it to this phone. External formats are stored safely and only compatible models can be activated."),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+        root.addView(searchPanel)
 
         val scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        mainContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(mainContent)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(7) })
         setContentView(root)
         renderList()
     }
@@ -447,28 +468,131 @@ class ModuleManagerActivity : Activity() {
 
     private fun selectTab(tab: String) {
         selectedTab = tab
-        browseTab.alpha = if (tab == "browse") 1f else .58f
-        installedTab.alpha = if (tab == "installed") 1f else .58f
+        tabButtons.forEach { (key, button) ->
+            val active = key == tab
+            button.alpha = if (active) 1f else .62f
+            button.background = rounded(if (active) Color.rgb(235, 235, 235) else Color.rgb(38, 38, 38))
+            button.setTextColor(if (active) Color.BLACK else Color.WHITE)
+        }
         renderList()
     }
 
     private fun renderList() {
-        if (!::content.isInitialized) return
-        content.removeAllViews()
+        if (!::mainContent.isInitialized) return
+        mainContent.removeAllViews()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
-        if (selectedTab == "browse") {
-            val installed = installedFiles().map { it.name }.toSet()
-            val shown = modules.filter {
-                query.isBlank() || listOf(it.name, it.category, it.description, it.format).any { value -> value.lowercase(Locale.ROOT).contains(query) }
+        searchPanel.visibility = if (selectedTab == "browse" || selectedTab == "installed") View.VISIBLE else View.GONE
+
+        when (selectedTab) {
+            "main" -> {
+                val files = installedFiles()
+                val activeName = getSharedPreferences("models", MODE_PRIVATE).getString("selected_name", null)
+                val activeFile = files.firstOrNull { it.name == activeName }
+                val storage = files.sumOf { it.length() }
+                summary.text = "YOUR MODEL WORKSPACE"
+                val hero = card()
+                hero.addView(title("Model workspace"))
+                hero.addView(label("A single place to find models, manage downloads, and choose what the detector uses."))
+                hero.addView(label("Installed files: ${files.size}   ·   Storage used: ${formatSize(storage)}"))
+                hero.addView(label("Active model: ${activeFile?.name ?: "Built-in/default model"}").apply {
+                    setTextColor(Color.WHITE)
+                })
+                mainContent.addView(hero)
+                val quick = card()
+                quick.addView(title("Quick actions"))
+                quick.addView(action("BROWSE MODEL LIBRARY", true) { selectTab("browse") },
+                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(9) })
+                quick.addView(action("MANAGE INSTALLED MODELS", false) { selectTab("installed") },
+                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
+                quick.addView(action("EXPLORE MODEL SOURCES", false) { selectTab("sources") },
+                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
+                mainContent.addView(quick)
+                val featured = card()
+                featured.addView(title("Featured models"))
+                featured.addView(label("MoveNet MultiPose Lightning · TFLite · compatible model family"))
+                featured.addView(action(if (files.any { it.name == fileName(modules.first()) }) "OPEN INSTALLED" else "VIEW IN LIBRARY", true) {
+                    if (files.any { it.name == fileName(modules.first()) }) selectTab("installed") else {
+                        selectTab("browse")
+                        search.setText("MoveNet")
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+                mainContent.addView(featured)
+                val note = card()
+                note.addView(title("Compatibility"))
+                note.addView(label("TFLite models are not automatically compatible just because they download. The app checks the expected model contract before loading. ONNX, PyTorch, GGUF, and other files remain stored-only until a matching runtime is available."))
+                mainContent.addView(note)
             }
-            summary.text = "${shown.size} catalog modules · ${installed.size} installed"
-            if (shown.isEmpty()) emptyState("No modules match your search.")
-            shown.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
-        } else {
-            val files = installedFiles().filter { query.isBlank() || it.name.lowercase(Locale.ROOT).contains(query) }
-            summary.text = "${files.size} installed file(s) · stored privately on this phone"
-            if (files.isEmpty()) emptyState(if (query.isBlank()) "No downloaded modules yet. Open Discover to browse available models." else "No installed modules match your search.")
-            files.forEach { file -> addInstalledCard(file) }
+            "browse" -> {
+                val installed = installedFiles().map { it.name }.toSet()
+                val shown = modules.filter {
+                    query.isBlank() || listOf(it.name, it.category, it.description, it.format).any { value -> value.lowercase(Locale.ROOT).contains(query) }
+                }
+                summary.text = if (selectedSource == "Built-in catalog") "${shown.size} built-in models · ${installed.size} installed" else "Search ${selectedSource} and inspect available models"
+                if (selectedSource == "Built-in catalog") {
+                    if (shown.isEmpty()) emptyState("No modules match your search.")
+                    shown.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
+                } else {
+                    emptyState("Tap SEARCH / LOAD RESULTS to search ${selectedSource}. Results will appear here.")
+                }
+            }
+            "installed" -> {
+                val files = installedFiles().filter { query.isBlank() || it.name.lowercase(Locale.ROOT).contains(query) }
+                summary.text = "${files.size} installed file(s) · stored privately on this phone"
+                if (files.isEmpty()) emptyState(if (query.isBlank()) "No downloaded modules yet. Open Library to discover models." else "No installed modules match your search.")
+                files.forEach { file -> addInstalledCard(file) }
+            }
+            "sources" -> {
+                summary.text = "MODEL PROVIDERS"
+                val sources = listOf(
+                    Triple("Built-in catalog", "Verified starter models with SHA-256 checks.", "Browse bundled catalog"),
+                    Triple("Hugging Face", "Search model repositories, inspect supported files, and download through the private server proxy.", "Search Hugging Face"),
+                    Triple("MossyModels", "Search the live community catalog. Official website verification is required for downloads.", "Search MossyModels"),
+                    Triple("TensorFlow Hub", "TensorFlow and Lite model catalog.", "Open TensorFlow Hub"),
+                    Triple("ONNX Model Zoo", "Open-source ONNX model collection.", "Open ONNX Model Zoo"),
+                    Triple("ExecuTorch", "PyTorch edge-runtime model resources.", "Open ExecuTorch"),
+                    Triple("OpenMMLab", "Computer-vision model projects and checkpoints.", "Open OpenMMLab")
+                )
+                sources.forEach { (name, description, buttonText) ->
+                    val c = card()
+                    c.addView(title(name))
+                    c.addView(label(description))
+                    c.addView(action(buttonText.uppercase(Locale.ROOT), name == "Hugging Face" || name == "MossyModels") {
+                        val index = (0 until sourcePicker.count).firstOrNull { sourcePicker.getItemAtPosition(it).toString() == name } ?: 0
+                        sourcePicker.setSelection(index)
+                        selectedSource = name
+                        updateSourceHint()
+                        if (name == "Built-in catalog") selectTab("browse") else {
+                            selectTab("browse")
+                            if (search.text.isNotBlank()) openSelectedSource()
+                        }
+                    }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+                    mainContent.addView(c)
+                }
+            }
+            "settings" -> {
+                val files = installedFiles()
+                val storage = files.sumOf { it.length() }
+                summary.text = "LIBRARY INFORMATION"
+                val c = card()
+                c.addView(title("On-device storage"))
+                c.addView(label("${files.size} model file(s) · ${formatSize(storage)} total"))
+                c.addView(label("Files are stored privately in the app's models folder. Deleting a model removes its local copy."))
+                mainContent.addView(c)
+                val providers = card()
+                providers.addView(title("Provider connection"))
+                providers.addView(label("Hugging Face and MossyModels requests use the configured Cloudflare model proxy. Provider tokens are kept server-side and are not packaged in the APK."))
+                providers.addView(label("Proxy URL configured: ${BuildConfig.MODEL_PROXY_BASE_URL.isNotBlank()}"))
+                mainContent.addView(providers)
+                val compatibility = card()
+                compatibility.addView(title("Supported formats"))
+                compatibility.addView(label("Download/storage: TFLite, ONNX, ORT, PTE, PT, PTH, GGUF, SafeTensors, and BIN. Activation is restricted to a validated compatible TFLite model."))
+                mainContent.addView(compatibility)
+                val safety = card()
+                safety.addView(title("Safety and verification"))
+                safety.addView(label("Downloads use HTTPS, temporary files, size limits, and SHA-256 verification whenever trusted metadata is available. Gated Hugging Face repositories still require account approval. MossyModels Turnstile checks are not bypassed."))
+                mainContent.addView(safety)
+            }
+            else -> selectTab("main")
         }
     }
 
