@@ -415,15 +415,17 @@ class DetectionService : Service() {
         if (pixelStride < 4 || rowStride < srcWidth * pixelStride) {
             throw IllegalStateException("Unexpected RGBA capture layout: pixelStride=$pixelStride rowStride=$rowStride")
         }
-        val scale = minOf(INPUT_SIZE.toFloat() / srcWidth, INPUT_SIZE.toFloat() / srcHeight)
+        val inputWidth = modelInputWidth
+        val inputHeight = modelInputHeight
+        val scale = minOf(inputWidth.toFloat() / srcWidth, inputHeight.toFloat() / srcHeight)
         val scaledWidth = (srcWidth * scale).toInt().coerceAtLeast(1)
         val scaledHeight = (srcHeight * scale).toInt().coerceAtLeast(1)
-        val offsetX = (INPUT_SIZE - scaledWidth) / 2
-        val offsetY = (INPUT_SIZE - scaledHeight) / 2
-        val input = inputBuffer ?: ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3)
+        val offsetX = if (letterboxInput) (inputWidth - scaledWidth) / 2 else 0
+        val offsetY = if (letterboxInput) (inputHeight - scaledHeight) / 2 else 0
+        val input = inputBuffer ?: ByteBuffer.allocateDirect(inputWidth * inputHeight * 3)
             .order(ByteOrder.nativeOrder()).also { inputBuffer = it }
         input.clear()
-        while (input.hasRemaining()) input.put(0.toByte())
+        if (letterboxInput) while (input.hasRemaining()) input.put(0.toByte())
         val base = buffer.position()
         for (y in 0 until scaledHeight) {
             val sourceY = (y / scale).toInt().coerceIn(0, srcHeight - 1)
@@ -431,7 +433,7 @@ class DetectionService : Service() {
             for (x in 0 until scaledWidth) {
                 val sourceX = (x / scale).toInt().coerceIn(0, srcWidth - 1)
                 val index = rowBase + sourceX * pixelStride
-                val targetIndex = ((y + offsetY) * INPUT_SIZE + x + offsetX) * 3
+                val targetIndex = ((y + offsetY) * inputWidth + x + offsetX) * 3
                 input.put(targetIndex, buffer.get(index))
                 input.put(targetIndex + 1, buffer.get(index + 1))
                 input.put(targetIndex + 2, buffer.get(index + 2))
@@ -445,8 +447,8 @@ class DetectionService : Service() {
             if (score < .20f) continue
             val points = ArrayList<PosePoint>(17)
             for (k in 0 until 17) {
-                val modelY = row[k * 3] * INPUT_SIZE
-                val modelX = row[k * 3 + 1] * INPUT_SIZE
+                val modelY = row[k * 3] * inputHeight
+                val modelX = row[k * 3 + 1] * inputWidth
                 val confidence = row[k * 3 + 2]
                 val x = ((modelX - offsetX) / scaledWidth).coerceIn(0f, 1f)
                 val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
