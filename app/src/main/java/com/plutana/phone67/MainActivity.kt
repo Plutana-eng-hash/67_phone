@@ -387,10 +387,6 @@ class MainActivity : Activity() {
                 prefs.edit().putBoolean(key, !prefs.getBoolean(key, defaultValue)).apply()
                 render(this)
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-                if (key == "controller_enabled") {
-                    GestureAccessibilityService.instance?.refreshControllerSettings()
-                    if (!prefs.getBoolean(key, defaultValue)) GestureAccessibilityService.instance?.stopDrag()
-                }
                 DebugLog.info("Overlay setting $key changed to ${prefs.getBoolean(key, defaultValue)}")
             }
         }
