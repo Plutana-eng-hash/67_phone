@@ -96,11 +96,25 @@ class DetectionService : Service() {
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels; val height = metrics.heightPixels
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        reader?.setOnImageAvailableListener({ source ->
-            val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) image.close()
-            else { lastInferenceMs = now; worker.execute { try { runPose(image) } catch (_: Exception) { } finally { image.close(); inferenceBusy.set(false) } }
+        reader?.setOnImageAvailableListener(object : ImageReader.OnImageAvailableListener {
+            override fun onImageAvailable(source: ImageReader) {
+                val image = source.acquireLatestImage() ?: return
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) {
+                    image.close()
+                    return
+                }
+                lastInferenceMs = now
+                worker.execute {
+                    try {
+                        runPose(image)
+                    } catch (_: Exception) {
+                    } finally {
+                        image.close()
+                        inferenceBusy.set(false)
+                    }
+                }
+            }
         }, Handler(Looper.getMainLooper()))
         projection?.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
@@ -182,12 +196,4 @@ class DetectionService : Service() {
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
-}        try {
-            val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
-            val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            val chosen = if (selectedFile != null) {
-                try { createCompatibleInterpreter(selectedFile.readBytes()) }
-                catch (_: Exception) { createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() }) }
-            } else createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
-            interpreter = chosen
-        } catch (_: Exception) { stopSelf() }
+}
