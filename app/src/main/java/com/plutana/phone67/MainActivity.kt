@@ -181,16 +181,13 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Live screen points", "Purple is the saved drag start. Green aims just below the person's head, falling back to the upper chest.")
+            addHeading(this, "Live screen points", "Square 320 × 320 preview with a circular guide. Purple is the saved drag start; green follows the live target.")
             pointPreview = ScreenPointPreviewView(this@MainActivity)
             getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            val previewHeight = dp(290)
-            val previewWidth = (previewHeight.toFloat() * metrics.widthPixels / metrics.heightPixels.coerceAtLeast(1)).toInt().coerceAtLeast(dp(120))
+            val previewSize = minOf(dp(320), resources.displayMetrics.widthPixels - dp(72)).coerceAtLeast(dp(220))
+            pointPreview.contentDescription = "320 by 320 square screen-point preview with circular guide; drag the purple start marker"
             val frame = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) }
-            frame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
+            frame.addView(pointPreview, LinearLayout.LayoutParams(previewSize, previewSize))
             addView(frame)
             addView(TextView(this@MainActivity).apply {
                 text = "Drag the purple point to set the starting touch location. The green point follows just below the head, or the upper chest if the head is hidden. The markers are guides, not a camera view."
