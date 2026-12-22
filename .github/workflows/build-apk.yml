@@ -46,10 +46,10 @@ jobs:
           test -s models/checkpoints/rtmpose-tiny-aic-coco.pth
           echo "e84eb5b9ee9432259bdd19d6a01156604ba27139ca6373ddb4ee7aa290d528e9  models/checkpoints/rtmpose-tiny-aic-coco.pth" | sha256sum --check
 
-      - name: Build unsigned-independent debug APK
+      - name: Build debug APK (first install only)
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload debug APK (first install only — cannot update an existing install)
+      - name: Upload debug APK (first install only)
         uses: actions/upload-artifact@v4
         with:
           name: 67_phone-debug-first-install-only
@@ -58,34 +58,36 @@ jobs:
           retention-days: 14
 
       - name: Prepare persistent release signing key
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/67-phone-release.jks"
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/67-phone-release.jks"
           test -s "$RUNNER_TEMP/67-phone-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/67-phone-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/67-phone-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build update APK with persistent signature
+      - name: Build and verify update APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleRelease
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/67_phone-update.apk
+          echo "Persistent release APK signature verified."
 
       - name: Upload signed update APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: 67_phone-update-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: dist/67_phone-update.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
 
       - name: Explain missing persistent signing setup
         if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
         run: |
-          echo "::warning::Persistent signing is not configured. The debug APK is available, but Android cannot install it as an in-place update unless its signing certificate matches the installed app. Add the four ANDROID_* repository secrets to enable the signed update APK."
-
-      - name: Upload researched PyTorch checkpoint
-        uses: actions/upload-artifact@v4
-        with:
-          name: 67_phone-rtmpose-tiny-pth
-          path: models/checkpoints/rtmpose-tiny-aic-coco.pth
-          if-no-files-found: error
-          retention-days: 14
+          echo "::warning::No update APK was produced. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD repository secrets. Debug APK is first-install-only."
