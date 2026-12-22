@@ -69,9 +69,9 @@ class GestureAccessibilityService : AccessibilityService() {
             lineTo(endX, endY)
         }
         val nextStroke = if (first || stroke == null) {
-            GestureDescription.StrokeDescription(path, 0L, 110L, true)
+            GestureDescription.StrokeDescription(path, 0L, 45L, true)
         } else {
-            stroke!!.continueStroke(path, 0L, 110L, holding)
+            stroke!!.continueStroke(path, 0L, 45L, holding)
         }
         lastStrokeContinues = holding || first
         val gesture = GestureDescription.Builder().addStroke(nextStroke).build()
