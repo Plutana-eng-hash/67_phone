@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.view.View
 
 data class PosePoint(val x: Float, val y: Float, val confidence: Float)
-data class DetectedPose(val points: List<PosePoint>, val confidence: Float)
+data class DetectedPose(val points: List<PosePoint>, val confidence: Float, val boxTop: Float = 0f, val boxLeft: Float = 0f, val boxBottom: Float = 0f, val boxRight: Float = 0f)
 
 /** Lightweight, non-touchable live pose HUD. Coordinates are normalized to the captured display. */
 class PoseOverlayView(context: Context) : View(context) {
@@ -87,10 +87,11 @@ class PoseOverlayView(context: Context) : View(context) {
         currentPoses.forEachIndexed { index, pose ->
             val visible = pose.points.filter { it.confidence >= .22f }
             if (showBoxes && visible.size >= 4) {
-                val left = (visible.minOf { it.x } * w).coerceIn(0f, w)
-                val top = (visible.minOf { it.y } * h).coerceIn(0f, h)
-                val right = (visible.maxOf { it.x } * w).coerceIn(0f, w)
-                val bottom = (visible.maxOf { it.y } * h).coerceIn(0f, h)
+                val hasModelBox = pose.boxRight > pose.boxLeft && pose.boxBottom > pose.boxTop
+                val left = ((if (hasModelBox) pose.boxLeft else visible.minOf { it.x }) * w).coerceIn(0f, w)
+                val top = ((if (hasModelBox) pose.boxTop else visible.minOf { it.y }) * h).coerceIn(0f, h)
+                val right = ((if (hasModelBox) pose.boxRight else visible.maxOf { it.x }) * w).coerceIn(0f, w)
+                val bottom = ((if (hasModelBox) pose.boxBottom else visible.maxOf { it.y }) * h).coerceIn(0f, h)
                 if (right - left > 8f && bottom - top > 8f) {
                     val rect = RectF(left, top, right, bottom)
                     canvas.drawRoundRect(rect, 12f, 12f, boxFill)
