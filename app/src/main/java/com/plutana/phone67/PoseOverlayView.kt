@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.View
 
 data class PosePoint(val x: Float, val y: Float, val confidence: Float)
@@ -32,8 +31,21 @@ class PoseOverlayView(context: Context) : View(context) {
     private val trackedY = Array(6) { FloatArray(17) { Float.NaN } }
     private var emptyPoseFrames = 0
 
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(194, 194, 194); style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
+    private val density = context.resources.displayMetrics.density
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+        color = Color.rgb(232, 232, 232); style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val boneOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(210, 12, 12, 12); style = Paint.Style.STROKE
+        strokeWidth = 5.2f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val jointOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(230, 18, 18, 18); style = Paint.Style.FILL
+    }
+    private val connectorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(150, 235, 235, 235); style = Paint.Style.STROKE
+        strokeWidth = 1.4f * density; strokeCap = Paint.Cap.ROUND
     }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; style = Paint.Style.FILL
@@ -42,19 +54,19 @@ class PoseOverlayView(context: Context) : View(context) {
     private val movePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(189, 189, 189); style = Paint.Style.FILL }
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3.5f }
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(191, 191, 191); style = Paint.Style.STROKE; strokeWidth = 3f
+        color = Color.rgb(220, 220, 220); style = Paint.Style.STROKE; strokeWidth = 1.5f * density
     }
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(191, 191, 191); style = Paint.Style.FILL; alpha = 22
+        color = Color.rgb(220, 220, 220); style = Paint.Style.FILL; alpha = 15
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = 25f; setShadowLayer(4f, 1f, 1f, Color.BLACK)
+        color = Color.WHITE; textSize = 11f * density; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
     }
     private val hudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(185, 28, 28, 28); style = Paint.Style.FILL
     }
     private val fpsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = 25f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        color = Color.WHITE; textSize = 11f * density; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
     }
 
     // MoveNet keypoint index pairs.
@@ -140,29 +152,57 @@ class PoseOverlayView(context: Context) : View(context) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
         val currentPoses = poses
-        currentPoses.forEachIndexed { index, pose ->
-            val visible = pose.points.filter { it.confidence >= .16f }
+        val jointRadius = 2.6f * density
+        val jointOutlineRadius = 4.2f * density
+        val boxRadius = 7f * density
+        val markerLabelGap = 6f * density
+
+        // Keep this hot path allocation-free: no filtered lists, RectF objects, or new Paints.
+        for (poseIndex in currentPoses.indices) {
+            val pose = currentPoses[poseIndex]
+            val points = pose.points
             val hasModelBox = pose.boxRight > pose.boxLeft && pose.boxBottom > pose.boxTop
-            if (showBoxes && (visible.size >= 4 || hasModelBox)) {
-                val left = ((if (hasModelBox) pose.boxLeft else visible.minOf { it.x }) * w).coerceIn(0f, w)
-                val top = ((if (hasModelBox) pose.boxTop else visible.minOf { it.y }) * h).coerceIn(0f, h)
-                val right = ((if (hasModelBox) pose.boxRight else visible.maxOf { it.x }) * w).coerceIn(0f, w)
-                val bottom = ((if (hasModelBox) pose.boxBottom else visible.maxOf { it.y }) * h).coerceIn(0f, h)
-                if (right - left > 8f && bottom - top > 8f) {
-                    val rect = RectF(left, top, right, bottom)
-                    canvas.drawRoundRect(rect, 12f, 12f, boxFill)
-                    canvas.drawRoundRect(rect, 12f, 12f, boxPaint)
-                    canvas.drawText("PERSON ${index + 1}", left + 7f, (top - 8f).coerceAtLeast(28f), textPaint)
+            var visibleCount = 0
+            var minX = 1f
+            var minY = 1f
+            var maxX = 0f
+            var maxY = 0f
+            for (pointIndex in points.indices) {
+                val point = points[pointIndex]
+                if (point.confidence >= .16f) {
+                    visibleCount++
+                    if (point.x < minX) minX = point.x
+                    if (point.y < minY) minY = point.y
+                    if (point.x > maxX) maxX = point.x
+                    if (point.y > maxY) maxY = point.y
                 }
             }
+
+            if (showBoxes && (visibleCount >= 4 || hasModelBox)) {
+                val left = ((if (hasModelBox) pose.boxLeft else minX) * w).coerceIn(0f, w)
+                val top = ((if (hasModelBox) pose.boxTop else minY) * h).coerceIn(0f, h)
+                val right = ((if (hasModelBox) pose.boxRight else maxX) * w).coerceIn(0f, w)
+                val bottom = ((if (hasModelBox) pose.boxBottom else maxY) * h).coerceIn(0f, h)
+                if (right - left > 8f * density && bottom - top > 8f * density) {
+                    canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
+                    canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
+                    canvas.drawText("PERSON ${poseIndex + 1}", left + 6f * density,
+                        (top - 5f * density).coerceAtLeast(14f * density), textPaint)
+                }
+            }
+
             if (showSkeleton) {
                 val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
-                bones.forEach { pair ->
-                    val a = pose.points[pair[0]]
-                    val b = pose.points[pair[1]]
-                    val segmentPixels = kotlin.math.hypot((a.x - b.x) * w, (a.y - b.y) * h)
-                    val segmentNorm = kotlin.math.hypot(a.x - b.x, b.y - a.y)
+                for (boneIndex in bones.indices) {
+                    val pair = bones[boneIndex]
+                    val a = points[pair[0]]
+                    val b = points[pair[1]]
+                    val dx = a.x - b.x
+                    val dy = a.y - b.y
+                    val segmentPixels = kotlin.math.hypot(dx * w, dy * h)
+                    val segmentNorm = kotlin.math.hypot(dx, dy)
                     val maxBodyFraction = when {
                         pair[0] == 5 && pair[1] == 6 -> .58f
                         pair[0] == 5 || pair[0] == 6 -> .78f
@@ -170,14 +210,22 @@ class PoseOverlayView(context: Context) : View(context) {
                         else -> .78f
                     }
                     if (a.confidence >= .34f && b.confidence >= .34f &&
-                        segmentPixels > 3f && segmentNorm <= bodyHeight * maxBodyFraction) {
-                        canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
+                        segmentPixels > 3f * density && segmentNorm <= bodyHeight * maxBodyFraction) {
+                        val ax = a.x * w
+                        val ay = a.y * h
+                        val bx = b.x * w
+                        val by = b.y * h
+                        canvas.drawLine(ax, ay, bx, by, boneOutlinePaint)
+                        canvas.drawLine(ax, ay, bx, by, linePaint)
                     }
                 }
-                pose.points.forEach { point ->
+                for (pointIndex in points.indices) {
+                    val point = points[pointIndex]
                     if (point.confidence >= .34f) {
-                        canvas.drawCircle(point.x * w, point.y * h, 5f, jointPaint)
-                        canvas.drawCircle(point.x * w, point.y * h, 7.5f, linePaint)
+                        val px = point.x * w
+                        val py = point.y * h
+                        canvas.drawCircle(px, py, jointOutlineRadius, jointOutlinePaint)
+                        canvas.drawCircle(px, py, jointRadius, jointPaint)
                     }
                 }
             }
@@ -186,15 +234,13 @@ class PoseOverlayView(context: Context) : View(context) {
         if (showMarkers) {
             val sx = dragX * w
             val sy = dragY * h
-            // Animate the MOVE marker on each VSYNC instead of visibly jumping between
-            // inference results. The actual touch target still uses the newest detector result.
             val targetX = moveX
             val targetY = moveY
             val dx = targetX - renderedMoveX
             val dy = targetY - renderedMoveY
-            if (kotlin.math.abs(dx) * w > 0.35f || kotlin.math.abs(dy) * h > 0.35f) {
-                renderedMoveX += dx * 0.48f
-                renderedMoveY += dy * 0.48f
+            if (kotlin.math.abs(dx) * w > .35f || kotlin.math.abs(dy) * h > .35f) {
+                renderedMoveX += dx * .48f
+                renderedMoveY += dy * .48f
                 postInvalidateOnAnimation()
             } else {
                 renderedMoveX = targetX
@@ -202,28 +248,29 @@ class PoseOverlayView(context: Context) : View(context) {
             }
             val tx = renderedMoveX * w
             val ty = renderedMoveY * h
-            if (showDragLabel && showMoveLabel) {
-                canvas.drawLine(sx, sy, tx, ty, textPaint.apply { alpha = 135; strokeWidth = 2f })
-            }
-            val dragRadius = if (showDragLabel) 22f else 10f
-            val moveRadius = if (showMoveLabel) 22f else 10f
+            if (showDragLabel && showMoveLabel) canvas.drawLine(sx, sy, tx, ty, connectorPaint)
+            val dragRadius = (if (showDragLabel) 13f else 8f) * density
+            val moveRadius = (if (showMoveLabel) 13f else 8f) * density
+            ringPaint.strokeWidth = 1.8f * density
             ringPaint.color = dragPaint.color
-            canvas.drawCircle(sx, sy, dragRadius + 7f, ringPaint)
+            canvas.drawCircle(sx, sy, dragRadius + 4f * density, ringPaint)
             canvas.drawCircle(sx, sy, dragRadius, dragPaint)
             ringPaint.color = movePaint.color
-            canvas.drawCircle(tx, ty, moveRadius + 7f, ringPaint)
+            canvas.drawCircle(tx, ty, moveRadius + 4f * density, ringPaint)
             canvas.drawCircle(tx, ty, moveRadius, movePaint)
-            textPaint.alpha = 255
-            if (showDragLabel) canvas.drawText("DRAG", sx + dragRadius + 9f, sy - dragRadius, textPaint)
-            if (showMoveLabel) canvas.drawText("MOVE", tx + moveRadius + 9f, ty - moveRadius, textPaint)
+            if (showDragLabel) canvas.drawText("DRAG", sx + dragRadius + markerLabelGap, sy - dragRadius, textPaint)
+            if (showMoveLabel) canvas.drawText("MOVE", tx + moveRadius + markerLabelGap, ty - moveRadius, textPaint)
         }
 
         if (showFps) {
             val label = " ${fps.toInt()} FPS "
             val labelWidth = fpsPaint.measureText(label)
-            val rect = RectF(12f, 12f, 24f + labelWidth, 52f)
-            canvas.drawRoundRect(rect, 16f, 16f, hudPaint)
-            canvas.drawText(label, 18f, 40f, fpsPaint)
+            val left = 6f * density
+            val top = 6f * density
+            val right = left + labelWidth + 10f * density
+            val bottom = top + 22f * density
+            canvas.drawRoundRect(left, top, right, bottom, 8f * density, 8f * density, hudPaint)
+            canvas.drawText(label, left + 4f * density, top + 15.5f * density, fpsPaint)
         }
     }
 }
