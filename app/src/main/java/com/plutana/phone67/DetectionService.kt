@@ -22,6 +22,8 @@ import android.graphics.drawable.GradientDrawable
 import kotlin.math.hypot
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -83,6 +85,7 @@ class DetectionService : Service() {
     private var holdStartWindowY = 0
     private var holdStartRunnable: Runnable? = null
     private var interpreter: Interpreter? = null
+    private var gpuDelegate: GpuDelegate? = null
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
     @Volatile private var lastNoPoseStatusMs = 0L
@@ -112,15 +115,15 @@ class DetectionService : Service() {
         try {
             val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
             val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            interpreter = if (selectedFile != null) {
-                try {
-                    createCompatibleInterpreter(selectedFile.readBytes())
-                } catch (_: Exception) {
-                    createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
+            val modelBytes = if (selectedFile != null) {
+                try { selectedFile.readBytes() } catch (_: Exception) {
+                    DebugLog.warn("Selected model could not be read; using built-in model")
+                    assets.open(MODEL_FILE).use { it.readBytes() }
                 }
-            } else {
-                createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
-            }
+            } else assets.open(MODEL_FILE).use { it.readBytes() }
+            // GPU delegates require interpreter creation, resize, invoke and close on one thread.
+            // The single worker is also the only thread that runs inference.
+            interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(modelBytes) }.get()
             publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
         } catch (e: Exception) {
             DebugLog.error("MoveNet model initialization failed", e)
@@ -131,21 +134,16 @@ class DetectionService : Service() {
 
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
         DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=${bytes.size}")
-        val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
         val threadCount = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-        val options = Interpreter.Options().setNumThreads(threadCount).setUseXNNPACK(true)
-        DebugLog.info("TensorFlow Lite CPU acceleration: XNNPACK enabled, threads=$threadCount")
-        val candidate = Interpreter(model, options)
-        try {
-            val initialInputShape = candidate.getInputTensor(0).shape()
-            val initialSignature = candidate.getInputTensor(0).shapeSignature()
-            DebugLog.info("MoveNet input before resize: shape=${initialInputShape.contentToString()}, signature=${initialSignature.contentToString()}, type=${candidate.getInputTensor(0).dataType()}")
-            // TF Hub MoveNet MultiPose exports a dynamic spatial input ([1,1,1,3]).
-            // Resize it explicitly before allocating tensors and validating output.
-            if (initialInputShape.size != 4 || initialInputShape[0] != 1 || initialInputShape[3] != 3) {
-                throw IllegalArgumentException("Unexpected MoveNet input tensor: ${initialInputShape.contentToString()}")
+        fun newModelBuffer() = ByteBuffer.allocateDirect(bytes.size)
+            .order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
+        fun validate(candidate: Interpreter) {
+            val initialShape = candidate.getInputTensor(0).shape()
+            DebugLog.info("MoveNet input shape=${initialShape.contentToString()}, type=${candidate.getInputTensor(0).dataType()}")
+            if (initialShape.size != 4 || initialShape[0] != 1 || initialShape[3] != 3) {
+                throw IllegalArgumentException("Unexpected MoveNet input tensor: ${initialShape.contentToString()}")
             }
-            if (initialInputShape[1] != INPUT_SIZE || initialInputShape[2] != INPUT_SIZE) {
+            if (initialShape[1] != INPUT_SIZE || initialShape[2] != INPUT_SIZE) {
                 candidate.resizeInput(0, intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3))
             }
             candidate.allocateTensors()
@@ -153,18 +151,50 @@ class DetectionService : Service() {
             val outputShape = candidate.getOutputTensor(0).shape()
             val inputType = candidate.getInputTensor(0).dataType()
             val outputType = candidate.getOutputTensor(0).dataType()
-            DebugLog.info("MoveNet tensors allocated: input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
-            val compatible = inputType == DataType.UINT8 &&
-                outputType == DataType.FLOAT32 &&
+            val compatible = inputType == DataType.UINT8 && outputType == DataType.FLOAT32 &&
                 inputShape.contentEquals(intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3)) &&
                 outputShape.size == 3 && outputShape[0] == 1 && outputShape[1] == 6 && outputShape[2] == 56
-            if (!compatible) {
-                throw IllegalArgumentException("Unsupported MoveNet tensor contract. Input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
+            if (!compatible) throw IllegalArgumentException(
+                "Unsupported MoveNet tensor contract. Input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
+        }
+
+        // Prefer the GPU only when TensorFlow Lite confirms the device/driver combination.
+        // Any delegate/model incompatibility falls back to the optimized XNNPACK CPU path.
+        try {
+            val compatibility = CompatibilityList()
+            if (compatibility.isDelegateSupportedOnThisDevice) {
+                val delegate = GpuDelegate(compatibility.bestOptionsForThisDevice)
+                try {
+                    val options = Interpreter.Options().setNumThreads(1).addDelegate(delegate)
+                    val candidate = Interpreter(newModelBuffer(), options)
+                    try {
+                        validate(candidate)
+                        gpuDelegate = delegate
+                        DebugLog.info("Inference backend: TensorFlow Lite GPU delegate enabled")
+                        return candidate
+                    } catch (e: Exception) {
+                        candidate.close()
+                        throw e
+                    }
+                } catch (e: Exception) {
+                    try { delegate.close() } catch (_: Exception) {}
+                    throw e
+                }
+            } else {
+                DebugLog.info("GPU delegate is not supported by this device; using XNNPACK CPU")
             }
-            DebugLog.info("MoveNet model validated successfully")
-            return candidate
         } catch (e: Exception) {
-            candidate.close()
+            DebugLog.warn("GPU initialization failed; falling back to XNNPACK CPU: ${e.javaClass.simpleName}: ${e.message}")
+        }
+
+        val cpuOptions = Interpreter.Options().setNumThreads(threadCount).setUseXNNPACK(true)
+        val cpu = Interpreter(newModelBuffer(), cpuOptions)
+        try {
+            validate(cpu)
+            DebugLog.info("Inference backend: XNNPACK CPU, threads=$threadCount")
+            return cpu
+        } catch (e: Exception) {
+            cpu.close()
             throw e
         }
     }
@@ -215,7 +245,7 @@ class DetectionService : Service() {
                 DebugLog.error("ImageReader acquireLatestImage failed", e); return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
             val now = SystemClock.elapsedRealtime()
-            if (reconfiguringCapture.get() || now - lastInferenceMs < 16L || !inferenceBusy.compareAndSet(false, true)) {
+            if (reconfiguringCapture.get() || !inferenceBusy.compareAndSet(false, true)) {
                 image.close()
                 return@setOnImageAvailableListener
             }
@@ -244,6 +274,7 @@ class DetectionService : Service() {
         if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
         captureWidth = width
         captureHeight = height
+        // Input stays fixed at 384x384 so GPU delegates do not need shape changes on rotation.
         configureModelForDisplay(width, height)
         imageCallbackThread = HandlerThread("67-phone-image-callback", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         attachImageReader(width, height)
@@ -260,7 +291,7 @@ class DetectionService : Service() {
         displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         DebugLog.info("Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).")
         showOverlay()
-        publishStatus("Detection running", "Screen frames are analyzed locally. Capture uses latest-frame dropping and a 60 FPS inference ceiling; actual rate depends on model latency and device load.")
+        publishStatus("Detection running", "Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.")
     }
 
     private fun updateCaptureForRotation() {
@@ -299,184 +330,13 @@ class DetectionService : Service() {
         }
     }
     private fun configureModelForDisplay(screenWidth: Int, screenHeight: Int) {
-        val model = interpreter ?: throw IllegalStateException("MoveNet interpreter is unavailable")
-        val scale = INPUT_SIZE.toFloat() / maxOf(screenWidth, screenHeight)
-        val resizedWidth = (screenWidth * scale).toInt().coerceAtLeast(1)
-        val resizedHeight = (screenHeight * scale).toInt().coerceAtLeast(1)
-        // MultiPose convolutional layers expect spatial dimensions divisible by 32.
-        val targetWidth = ((resizedWidth + 31) / 32) * 32
-        val targetHeight = ((resizedHeight + 31) / 32) * 32
-        try {
-            model.resizeInput(0, intArrayOf(1, targetHeight, targetWidth, 3))
-            model.allocateTensors()
-            modelInputWidth = targetWidth
-            modelInputHeight = targetHeight
-            letterboxInput = targetWidth != resizedWidth || targetHeight != resizedHeight
-            DebugLog.info("MoveNet input configured with aspect ratio preserved and 32px-aligned padding: [1, ${targetHeight}, ${targetWidth}, 3]")
-        } catch (e: Exception) {
-            // Some imported models have a fixed square input. Retain compatibility using letterboxing.
-            DebugLog.warn("Dynamic MoveNet input resize unavailable; using square letterbox fallback: ${e.message}")
-            model.resizeInput(0, intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3))
-            model.allocateTensors()
-            modelInputWidth = INPUT_SIZE
-            modelInputHeight = INPUT_SIZE
-            letterboxInput = true
-        }
-        inputBuffer = ByteBuffer.allocateDirect(modelInputWidth * modelInputHeight * 3).order(ByteOrder.nativeOrder())
+        // Fixed tensor dimensions keep GPU delegate compilation reusable across rotations.
+        // runPose letterboxes each captured frame into this square input without stretching.
+        modelInputWidth = INPUT_SIZE
+        modelInputHeight = INPUT_SIZE
+        letterboxInput = true
+        DebugLog.info("MoveNet input fixed at [1, ${INPUT_SIZE}, ${INPUT_SIZE}, 3]; display=${screenWidth}x${screenHeight}, aspect-preserving letterbox enabled")
     }
-
-    private fun showOverlay() {
-        if (!Settings.canDrawOverlays(this)) return
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        overlay = PoseOverlayView(this)
-        val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        overlay?.setPoints(
-            pointPrefs.getFloat("drag_x", .5f),
-            pointPrefs.getFloat("drag_y", .5f),
-            pointPrefs.getFloat("move_x", .5f),
-            pointPrefs.getFloat("move_y", .5f)
-        )
-        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true), fpsVisible = pointPrefs.getBoolean("show_fps", true), dragLabelVisible = pointPrefs.getBoolean("show_drag_label", true), moveLabelVisible = pointPrefs.getBoolean("show_move_label", true))
-        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
-        wm.addView(overlay, params)
-
-        // Circular translucent HOLD bubble. Drag it to reposition; a stationary press activates drag.
-        val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 92)
-        holdControl = TextView(this).apply {
-            text = "HOLD"
-            gravity = Gravity.CENTER
-            textSize = 11f
-            letterSpacing = .08f
-            setTextColor(Color.WHITE)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(205, 80, 80, 80))
-                setStroke(dp(1), Color.argb(210, 222, 222, 222))
-            }
-            elevation = dp(8).toFloat()
-            setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        holdDownRawX = event.rawX
-                        holdDownRawY = event.rawY
-                        holdStartWindowX = holdControlParams?.x ?: dp(14)
-                        holdStartWindowY = holdControlParams?.y ?: dp(128)
-                        holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
-                        holdMoving = false
-                        holdStarted = false
-                        holdPending = !holdEditGesture
-                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                        if (!holdEditGesture) {
-                            holdStartRunnable = Runnable {
-                                if (holdPending && !holdMoving) {
-                                    beginHoldDrag()
-                                    holdStarted = true
-                                }
-                            }
-                            holdHandler.postDelayed(holdStartRunnable!!, 150L)
-                        } else {
-                            holdControl?.text = "MOVE"
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - holdDownRawX
-                        val dy = event.rawY - holdDownRawY
-                        if (holdEditGesture && !holdMoving && hypot(dx, dy) > dp(9)) {
-                            holdMoving = true
-                            holdControl?.text = "..."
-                        }
-                        if (holdEditGesture && holdMoving) {
-                            holdControlParams?.let { lp ->
-                                lp.x = (holdStartWindowX - dx.toInt()).coerceAtLeast(0)
-                                lp.y = (holdStartWindowY + dy.toInt()).coerceAtLeast(0)
-                                try {
-                                    (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, lp)
-                                    pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
-                                } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
-                            }
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        holdPending = false
-                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                        if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
-                        holdStarted = false
-                        holdMoving = false
-                        holdControl?.text = "HOLD"
-                        holdEditGesture = false
-                        true
-                    }
-                    else -> true
-                }
-            }
-        }
-        val buttonParams = WindowManager.LayoutParams(
-            dp(savedSize), dp(savedSize),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = pointPrefs.getInt("hold_x", dp(14)).coerceAtLeast(0)
-            y = pointPrefs.getInt("hold_y", dp(128)).coerceAtLeast(0)
-            alpha = pointPrefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
-        }
-        holdControlParams = buttonParams
-        holdControl?.let { wm.addView(it, buttonParams) }
-        refreshOverlaySettings()
-    }
-
-    private fun beginHoldDrag() {
-        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        val accessibility = GestureAccessibilityService.instance
-        if (accessibility == null) {
-            holdControl?.text = "SETUP"
-            DebugLog.warn("Accessibility Service is not connected; opening Android Accessibility settings")
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
-            return
-        }
-        if (!prefs.getBoolean("move_valid", false)) {
-            holdControl?.text = "WAIT"
-            DebugLog.warn("Floating HOLD pressed before a target was detected")
-            return
-        }
-        val metrics = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-        val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
-        val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-        val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
-        accessibility.startDrag(sx, sy, tx, ty)
-        holdControl?.text = "LIVE"
-        DebugLog.info("Floating HOLD activated; drag started")
-    }
-
-    private fun refreshOverlaySettings() {
-        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
-        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
-        holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
-        val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
-        holdControlParams?.let { lp ->
-            if (lp.width != size || lp.height != size) {
-                lp.width = size
-                lp.height = size
-            }
-            lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
-            val colors = intArrayOf(Color.rgb(80, 80, 80), Color.rgb(104, 104, 104), Color.rgb(114, 114, 114), Color.rgb(57, 57, 57))
-            val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
-            (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
-            try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
-        }
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
     private fun runPose(image: Image) {
         val model = interpreter ?: return
         val plane = image.planes[0]
@@ -662,7 +522,16 @@ class DetectionService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
-        virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); inputBuffer = null; worker.shutdownNow()
+        virtualDisplay?.release(); reader?.close(); projection?.stop(); inputBuffer = null
+        try {
+            worker.submit {
+                try { interpreter?.close() } catch (_: Exception) {}
+                try { gpuDelegate?.close() } catch (_: Exception) {}
+                interpreter = null
+                gpuDelegate = null
+            }.get(2, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) { DebugLog.warn("Interpreter cleanup timed out: ${e.message}") }
+        worker.shutdownNow()
         imageCallbackThread?.quitSafely(); imageCallbackThread = null
         DebugLog.info("DetectionService destroyed; releasing capture resources")
         stopForeground(STOP_FOREGROUND_REMOVE)
