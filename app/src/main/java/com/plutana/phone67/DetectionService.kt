@@ -163,7 +163,7 @@ class DetectionService : Service() {
         try {
             val compatibility = CompatibilityList()
             if (compatibility.isDelegateSupportedOnThisDevice) {
-                val delegate = GpuDelegate()
+                val delegate = GpuDelegate(compatibility.bestOptionsForThisDevice)
                 try {
                     val options = Interpreter.Options().setNumThreads(1).addDelegate(delegate)
                     val candidate = Interpreter(newModelBuffer(), options)
