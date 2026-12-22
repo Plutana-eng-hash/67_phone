@@ -14,6 +14,7 @@ import android.content.Context
 import android.os.Build
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sqrt
 import android.view.accessibility.AccessibilityEvent
 import android.os.Handler
 import android.os.Looper
@@ -167,14 +168,13 @@ class GestureAccessibilityService : AccessibilityService() {
     /** Moves the simulated finger within a bounded radius around the fixed center anchor. */
     private fun updateControllerStick(rawX: Float, rawY: Float) {
         if (!controllerTriggerDown) return
-        fun applyDeadZone(value: Float): Float {
-            val deadZone = 0.16f
-            val magnitude = abs(value)
-            if (magnitude <= deadZone) return 0f
-            return (magnitude - deadZone) / (1f - deadZone) * if (value < 0f) -1f else 1f
-        }
-        val x = applyDeadZone(rawX)
-        val y = applyDeadZone(rawY)
+        // Radial dead zone keeps small stick drift still and preserves a true circular limit.
+        val magnitude = sqrt(rawX * rawX + rawY * rawY).coerceAtMost(1f)
+        val deadZone = 0.16f
+        val scale = if (magnitude <= deadZone) 0f
+            else ((magnitude - deadZone) / (1f - deadZone)) / magnitude
+        val x = rawX * scale
+        val y = rawY * scale
         val (w, h) = displaySize()
         val centerX = w / 2f
         val centerY = h / 2f
@@ -243,9 +243,10 @@ class GestureAccessibilityService : AccessibilityService() {
             lineTo(endX, endY)
         }
         val keepDown = holding
+        val segmentDuration = if (controllerTriggerDown) 24L else 55L
         val nextStroke = try {
-            if (first) GestureDescription.StrokeDescription(path, 0L, 55L, true)
-            else previous!!.continueStroke(path, 0L, 55L, keepDown)
+            if (first) GestureDescription.StrokeDescription(path, 0L, segmentDuration, true)
+            else previous!!.continueStroke(path, 0L, segmentDuration, keepDown)
         } catch (e: Exception) {
             dispatching = false
             holding = false
