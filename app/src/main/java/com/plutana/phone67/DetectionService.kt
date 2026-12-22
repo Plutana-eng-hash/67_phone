@@ -184,7 +184,7 @@ class DetectionService : Service() {
         val target = wrists?.maxByOrNull { it.confidence }
         if (target != null) {
             val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-            pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).apply()
+            pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).putBoolean("move_valid", true).apply()
             val metrics = resources.displayMetrics
             GestureAccessibilityService.instance?.updateTarget(target.x * metrics.widthPixels, target.y * metrics.heightPixels)
             val dragX = pointPrefs.getFloat("drag_x", .5f)
