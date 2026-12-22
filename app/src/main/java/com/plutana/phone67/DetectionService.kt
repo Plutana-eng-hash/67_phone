@@ -14,7 +14,9 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.view.Gravity
 import android.view.MotionEvent
-import android.widget.Button
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
+import kotlin.math.hypot
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.File
@@ -28,6 +30,7 @@ class DetectionService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         const val ACTION_TOGGLE = "com.plutana.phone67.TOGGLE"
+        const val ACTION_REFRESH_OVERLAY = "com.plutana.phone67.REFRESH_OVERLAY"
         const val ACTION_STATUS = "com.plutana.phone67.STATUS"
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETAIL = "detail"
@@ -42,7 +45,17 @@ class DetectionService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var overlay: PoseOverlayView? = null
-    private var holdControl: Button? = null
+    private var holdControl: TextView? = null
+    private var holdControlParams: WindowManager.LayoutParams? = null
+    private val holdHandler = Handler(Looper.getMainLooper())
+    private var holdPending = false
+    private var holdMoving = false
+    private var holdStarted = false
+    private var holdDownRawX = 0f
+    private var holdDownRawY = 0f
+    private var holdStartWindowX = 0
+    private var holdStartWindowY = 0
+    private var holdStartRunnable: Runnable? = null
     private var interpreter: Interpreter? = null
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
@@ -51,8 +64,11 @@ class DetectionService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             overlayVisible = !overlayVisible
             overlay?.visibility = if (overlayVisible) android.view.View.VISIBLE else android.view.View.GONE
-            holdControl?.visibility = if (overlayVisible) android.view.View.VISIBLE else android.view.View.GONE
+            holdControl?.visibility = if (overlayVisible && getSharedPreferences("screen_points", MODE_PRIVATE).getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         }
+    }
+    private val refreshReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) { refreshOverlaySettings() }
     }
     override fun onCreate() {
         super.onCreate()
@@ -60,6 +76,8 @@ class DetectionService : Service() {
         createNotificationChannel()
         val filter = IntentFilter(ACTION_TOGGLE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
+        val refreshFilter = IntentFilter(ACTION_REFRESH_OVERLAY)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, refreshFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(refreshReceiver, refreshFilter)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIFICATION_ID, notification())
             DebugLog.info("Foreground service started with mediaProjection type")
@@ -206,44 +224,72 @@ class DetectionService : Service() {
             pointPrefs.getFloat("move_x", .5f),
             pointPrefs.getFloat("move_y", .5f)
         )
+        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false))
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
 
-        // A small touchable floating Hold control remains available over other apps.
-        holdControl = Button(this).apply {
+        // Circular translucent HOLD bubble. Drag it to reposition; a stationary press activates drag.
+        val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 92)
+        holdControl = TextView(this).apply {
             text = "HOLD"
-            isAllCaps = true
-            textSize = 13f
-            setTextColor(android.graphics.Color.WHITE)
-            setBackgroundColor(android.graphics.Color.rgb(105, 55, 165))
+            gravity = Gravity.CENTER
+            textSize = 11f
+            letterSpacing = .08f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(205, 94, 69, 150))
+                setStroke(dp(1), Color.argb(210, 225, 218, 255))
+            }
+            elevation = dp(8).toFloat()
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-                        val accessibility = GestureAccessibilityService.instance
-                        if (accessibility == null) {
-                            text = "ENABLE"
-                        } else if (!prefs.getBoolean("move_valid", false)) {
-                            text = "NO TARGET"
-                        } else {
-                            val metrics = android.util.DisplayMetrics()
-                            @Suppress("DEPRECATION")
-                            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-                            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-                            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
-                            val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-                            val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
-                            val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-                            val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
-                            accessibility.startDrag(sx, sy, tx, ty)
-                            text = "DRAGGING"
+                        holdDownRawX = event.rawX
+                        holdDownRawY = event.rawY
+                        holdStartWindowX = holdControlParams?.x ?: dp(14)
+                        holdStartWindowY = holdControlParams?.y ?: dp(128)
+                        holdMoving = false
+                        holdStarted = false
+                        holdPending = true
+                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                        holdStartRunnable = Runnable {
+                            if (holdPending && !holdMoving) {
+                                beginHoldDrag()
+                                holdStarted = true
+                            }
+                        }
+                        holdHandler.postDelayed(holdStartRunnable!!, 150L)
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - holdDownRawX
+                        val dy = event.rawY - holdDownRawY
+                        if (!holdMoving && hypot(dx, dy) > dp(9)) {
+                            holdMoving = true
+                            holdPending = false
+                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                            if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
+                            holdStarted = false
+                        }
+                        if (holdMoving) {
+                            holdControlParams?.let { lp ->
+                                lp.x = (holdStartWindowX - dx.toInt()).coerceAtLeast(0)
+                                lp.y = (holdStartWindowY + dy.toInt()).coerceAtLeast(0)
+                                try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, lp) } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
+                                pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
+                            }
                         }
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        GestureAccessibilityService.instance?.stopDrag()
-                        text = "HOLD"
-                        view.performClick()
+                        holdPending = false
+                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                        if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
+                        holdStarted = false
+                        holdMoving = false
+                        holdControl?.text = "HOLD"
                         true
                     }
                     else -> true
@@ -251,16 +297,61 @@ class DetectionService : Service() {
             }
         }
         val buttonParams = WindowManager.LayoutParams(
-            dp(116), dp(56),
+            dp(savedSize), dp(savedSize),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
-            y = dp(128)
+            x = pointPrefs.getInt("hold_x", dp(14)).coerceAtLeast(0)
+            y = pointPrefs.getInt("hold_y", dp(128)).coerceAtLeast(0)
+            alpha = pointPrefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
         }
+        holdControlParams = buttonParams
         holdControl?.let { wm.addView(it, buttonParams) }
+        refreshOverlaySettings()
+    }
+
+    private fun beginHoldDrag() {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val accessibility = GestureAccessibilityService.instance
+        if (accessibility == null) {
+            holdControl?.text = "SETUP"
+            DebugLog.warn("Floating HOLD pressed but Accessibility Service is not enabled")
+            return
+        }
+        if (!prefs.getBoolean("move_valid", false)) {
+            holdControl?.text = "WAIT"
+            DebugLog.warn("Floating HOLD pressed before a target was detected")
+            return
+        }
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
+        val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
+        val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+        val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
+        val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+        accessibility.startDrag(sx, sy, tx, ty)
+        holdControl?.text = "LIVE"
+        DebugLog.info("Floating HOLD activated; drag started")
+    }
+
+    private fun refreshOverlaySettings() {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false))
+        holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
+        val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
+        holdControlParams?.let { lp ->
+            if (lp.width != size || lp.height != size) {
+                lp.width = size
+                lp.height = size
+            }
+            lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+            try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -309,6 +400,8 @@ class DetectionService : Service() {
             }
             poses.add(DetectedPose(points, score))
         }
+        val overlayPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setOptions(overlayPrefs.getBoolean("show_markers", true), overlayPrefs.getBoolean("show_boxes", false), poses)
         val bestPose = poses.maxByOrNull { it.confidence }
         if (bestPose == null) {
             val now = SystemClock.elapsedRealtime()
@@ -358,6 +451,10 @@ class DetectionService : Service() {
     }
     override fun onDestroy() {
         try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
+        holdPending = false
+        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+        GestureAccessibilityService.instance?.stopDrag()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
