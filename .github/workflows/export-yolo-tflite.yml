@@ -37,7 +37,7 @@ jobs:
         run: python scripts/export_yolo_tflite.py
       - name: Publish Android model to the M release
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload M dist/PHI_AI_V3.tflite --clobber
       - name: Upload Android-ready YOLO model
         uses: actions/upload-artifact@v4
