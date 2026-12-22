@@ -319,7 +319,7 @@ class DetectionService : Service() {
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
         virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
         publishStatus("Detection stopped", "Screen capture and local analysis have stopped.")
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
