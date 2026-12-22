@@ -63,8 +63,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         DebugLog.install(this)
         DebugLog.info("MainActivity created")
-        window.statusBarColor = Color.rgb(235, 244, 250)
-        window.navigationBarColor = Color.rgb(235, 244, 250)
+        window.statusBarColor = Color.rgb(243, 243, 243)
+        window.navigationBarColor = Color.rgb(243, 243, 243)
         if (Build.VERSION.SDK_INT >= 23) {
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(22), dp(18), dp(28))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(239, 247, 252), Color.rgb(222, 234, 244)))
+                intArrayOf(Color.rgb(246, 246, 246), Color.rgb(232, 232, 232)))
         }
 
         val header = LinearLayout(this).apply {
@@ -84,7 +84,7 @@ class MainActivity : Activity() {
         val brand = TextView(this).apply {
             text = "67_phone"
             textSize = 29f
-            setTextColor(Color.rgb(28, 48, 68))
+            setTextColor(Color.rgb(45, 45, 45))
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -92,8 +92,8 @@ class MainActivity : Activity() {
             text = "LIVE TRACKING"
             textSize = 10f
             letterSpacing = .12f
-            setTextColor(Color.rgb(65, 105, 137))
-            background = pill(Color.rgb(218, 234, 246), Color.rgb(65, 105, 137))
+            setTextColor(Color.rgb(99, 99, 99))
+            background = pill(Color.rgb(231, 231, 231), Color.rgb(99, 99, 99))
             setPadding(dp(11), dp(7), dp(11), dp(7))
         })
         root.addView(header)
@@ -104,14 +104,14 @@ class MainActivity : Activity() {
                 text = "Ready to start"
                 textSize = 17f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(30, 57, 79))
+                setTextColor(Color.rgb(53, 53, 53))
                 setPadding(0, dp(13), 0, dp(4))
             }
             addView(status)
             statusDetail = TextView(this@MainActivity).apply {
                 text = "Tap Start detection, approve Android's screen-capture prompt, then return here."
                 textSize = 13f
-                setTextColor(Color.rgb(88, 111, 130))
+                setTextColor(Color.rgb(107, 107, 107))
             }
             addView(statusDetail)
             addActionButton(this, "Start screen detection", true) { startCapture() }
@@ -129,9 +129,9 @@ class MainActivity : Activity() {
                 text = DebugLog.read()
                 textSize = 10f
                 typeface = Typeface.MONOSPACE
-                setTextColor(Color.rgb(190, 225, 207))
+                setTextColor(Color.rgb(216, 216, 216))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(Color.rgb(22, 31, 40), dp(14))
+                background = rounded(Color.rgb(30, 30, 30), dp(14))
                 maxHeight = dp(230)
                 setTextIsSelectable(true)
             }
@@ -154,17 +154,17 @@ class MainActivity : Activity() {
             val restrictedGuide = TextView(this@MainActivity).apply {
                 text = "Why Android blocks this: Google classifies APKs installed from a browser or local file as sideloaded. Accessibility is a sensitive setting, so Android may gray out its switch until you explicitly approve this app.\n\nTo approve it (Android 13+):\n1. Tap Open 67_phone app settings below.\n2. On App info, open the More menu (⋮) if your phone shows it.\n3. Tap Allow restricted settings and confirm your screen lock.\n4. Return to Settings → Accessibility → Installed apps → 67_phone drag control and turn it on.\n\nIf the More menu or Allow restricted settings is missing, this app cannot unlock it itself. Do not use ADB tricks or disable phone security. The supported long-term distribution route is installation from a recognized app store, such as Google Play, after the app is approved there."
                 textSize = 13f
-                setTextColor(Color.rgb(67, 89, 108))
+                setTextColor(Color.rgb(86, 86, 86))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(Color.rgb(239, 246, 251), dp(14))
+                background = rounded(Color.rgb(245, 245, 245), dp(14))
             }
             addView(restrictedGuide)
             addView(TextView(this@MainActivity).apply {
                 tag = "gesture_service_status"
                 textSize = 12f
                 setPadding(dp(10), dp(9), dp(10), dp(9))
-                background = rounded(Color.rgb(239, 246, 251), dp(12))
-                setTextColor(Color.rgb(67, 89, 108))
+                background = rounded(Color.rgb(245, 245, 245), dp(12))
+                setTextColor(Color.rgb(86, 86, 86))
             })
             addActionButton(this, "Open 67_phone app settings", false) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -189,7 +189,7 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = "Drag the purple point to set the starting touch location. The green point follows just below the head, or the upper chest if the head is hidden. The markers are guides, not a camera view."
                 textSize = 12f
-                setTextColor(Color.rgb(91, 112, 129))
+                setTextColor(Color.rgb(109, 109, 109))
             })
         }
 
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
             addHeading(this, "Detection model", "Built-in MoveNet MultiPose Lightning")
             modelStatus = TextView(this@MainActivity).apply {
                 textSize = 13f
-                setTextColor(Color.rgb(91, 112, 129))
+                setTextColor(Color.rgb(109, 109, 109))
             }
             addView(modelStatus)
             refreshModelStatus()
@@ -215,7 +215,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 15f
                 setTextColor(Color.WHITE)
-                background = rounded(Color.rgb(57, 105, 143), dp(18))
+                background = rounded(Color.rgb(98, 98, 98), dp(18))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
                 setOnTouchListener { view, event ->
                     when (event.actionMasked) {
@@ -279,14 +279,14 @@ class MainActivity : Activity() {
                 textSize = 9f
                 letterSpacing = .025f
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(94, 119, 139))
+                setTextColor(Color.rgb(115, 115, 115))
             }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(moveRow)
             addView(TextView(this@MainActivity).apply {
                 text = "HOLD button appearance"
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(56, 82, 103))
+                setTextColor(Color.rgb(78, 78, 78))
                 setPadding(0, dp(14), 0, dp(5))
             })
             val styleRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
@@ -299,7 +299,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Privacy: screen frames are processed locally while detection is running. The Accessibility Service is used only to perform the drag you initiate by holding the button."
             textSize = 11f
-            setTextColor(Color.rgb(103, 125, 141))
+            setTextColor(Color.rgb(121, 121, 121))
             setPadding(dp(8), dp(6), dp(8), dp(8))
         })
         setContentView(ScrollView(this).apply {
@@ -329,12 +329,12 @@ class MainActivity : Activity() {
             text = title
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(32, 58, 78))
+            setTextColor(Color.rgb(54, 54, 54))
         })
         parent.addView(TextView(this).apply {
             text = subtitle
             textSize = 12f
-            setTextColor(Color.rgb(101, 122, 139))
+            setTextColor(Color.rgb(119, 119, 119))
             setPadding(0, dp(4), 0, dp(10))
         })
     }
@@ -344,8 +344,8 @@ class MainActivity : Activity() {
             text = label
             isAllCaps = false
             textSize = 14f
-            setTextColor(if (primary) Color.WHITE else Color.rgb(49, 83, 109))
-            background = rounded(if (primary) Color.rgb(53, 105, 146) else Color.rgb(226, 238, 247), dp(15))
+            setTextColor(if (primary) Color.WHITE else Color.rgb(78, 78, 78))
+            background = rounded(if (primary) Color.rgb(97, 97, 97) else Color.rgb(236, 236, 236), dp(15))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(49)).apply { topMargin = dp(7) }
             setOnClickListener { action() }
         }
@@ -357,8 +357,8 @@ class MainActivity : Activity() {
         fun render(view: TextView) {
             val enabled = prefs.getBoolean(key, defaultValue)
             view.text = "$label  ·  ${if (enabled) "ON" else "OFF"}"
-            view.setTextColor(if (enabled) Color.rgb(37, 89, 91) else Color.rgb(102, 119, 132))
-            view.background = rounded(if (enabled) Color.rgb(216, 243, 235) else Color.rgb(234, 240, 245), dp(13))
+            view.setTextColor(if (enabled) Color.rgb(78, 78, 78) else Color.rgb(116, 116, 116))
+            view.background = rounded(if (enabled) Color.rgb(237, 237, 237) else Color.rgb(239, 239, 239), dp(13))
         }
         return TextView(this).apply {
             gravity = Gravity.CENTER
@@ -389,8 +389,8 @@ class MainActivity : Activity() {
             textSize = 10f
             letterSpacing = .02f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(49, 81, 105))
-            background = rounded(Color.rgb(229, 239, 247), dp(12))
+            setTextColor(Color.rgb(76, 76, 76))
+            background = rounded(Color.rgb(237, 237, 237), dp(12))
             render(this)
             setOnClickListener {
                 val current = prefs.getInt(key, defaults[key] ?: values.first())
@@ -408,7 +408,7 @@ class MainActivity : Activity() {
         val connected = GestureAccessibilityService.instance != null
         view.text = if (connected) "● Gesture service connected — HOLD can drag on screen."
             else "○ Gesture service not connected. If its switch is gray, use the App info instructions above; this app cannot grant the restricted setting for you."
-        view.setTextColor(if (connected) Color.rgb(35, 117, 91) else Color.rgb(137, 89, 45))
+        view.setTextColor(if (connected) Color.rgb(98, 98, 98) else Color.rgb(96, 96, 96))
     }
 
     private fun refreshDebugOutput() {
