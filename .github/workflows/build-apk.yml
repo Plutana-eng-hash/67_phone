@@ -46,26 +46,6 @@ jobs:
           test -s models/checkpoints/rtmpose-tiny-aic-coco.pth
           echo "e84eb5b9ee9432259bdd19d6a01156604ba27139ca6373ddb4ee7aa290d528e9  models/checkpoints/rtmpose-tiny-aic-coco.pth" | sha256sum --check
 
-      - name: Resolve Cloudflare Worker URL
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "::warning::Cloudflare deploy secrets are missing; external model search will be disabled in this APK."
-            echo "MODEL_PROXY_BASE_URL=" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          SUBDOMAIN="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')"
-          if [ -z "$SUBDOMAIN" ]; then
-            echo "::error::Could not resolve the Cloudflare Workers subdomain. Check token permissions and account ID."
-            exit 1
-          fi
-          echo "MODEL_PROXY_BASE_URL=https://67-phone-model-proxy.$SUBDOMAIN.workers.dev" >> "$GITHUB_ENV"
-
       - name: Build debug APK (first install only)
         run: gradle --no-daemon :app:assembleDebug
 
