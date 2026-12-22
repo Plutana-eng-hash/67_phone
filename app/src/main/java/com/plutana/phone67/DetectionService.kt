@@ -74,7 +74,7 @@ class DetectionService : Service() {
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
             val now = SystemClock.elapsedRealtime()
             if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) image.close()
-            else { lastInferenceMs = now; worker.execute { try { runPose(image) } finally { image.close(); inferenceBusy.set(false) } }
+            else { lastInferenceMs = now; worker.execute { try { runPose(image) } catch (_: Exception) { } finally { image.close(); inferenceBusy.set(false) } }
         }, Handler(Looper.getMainLooper()))
         projection?.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
