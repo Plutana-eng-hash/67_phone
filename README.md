@@ -14,7 +14,8 @@ Recognized extensions:
 - `.tflite` — loaded dynamically when its tensor contract matches the MoveNet MultiPose 256x256 RGB input and [1, 6, 56] output.
 - `.onnx` — imported and retained; needs an ONNX Runtime adapter plus model-specific input/output mapping before it can drive the skeleton.
 - `.pte` — imported and retained; needs a matching ExecuTorch runtime/backend and pose-output adapter.
-- `.pth` / `.pt` — imported and retained as PyTorch checkpoints; raw state dictionaries cannot run on Android directly. They need the exact Python architecture and an export step.
+- `.pt` — accepted by the model picker, copied into private storage, listed in Installed, and removable. TorchScript `.pt` archives still need a compatible Android runtime plus a model-specific input/output adapter. Training checkpoints need their original architecture and export; a `.pt` extension alone does not identify the format.
+- `.pth` — imported and retained as PyTorch checkpoints; raw state dictionaries cannot run on Android directly. They need the exact Python architecture and an export step.
 - `.ort` — imported and retained; requires a compatible ONNX Runtime model package.
 
 If a selected TFLite file is incompatible, the app falls back to its built-in MoveNet model instead of stopping detection. Use **Use built-in fast human model** to reset the selection.
@@ -48,7 +49,7 @@ After downloading a model in the browser, import its file into the app. External
 - **ExecuTorch `.pte`**: native PyTorch deployment format with Android CPU, Vulkan and vendor-specific backends; it must be exported/lowered for the selected backend.
 - **PyTorch `.pth`**: normally weights/state-dict, not a portable executable graph. It cannot be safely loaded without its exact architecture.
 
-There is no universal loader that can correctly run every arbitrary model file. The app therefore identifies/imports formats and only activates a model when its runtime and output contract are supported.
+There is no universal loader that can correctly run every arbitrary model file. The app therefore identifies/imports formats and only activates a model when its runtime and output contract are supported. PyTorch `.pt` and `.pth` files are preserved in Installed, but are not falsely marked runnable.
 
 ## Use
 
