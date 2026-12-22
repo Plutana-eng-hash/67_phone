@@ -28,7 +28,7 @@ jobs:
       - name: Download MoveNet MultiPose Lightning
         run: |
           mkdir -p app/src/main/assets
-          curl --fail --location --retry 3 "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/1?lite-format=tflite" --output app/src/main/assets/movenet_multipose.tflite
+          curl --fail --location --retry 3 "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite" --output app/src/main/assets/movenet_multipose.tflite
           test -s app/src/main/assets/movenet_multipose.tflite
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
