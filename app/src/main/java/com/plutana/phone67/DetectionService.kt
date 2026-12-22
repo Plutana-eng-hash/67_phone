@@ -476,7 +476,7 @@ class DetectionService : Service() {
         val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
         accessibility.startDrag(sx, sy, tx, ty)
         holdControl?.text = "LIVE"
-        DebugLog.info("Floating HOLD activated; drag started")
+        DebugLog.info("Floating HOLD activated; start point is saved DRAG marker and live destination follows MOVE marker")
     }
 
     private fun refreshOverlaySettings() {
@@ -643,7 +643,7 @@ class DetectionService : Service() {
         val targetX = smoothedTargetX.coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
-        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height)
+        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height, image.width, image.height)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
