@@ -44,4 +44,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.tensorflow:tensorflow-lite:2.16.1")
     implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
+    // The GPU delegate Java API is published as a separate artifact.
+    implementation("org.tensorflow:tensorflow-lite-gpu-api:2.16.1")
 }
