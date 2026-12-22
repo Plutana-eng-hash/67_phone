@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import java.io.File
 import java.net.HttpURLConnection
@@ -71,6 +72,8 @@ class ModuleManagerActivity : Activity() {
     private lateinit var browseTab: Button
     private lateinit var installedTab: Button
     private lateinit var summary: TextView
+    private lateinit var sourcePicker: Spinner
+    private var selectedSource = "Built-in catalog"
     private var selectedTab = "browse"
     private var busyIds = mutableSetOf<String>()
 
@@ -97,7 +100,23 @@ class ModuleManagerActivity : Activity() {
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(action("DONE", false) { finish() }, LinearLayout.LayoutParams(-2, dp(42)))
         root.addView(header)
-        root.addView(label("Browse verified model downloads or manage files already stored on this phone. Downloads are checked before installation."), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        root.addView(label("Browse verified model downloads or manage files already stored on this phone. Choose an external model source to search its live catalog."), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+
+        sourcePicker = Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
+                "Built-in catalog", "Hugging Face", "MossyModels", "TensorFlow Hub",
+                "ONNX Model Zoo", "ExecuTorch", "OpenMMLab"
+            ))
+            setSelection(0)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedSource = parent?.getItemAtPosition(position)?.toString() ?: "Built-in catalog"
+                    updateSourceHint()
+                }
+            }
+        }
+        root.addView(sourcePicker, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
 
         search = EditText(this).apply {
             hint = "Search modules by name or category"
@@ -113,7 +132,11 @@ class ModuleManagerActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(16) })
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) })
+        root.addView(action("SEARCH SELECTED WEBSITE", true) { openSelectedSource() },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        root.addView(label("External sites open in your browser. Their model files are not automatically treated as compatible; import a file and use it only when its runtime contract is supported."),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(10)) }
         browseTab = action("DISCOVER", true) { selectTab("browse") }
@@ -130,6 +153,54 @@ class ModuleManagerActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         renderList()
+    }
+
+    private fun updateSourceHint() {
+        if (!::search.isInitialized) return
+        search.hint = when (selectedSource) {
+            "Hugging Face" -> "Search Hugging Face models (e.g. keypoint, pose, YOLO)"
+            "MossyModels" -> "Search MossyModels in its website"
+            "TensorFlow Hub" -> "Search TensorFlow Hub models"
+            "ONNX Model Zoo" -> "Search ONNX model catalog"
+            "ExecuTorch" -> "Search ExecuTorch models"
+            "OpenMMLab" -> "Search OpenMMLab pose models"
+            else -> "Search modules by name or category"
+        }
+    }
+
+    private fun openSelectedSource() {
+        val q = search.text.toString().trim()
+        val encoded = java.net.URLEncoder.encode(q, "UTF-8")
+        val target = when (selectedSource) {
+            "Hugging Face" -> "https://huggingface.co/models?search=$encoded&sort=downloads"
+            "MossyModels" -> "https://mossymodels.com/"
+            "TensorFlow Hub" -> "https://tfhub.dev/s?module-type=image-object-detection&search=$encoded"
+            "ONNX Model Zoo" -> "https://github.com/onnx/models"
+            "ExecuTorch" -> "https://pytorch.org/executorch/"
+            "OpenMMLab" -> "https://github.com/open-mmlab/mmpose"
+            else -> null
+        }
+        if (target == null) {
+            selectTab("browse")
+            return
+        }
+        if (selectedSource == "MossyModels") {
+            AlertDialog.Builder(this)
+                .setTitle("MossyModels download requirements")
+                .setMessage("MossyModels provides community YOLO/ONNX models. Its developer API requires an API key for catalog access and a real Cloudflare Turnstile challenge token for each download. This app will not bypass that challenge or pretend a .pt/.onnx file is runnable by the current TFLite pose engine. The website will open so you can browse and sign in normally.")
+                .setPositiveButton("OPEN WEBSITE") { _, _ -> openExternal(target) }
+                .setNegativeButton("CANCEL", null).show()
+        } else {
+            openExternal(target)
+        }
+    }
+
+    private fun openExternal(target: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target)))
+        } catch (e: Exception) {
+            AlertDialog.Builder(this).setMessage("No browser is available to open this model source.").setPositiveButton("OK", null).show()
+        }
     }
 
     private fun selectTab(tab: String) {
