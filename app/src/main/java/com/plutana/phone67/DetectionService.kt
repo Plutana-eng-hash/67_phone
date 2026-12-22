@@ -28,6 +28,9 @@ class DetectionService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         const val ACTION_TOGGLE = "com.plutana.phone67.TOGGLE"
+        const val ACTION_STATUS = "com.plutana.phone67.STATUS"
+        const val EXTRA_STATUS = "status"
+        const val EXTRA_DETAIL = "detail"
         private const val CHANNEL = "67_phone_detection"
         private const val NOTIFICATION_ID = 67
         private const val MODEL_FILE = "movenet_multipose.tflite"
@@ -56,6 +59,7 @@ class DetectionService : Service() {
         val filter = IntentFilter(ACTION_TOGGLE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIFICATION_ID, notification())
+        publishStatus("Preparing the human-detection model…")
         try {
             val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
             val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
@@ -68,7 +72,11 @@ class DetectionService : Service() {
             } else {
                 createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
             }
-        } catch (_: Exception) { stopSelf() }
+            publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
+        } catch (e: Exception) {
+            publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
+            stopSelf()
+        }
     }
 
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
@@ -93,8 +101,14 @@ class DetectionService : Service() {
         val data = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java) else intent.getParcelableExtra(EXTRA_RESULT_DATA)
         if (data == null) { stopSelf(); return START_NOT_STICKY }
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projection = manager.getMediaProjection(resultCode, data)
-        startCapture()
+        try {
+            projection = manager.getMediaProjection(resultCode, data)
+            startCapture()
+            publishStatus("Detection running", "Screen capture started. Looking for a person and wrist keypoints.")
+        } catch (e: Exception) {
+            publishStatus("Could not start screen detection", e.message ?: e.javaClass.simpleName)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
     private fun startCapture() {
@@ -113,7 +127,8 @@ class DetectionService : Service() {
                 worker.execute {
                     try {
                         runPose(image)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        publishStatus("Detection error", e.message ?: e.javaClass.simpleName)
                     } finally {
                         image.close()
                         inferenceBusy.set(false)
@@ -124,6 +139,7 @@ class DetectionService : Service() {
         projection?.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
         showOverlay()
+        publishStatus("Detection running", "Screen frames are being analyzed locally.")
     }
     private fun showOverlay() {
         if (!Settings.canDrawOverlays(this)) return
@@ -244,6 +260,7 @@ class DetectionService : Service() {
             ?.filter { it.confidence >= .25f }
         val target = wrists?.maxByOrNull { it.confidence }
         if (target != null) {
+            publishStatus("Person detected", "Tracking a wrist at ${(target.x * 100).toInt()}%, ${(target.y * 100).toInt()}% of the screen.")
             val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).putBoolean("move_valid", true).apply()
             val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -254,13 +271,22 @@ class DetectionService : Service() {
             overlay?.setPoints(dragX, dragY, target.x, target.y)
         }
     }
-    private fun notification(): Notification {
+    private fun publishStatus(status: String, detail: String = "") {
+        val update = Intent(ACTION_STATUS).setPackage(packageName)
+            .putExtra(EXTRA_STATUS, status)
+            .putExtra(EXTRA_DETAIL, detail)
+        sendBroadcast(update)
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, notification(status, detail))
+    }
+
+    private fun notification(status: String = "67_phone is detecting", detail: String = "Screen analysis is running on this device"): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val stop = PendingIntent.getService(this, 1, Intent(this, DetectionService::class.java).setAction("STOP"), flags)
         val toggle = PendingIntent.getBroadcast(this, 2, Intent(ACTION_TOGGLE).setPackage(packageName), flags)
         return Notification.Builder(this, CHANNEL)
-            .setContentTitle("67_phone is detecting")
-            .setContentText("Screen analysis is running on this device")
+            .setContentTitle(status)
+            .setContentText(detail.take(120))
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .addAction(Notification.Action.Builder(null, "Toggle overlay", toggle).build())
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
@@ -275,6 +301,7 @@ class DetectionService : Service() {
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
         virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
+        publishStatus("Detection stopped", "Screen capture and local analysis have stopped.")
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
