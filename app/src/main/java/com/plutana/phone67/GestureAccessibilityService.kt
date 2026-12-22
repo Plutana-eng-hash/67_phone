@@ -30,6 +30,7 @@ class GestureAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        DebugLog.info("Accessibility drag service connected and gesture capability is active")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -44,6 +45,7 @@ class GestureAccessibilityService : AccessibilityService() {
             targetX = destinationX
             targetY = destinationY
             dispatching = false
+            DebugLog.info("Drag gesture requested from " + startX.toInt() + "," + startY.toInt() + " toward live target")
             dispatchNext(first = true)
         }
     }
@@ -93,6 +95,7 @@ class GestureAccessibilityService : AccessibilityService() {
             }
         }, main)
         if (!accepted) {
+            DebugLog.error("Android rejected the accessibility gesture dispatch")
             dispatching = false
             stroke = null
             holding = false
@@ -103,6 +106,7 @@ class GestureAccessibilityService : AccessibilityService() {
         holding = false
         stroke = null
         if (instance === this) instance = null
+        DebugLog.warn("Accessibility drag service disconnected")
         super.onDestroy()
     }
 }
