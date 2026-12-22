@@ -10,7 +10,7 @@ import android.view.View
 data class PosePoint(val x: Float, val y: Float, val confidence: Float)
 data class DetectedPose(val points: List<PosePoint>, val confidence: Float)
 
-/** Non-touchable screen guide: configurable markers and optional person boxes. */
+/** Lightweight, non-touchable live pose HUD. Coordinates are normalized to the captured display. */
 class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var dragX = .5f
     @Volatile private var dragY = .72f
@@ -18,10 +18,15 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var moveY = .5f
     @Volatile private var showMarkers = true
     @Volatile private var showBoxes = false
+    @Volatile private var showSkeleton = true
+    @Volatile private var fps = 0f
     @Volatile private var poses: List<DetectedPose> = emptyList()
 
-    private val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; alpha = 185; strokeWidth = 3.5f; style = Paint.Style.STROKE
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(91, 225, 190); strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
+    }
+    private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.FILL
     }
     private val dragPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(180, 105, 255); style = Paint.Style.FILL }
     private val movePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(60, 230, 160); style = Paint.Style.FILL }
@@ -30,11 +35,26 @@ class PoseOverlayView(context: Context) : View(context) {
         color = Color.rgb(91, 214, 255); style = Paint.Style.STROKE; strokeWidth = 3f
     }
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(91, 214, 255); style = Paint.Style.FILL; alpha = 24
+        color = Color.rgb(91, 214, 255); style = Paint.Style.FILL; alpha = 22
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textSize = 27f; setShadowLayer(5f, 1f, 1f, Color.BLACK)
+        color = Color.WHITE; textSize = 25f; setShadowLayer(4f, 1f, 1f, Color.BLACK)
     }
+    private val hudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(185, 20, 29, 39); style = Paint.Style.FILL
+    }
+    private val fpsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = 25f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+    }
+
+    // MoveNet keypoint index pairs.
+    private val bones = arrayOf(
+        intArrayOf(0,1), intArrayOf(0,2), intArrayOf(1,3), intArrayOf(2,4),
+        intArrayOf(0,5), intArrayOf(0,6), intArrayOf(5,6),
+        intArrayOf(5,7), intArrayOf(7,9), intArrayOf(6,8), intArrayOf(8,10),
+        intArrayOf(5,11), intArrayOf(6,12), intArrayOf(11,12),
+        intArrayOf(11,13), intArrayOf(13,15), intArrayOf(12,14), intArrayOf(14,16)
+    )
 
     fun setPoints(startX: Float, startY: Float, targetX: Float, targetY: Float) {
         dragX = startX.coerceIn(0f, 1f)
@@ -44,10 +64,16 @@ class PoseOverlayView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    fun setOptions(markers: Boolean, boxes: Boolean, detected: List<DetectedPose> = poses) {
+    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses) {
         showMarkers = markers
         showBoxes = boxes
+        showSkeleton = skeleton
         poses = detected
+        postInvalidateOnAnimation()
+    }
+
+    fun setFps(value: Float) {
+        fps = value.coerceIn(0f, 120f)
         postInvalidateOnAnimation()
     }
 
@@ -55,36 +81,59 @@ class PoseOverlayView(context: Context) : View(context) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (showBoxes) {
-            poses.forEachIndexed { index, pose ->
-                val visible = pose.points.filter { it.confidence >= .22f }
-                if (visible.size >= 4) {
-                    val left = (visible.minOf { it.x } * w).coerceIn(0f, w)
-                    val top = (visible.minOf { it.y } * h).coerceIn(0f, h)
-                    val right = (visible.maxOf { it.x } * w).coerceIn(0f, w)
-                    val bottom = (visible.maxOf { it.y } * h).coerceIn(0f, h)
-                    if (right - left > 8f && bottom - top > 8f) {
-                        val rect = RectF(left, top, right, bottom)
-                        canvas.drawRoundRect(rect, 12f, 12f, boxFill)
-                        canvas.drawRoundRect(rect, 12f, 12f, boxPaint)
-                        canvas.drawText("PERSON ${index + 1}", left + 7f, (top - 8f).coerceAtLeast(28f), textPaint)
+        val currentPoses = poses
+        currentPoses.forEachIndexed { index, pose ->
+            val visible = pose.points.filter { it.confidence >= .22f }
+            if (showBoxes && visible.size >= 4) {
+                val left = (visible.minOf { it.x } * w).coerceIn(0f, w)
+                val top = (visible.minOf { it.y } * h).coerceIn(0f, h)
+                val right = (visible.maxOf { it.x } * w).coerceIn(0f, w)
+                val bottom = (visible.maxOf { it.y } * h).coerceIn(0f, h)
+                if (right - left > 8f && bottom - top > 8f) {
+                    val rect = RectF(left, top, right, bottom)
+                    canvas.drawRoundRect(rect, 12f, 12f, boxFill)
+                    canvas.drawRoundRect(rect, 12f, 12f, boxPaint)
+                    canvas.drawText("PERSON ${index + 1}", left + 7f, (top - 8f).coerceAtLeast(28f), textPaint)
+                }
+            }
+            if (showSkeleton) {
+                bones.forEach { pair ->
+                    val a = pose.points[pair[0]]
+                    val b = pose.points[pair[1]]
+                    if (a.confidence >= .22f && b.confidence >= .22f) {
+                        canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
+                    }
+                }
+                pose.points.forEach { point ->
+                    if (point.confidence >= .22f) {
+                        canvas.drawCircle(point.x * w, point.y * h, 5.5f, jointPaint)
+                        canvas.drawCircle(point.x * w, point.y * h, 8f, linePaint)
                     }
                 }
             }
         }
-        if (!showMarkers) return
-        val sx = dragX * w
-        val sy = dragY * h
-        val tx = moveX * w
-        val ty = moveY * h
-        canvas.drawLine(sx, sy, tx, ty, pathPaint)
-        ringPaint.color = dragPaint.color
-        canvas.drawCircle(sx, sy, 25f, ringPaint)
-        canvas.drawCircle(sx, sy, 17f, dragPaint)
-        ringPaint.color = movePaint.color
-        canvas.drawCircle(tx, ty, 25f, ringPaint)
-        canvas.drawCircle(tx, ty, 17f, movePaint)
-        canvas.drawText("DRAG", sx + 28f, sy - 20f, textPaint)
-        canvas.drawText("MOVE", tx + 28f, ty - 20f, textPaint)
+
+        if (showMarkers) {
+            val sx = dragX * w
+            val sy = dragY * h
+            val tx = moveX * w
+            val ty = moveY * h
+            canvas.drawLine(sx, sy, tx, ty, textPaint.apply { alpha = 135; strokeWidth = 2f })
+            ringPaint.color = dragPaint.color
+            canvas.drawCircle(sx, sy, 25f, ringPaint)
+            canvas.drawCircle(sx, sy, 17f, dragPaint)
+            ringPaint.color = movePaint.color
+            canvas.drawCircle(tx, ty, 25f, ringPaint)
+            canvas.drawCircle(tx, ty, 17f, movePaint)
+            textPaint.alpha = 255
+            canvas.drawText("DRAG", sx + 28f, sy - 20f, textPaint)
+            canvas.drawText("TARGET", tx + 28f, ty - 20f, textPaint)
+        }
+
+        val label = " ${fps.toInt()} FPS "
+        val labelWidth = fpsPaint.measureText(label)
+        val rect = RectF(12f, 12f, 24f + labelWidth, 52f)
+        canvas.drawRoundRect(rect, 16f, 16f, hudPaint)
+        canvas.drawText(label, 18f, 40f, fpsPaint)
     }
 }
