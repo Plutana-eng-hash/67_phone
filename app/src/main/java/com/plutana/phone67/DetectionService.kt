@@ -492,9 +492,10 @@ class DetectionService : Service() {
         }
         if (!prefs.getBoolean("track_person", true)) return
 
-        val torsoIndices = intArrayOf(5, 6, 11, 12)
-        val torso = torsoIndices.mapNotNull { index ->
-            bestPose.points.getOrNull(index)?.takeIf { it.confidence >= .20f }
+        val torso = ArrayList<PosePoint>(4)
+        for (index in intArrayOf(5, 6, 11, 12)) {
+            val point = bestPose.points.getOrNull(index)
+            if (point != null && point.confidence >= .20f) torso.add(point)
         }
         val target = if (torso.size >= 2) {
             PosePoint(torso.map { it.x }.average().toFloat(), torso.map { it.y }.average().toFloat(),
