@@ -25,6 +25,16 @@ The build workflow downloads the official OpenMMLab **RTMPose-Tiny AIC-COCO** ch
 
 This is a genuine pretrained human-pose `.pth` checkpoint. It is not the APK's live engine: RTMPose is a top-down pose estimator and requires a person detector to supply person crops, its matching MMPose architecture/config, and export/runtime work. Putting this raw checkpoint into the APK and pretending TensorFlow Lite can load it would not work. MoveNet MultiPose is kept as the default because it already performs multi-person detection and pose estimation in one mobile-oriented model.
 
+## On-device module library
+
+The app includes a searchable **Module library** under Detection model. Discover and Installed tabs separate available downloads from files stored on the phone. Catalog downloads are fetched over HTTPS, limited to 500 MB, and checked against the catalog SHA-256 before they are moved into private app storage. Installed files can be selected (for supported TFLite models) or deleted individually. Imported model files are also listed in Installed.
+
+The initial catalog contains:
+- **MoveNet MultiPose Lightning (TFLite):** supported model family for the current Android inference engine; model tensor compatibility is checked again when detection starts.
+- **RTMPose-Tiny AIC-COCO (.pth):** official checkpoint retained locally for conversion/research; it is not executable in the current TFLite engine and is clearly marked as such.
+
+The catalog deliberately does not label arbitrary ONNX, ExecuTorch, or PyTorch files as runnable. A matching runtime and model-specific adapter are required.
+
 ## Why these formats are different
 
 - **TFLite**: the current Android runtime; smallest integration and a mature mobile inference path.
