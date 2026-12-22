@@ -231,15 +231,18 @@ class DetectionService : Service() {
     private fun configureModelForDisplay(screenWidth: Int, screenHeight: Int) {
         val model = interpreter ?: throw IllegalStateException("MoveNet interpreter is unavailable")
         val scale = INPUT_SIZE.toFloat() / maxOf(screenWidth, screenHeight)
-        val targetWidth = (screenWidth * scale).toInt().coerceAtLeast(1)
-        val targetHeight = (screenHeight * scale).toInt().coerceAtLeast(1)
+        val resizedWidth = (screenWidth * scale).toInt().coerceAtLeast(1)
+        val resizedHeight = (screenHeight * scale).toInt().coerceAtLeast(1)
+        // MultiPose convolutional layers expect spatial dimensions divisible by 32.
+        val targetWidth = ((resizedWidth + 31) / 32) * 32
+        val targetHeight = ((resizedHeight + 31) / 32) * 32
         try {
             model.resizeInput(0, intArrayOf(1, targetHeight, targetWidth, 3))
             model.allocateTensors()
             modelInputWidth = targetWidth
             modelInputHeight = targetHeight
-            letterboxInput = false
-            DebugLog.info("MoveNet input resized with aspect ratio preserved: [1, ${targetHeight}, ${targetWidth}, 3]")
+            letterboxInput = targetWidth != resizedWidth || targetHeight != resizedHeight
+            DebugLog.info("MoveNet input configured with aspect ratio preserved and 32px-aligned padding: [1, ${targetHeight}, ${targetWidth}, 3]")
         } catch (e: Exception) {
             // Some imported models have a fixed square input. Retain compatibility using letterboxing.
             DebugLog.warn("Dynamic MoveNet input resize unavailable; using square letterbox fallback: ${e.message}")
