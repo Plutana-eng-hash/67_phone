@@ -2,6 +2,7 @@ package com.plutana.phone67
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -127,11 +128,6 @@ class ModuleManagerActivity : Activity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(action("IMPORT MODEL FILE", false) {
-            setResult(RESULT_CANCELED)
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-            finish()
-        }.apply { visibility = View.GONE })
         setContentView(root)
         renderList()
     }
