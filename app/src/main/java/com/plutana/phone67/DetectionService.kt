@@ -65,6 +65,20 @@ class DetectionService : Service() {
             interpreter = candidate
         } catch (_: Exception) { stopSelf() }
     }
+
+    private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
+        val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
+        val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
+        val inputShape = candidate.getInputTensor(0).shape()
+        val outputShape = candidate.getOutputTensor(0).shape()
+        val compatible = inputShape.size == 4 && inputShape[1] == INPUT_SIZE && inputShape[2] == INPUT_SIZE && inputShape[3] == 3 &&
+            outputShape.size == 3 && outputShape[1] == 6 && outputShape[2] == 56
+        if (!compatible) {
+            candidate.close()
+            throw IllegalArgumentException("Expected a MoveNet MultiPose 256x256 RGB TFLite model with [1,6,56] output")
+        }
+        return candidate
+    }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: return START_NOT_STICKY
@@ -166,4 +180,12 @@ class DetectionService : Service() {
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
-}
+}        try {
+            val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
+            val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+            val chosen = if (selectedFile != null) {
+                try { createCompatibleInterpreter(selectedFile.readBytes()) }
+                catch (_: Exception) { createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() }) }
+            } else createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
+            interpreter = chosen
+        } catch (_: Exception) { stopSelf() }
