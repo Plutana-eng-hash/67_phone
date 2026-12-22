@@ -454,7 +454,13 @@ class DetectionService : Service() {
                 val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
                 points.add(PosePoint(x, y, confidence))
             }
-            poses.add(DetectedPose(points, score))
+            poses.add(DetectedPose(
+                points, score,
+                row[51].coerceIn(0f, 1f),
+                row[52].coerceIn(0f, 1f),
+                row[53].coerceIn(0f, 1f),
+                row[54].coerceIn(0f, 1f)
+            ))
         }
         val now = SystemClock.elapsedRealtime()
         val previous = previousInferenceMs
