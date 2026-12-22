@@ -56,10 +56,14 @@ class DetectionService : Service() {
     }
     override fun onCreate() {
         super.onCreate()
+        DebugLog.info("DetectionService onCreate")
         createNotificationChannel()
         val filter = IntentFilter(ACTION_TOGGLE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIFICATION_ID, notification())
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIFICATION_ID, notification())
+            DebugLog.info("Foreground service started with mediaProjection type")
+        } catch (e: Exception) { DebugLog.error("startForeground failed", e); throw e }
         publishStatus("Preparing the human-detection model…")
         try {
             val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
@@ -75,6 +79,7 @@ class DetectionService : Service() {
             }
             publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
         } catch (e: Exception) {
+            DebugLog.error("MoveNet model initialization failed", e)
             publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
             stopSelf()
         }
@@ -96,27 +101,34 @@ class DetectionService : Service() {
         return candidate
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
+        DebugLog.info("DetectionService onStartCommand; action=${intent?.action ?: "none"}")
+        if (intent?.action == "STOP") { DebugLog.info("Stop action received"); stopSelf(); return START_NOT_STICKY }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: return START_NOT_STICKY
         @Suppress("DEPRECATION")
         val data = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java) else intent.getParcelableExtra(EXTRA_RESULT_DATA)
         if (data == null) {
+            DebugLog.error("Service intent missing MediaProjection result data")
             publishStatus("Screen capture data missing", "Tap Start screen detection and approve the Android capture prompt again.")
             stopSelf()
             return START_NOT_STICKY
         }
         if (interpreter == null) {
+            DebugLog.error("Service cannot start because model interpreter is null")
             publishStatus("Detection model unavailable", "The built-in model did not load. Rebuild or reinstall the app, then try again.")
             stopSelf()
             return START_NOT_STICKY
         }
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         try {
+            DebugLog.info("Requesting MediaProjection token")
             projection = manager.getMediaProjection(resultCode, data)
+                ?: throw IllegalStateException("Android returned no MediaProjection token")
+            DebugLog.info("MediaProjection token acquired")
             startCapture()
             publishStatus("Detection running", "Screen capture started. Looking for a person and wrist keypoints.")
         } catch (e: Exception) {
-            publishStatus("Could not start screen detection", e.message ?: e.javaClass.simpleName)
+            DebugLog.error("Screen capture startup failed", e)
+            publishStatus("Could not start screen detection", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
             stopSelf()
         }
         return START_NOT_STICKY
@@ -124,10 +136,12 @@ class DetectionService : Service() {
     private fun startCapture() {
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels; val height = metrics.heightPixels
+        DebugLog.info("Creating ImageReader and virtual display at ${width}x${height}, densityDpi=${metrics.densityDpi}")
+        if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         reader?.setOnImageAvailableListener(object : ImageReader.OnImageAvailableListener {
             override fun onImageAvailable(source: ImageReader) {
-                val image = source.acquireLatestImage() ?: return
+                val image = try { source.acquireLatestImage() } catch (e: Exception) { DebugLog.error("ImageReader acquireLatestImage failed", e); return } ?: return
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) {
                     image.close()
@@ -138,7 +152,8 @@ class DetectionService : Service() {
                     try {
                         runPose(image)
                     } catch (e: Exception) {
-                        publishStatus("Detection error", e.message ?: e.javaClass.simpleName)
+                        DebugLog.error("Pose inference failed", e)
+                        publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
                     } finally {
                         image.close()
                         inferenceBusy.set(false)
@@ -146,8 +161,16 @@ class DetectionService : Service() {
                 }
             }
         }, Handler(Looper.getMainLooper()))
-        projection?.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                DebugLog.warn("Android MediaProjection onStop callback received")
+                publishStatus("Screen capture ended", "Android stopped the capture session. Tap Start screen detection to request a new one.")
+                stopSelf()
+            }
+        }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
+            ?: throw IllegalStateException("Android did not create a virtual display")
+        DebugLog.info("Virtual display created successfully")
         showOverlay()
         publishStatus("Detection running", "Screen frames are being analyzed locally.")
     }
@@ -318,7 +341,7 @@ class DetectionService : Service() {
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
         virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
-        publishStatus("Detection stopped", "Screen capture and local analysis have stopped.")
+        DebugLog.info("DetectionService destroyed; releasing capture resources")
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
