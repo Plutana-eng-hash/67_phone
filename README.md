@@ -2,29 +2,58 @@
 
 Native Android screen-based human pose estimation with a transparent, non-touchable skeleton overlay.
 
-## Features
-- Android MediaProjection screen capture (explicit user approval required).
-- MoveNet MultiPose Lightning, designed to estimate poses for multiple people (up to six).
-- 17 body keypoints and skeleton drawing.
-- On-device TensorFlow Lite inference; no frames are uploaded.
-- Overlay uses FLAG_NOT_TOUCHABLE and FLAG_NOT_FOCUSABLE; its window alpha is 0.8 to comply with Android 12+ touch pass-through limits for one application-overlay window.
-- GitHub Actions builds a debug APK and publishes it as an artifact.
+## Current fast Android engine
 
-## Build
-Run Actions, select Build 67_phone APK, and choose Run workflow. Download the 67_phone-debug-apk artifact.
+The APK bundles **MoveNet MultiPose Lightning (TFLite)**. It is a single-stage, multi-person model designed for real-time mobile use, predicts 17 body keypoints, and can detect up to six people in one frame. The live engine is local/offline after installation.
+
+## Model picker
+
+Tap **Choose AI model file** and select a model from Android's file picker. Imports are copied into the app's private storage; they are not uploaded.
+
+Recognized extensions:
+- `.tflite` — loaded dynamically when its tensor contract matches the MoveNet MultiPose 256x256 RGB input and [1, 6, 56] output.
+- `.onnx` — imported and retained; needs an ONNX Runtime adapter plus model-specific input/output mapping before it can drive the skeleton.
+- `.pte` — imported and retained; needs a matching ExecuTorch runtime/backend and pose-output adapter.
+- `.pth` / `.pt` — imported and retained as PyTorch checkpoints; raw state dictionaries cannot run on Android directly. They need the exact Python architecture and an export step.
+- `.ort` — imported and retained; requires a compatible ONNX Runtime model package.
+
+If a selected TFLite file is incompatible, the app falls back to its built-in MoveNet model instead of stopping detection. Use **Use built-in fast human model** to reset the selection.
+
+## Researched .pth checkpoint
+
+The build workflow downloads the official OpenMMLab **RTMPose-Tiny AIC-COCO** checkpoint into `models/checkpoints/rtmpose-tiny-aic-coco.pth`, verifies its SHA-256, and publishes it as the separate Actions artifact `67_phone-rtmpose-tiny-pth`.
+
+This is a genuine pretrained human-pose `.pth` checkpoint. It is not the APK's live engine: RTMPose is a top-down pose estimator and requires a person detector to supply person crops, its matching MMPose architecture/config, and export/runtime work. Putting this raw checkpoint into the APK and pretending TensorFlow Lite can load it would not work. MoveNet MultiPose is kept as the default because it already performs multi-person detection and pose estimation in one mobile-oriented model.
+
+## Why these formats are different
+
+- **TFLite**: the current Android runtime; smallest integration and a mature mobile inference path.
+- **ONNX**: portable graph format; ONNX Runtime Mobile can use CPU/XNNPACK or Android NNAPI, but accelerator speed and operator support depend on the phone/model.
+- **ExecuTorch `.pte`**: native PyTorch deployment format with Android CPU, Vulkan and vendor-specific backends; it must be exported/lowered for the selected backend.
+- **PyTorch `.pth`**: normally weights/state-dict, not a portable executable graph. It cannot be safely loaded without its exact architecture.
+
+There is no universal loader that can correctly run every arbitrary model file. The app therefore identifies/imports formats and only activates a model when its runtime and output contract are supported.
 
 ## Use
+
 1. Install the APK.
 2. Allow Display over other apps.
 3. Tap Start screen detection and approve Android's screen-capture prompt.
-4. Use Toggle skeleton overlay in 67_phone to hide/show it, or stop from the persistent notification.
+4. Toggle the skeleton overlay in the app or persistent notification.
 
-The overlay itself is intentionally not clickable: this lets taps reach the app underneath. Android 12+ limits touch pass-through from application overlays; the single overlay is kept at alpha 0.8 or lower. Device/vendor behavior can still vary.
+Screen analysis stays on-device. Android shows its screen-capture indicator. The overlay is non-touchable so taps reach the app underneath. Android 12+ imposes touch pass-through limits on overlays; device/vendor behavior can still vary.
 
-## Model choice and .pth files
-The bundled runtime model is MoveNet MultiPose Lightning in TensorFlow Lite format. A raw PyTorch .pth checkpoint is not a runtime model that Android's TensorFlow Lite interpreter can load. To use a particular .pth, it must be exported with its matching model architecture and preprocessing/postprocessing into a mobile runtime format (for example ExecuTorch .pte or TFLite/ONNX with a compatible Android runtime). A random state-dict .pth cannot be converted correctly without knowing its architecture. The default build remains self-contained with MoveNet; custom-checkpoint conversion is a separate step once the exact checkpoint/model family is selected.
+## Build
 
-## Notes
-- MediaProjection capture is user-initiated and indicated by Android.
-- Some protected/DRM or secure app surfaces may appear black by Android design.
-- First implementation targets Android API 26+ and uses a debug-signed APK from Actions. A release APK requires a signing key configured as repository secrets.
+Open Actions → **Build 67_phone APK** → Run workflow. Download:
+- `67_phone-debug-apk` for the installable debug APK.
+- `67_phone-rtmpose-tiny-pth` for the researched checkpoint.
+
+Some protected/DRM or secure app surfaces may appear black by Android design. First implementation targets Android API 26+. A release APK needs a signing key configured as repository secrets.
+
+## References
+
+- MoveNet: https://www.tensorflow.org/hub/tutorials/movenet
+- RTMPose model collection/config: https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/coco/rtmpose_coco.yml
+- ONNX Runtime mobile: https://onnxruntime.ai/docs/tutorials/mobile/
+- ExecuTorch Android: https://docs.pytorch.org/executorch/stable/getting-started.html
