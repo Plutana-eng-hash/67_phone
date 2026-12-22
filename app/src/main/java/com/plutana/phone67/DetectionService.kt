@@ -12,6 +12,9 @@ import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.provider.Settings
 import android.view.WindowManager
+import android.view.Gravity
+import android.view.MotionEvent
+import android.widget.Button
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.io.File
@@ -36,6 +39,7 @@ class DetectionService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var overlay: PoseOverlayView? = null
+    private var holdControl: Button? = null
     private var interpreter: Interpreter? = null
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
@@ -43,6 +47,7 @@ class DetectionService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             overlayVisible = !overlayVisible
             overlay?.visibility = if (overlayVisible) android.view.View.VISIBLE else android.view.View.GONE
+            holdControl?.visibility = if (overlayVisible) android.view.View.VISIBLE else android.view.View.GONE
         }
     }
     override fun onCreate() {
@@ -133,7 +138,63 @@ class DetectionService : Service() {
         )
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
+
+        // A small touchable floating Hold control remains available over other apps.
+        holdControl = Button(this).apply {
+            text = "HOLD"
+            isAllCaps = true
+            textSize = 13f
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(android.graphics.Color.rgb(105, 55, 165))
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                        val accessibility = GestureAccessibilityService.instance
+                        if (accessibility == null) {
+                            text = "ENABLE"
+                        } else if (!prefs.getBoolean("move_valid", false)) {
+                            text = "NO TARGET"
+                        } else {
+                            val metrics = android.util.DisplayMetrics()
+                            @Suppress("DEPRECATION")
+                            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+                            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
+                            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
+                            val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
+                            val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+                            val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
+                            val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+                            accessibility.startDrag(sx, sy, tx, ty)
+                            text = "DRAGGING"
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        GestureAccessibilityService.instance?.stopDrag()
+                        text = "HOLD"
+                        view.performClick()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        val buttonParams = WindowManager.LayoutParams(
+            dp(116), dp(56),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(128)
+        }
+        wm.addView(holdControl, buttonParams)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun runPose(image: Image) {
         val model = interpreter ?: return
         val plane = image.planes[0]
@@ -212,6 +273,7 @@ class DetectionService : Service() {
         try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
+        try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
         virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
         super.onDestroy()
     }
