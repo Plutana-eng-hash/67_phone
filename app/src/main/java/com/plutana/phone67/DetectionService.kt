@@ -376,65 +376,104 @@ class DetectionService : Service() {
         val buffer = plane.buffer
         val srcWidth = image.width
         val srcHeight = image.height
-        // Letterbox to square input without allocating a full-resolution bitmap.
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+        if (pixelStride < 4 || rowStride < srcWidth * pixelStride) {
+            throw IllegalStateException("Unexpected RGBA capture layout: pixelStride=$pixelStride rowStride=$rowStride")
+        }
         val scale = minOf(INPUT_SIZE.toFloat() / srcWidth, INPUT_SIZE.toFloat() / srcHeight)
         val scaledWidth = (srcWidth * scale).toInt().coerceAtLeast(1)
         val scaledHeight = (srcHeight * scale).toInt().coerceAtLeast(1)
         val offsetX = (INPUT_SIZE - scaledWidth) / 2
         val offsetY = (INPUT_SIZE - scaledHeight) / 2
-        val input = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3).order(ByteOrder.nativeOrder())
-        repeat(INPUT_SIZE * INPUT_SIZE * 3) { input.put(0.toByte()) }
+        val input = inputBuffer ?: ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3)
+            .order(ByteOrder.nativeOrder()).also { inputBuffer = it }
+        input.clear()
+        while (input.hasRemaining()) input.put(0.toByte())
+        val base = buffer.position()
         for (y in 0 until scaledHeight) {
             val sourceY = (y / scale).toInt().coerceIn(0, srcHeight - 1)
+            val rowBase = base + sourceY * rowStride
             for (x in 0 until scaledWidth) {
                 val sourceX = (x / scale).toInt().coerceIn(0, srcWidth - 1)
-                val index = sourceY * plane.rowStride + sourceX * plane.pixelStride
-                val r = buffer.get(index).toInt() and 255
-                val g = buffer.get(index + 1).toInt() and 255
-                val b = buffer.get(index + 2).toInt() and 255
-                val target = ((y + offsetY) * INPUT_SIZE + x + offsetX) * 3
-                input.put(target, r.toByte())
-                input.put(target + 1, g.toByte())
-                input.put(target + 2, b.toByte())
+                val index = rowBase + sourceX * pixelStride
+                val targetIndex = ((y + offsetY) * INPUT_SIZE + x + offsetX) * 3
+                input.put(targetIndex, buffer.get(index))
+                input.put(targetIndex + 1, buffer.get(index + 1))
+                input.put(targetIndex + 2, buffer.get(index + 2))
             }
         }
         input.rewind()
-        val output = Array(1) { Array(6) { FloatArray(56) } }
-        model.run(input, output)
-        val poses = mutableListOf<DetectedPose>()
-        for (row in output[0]) {
+        model.run(input, outputBuffer)
+        val poses = ArrayList<DetectedPose>(6)
+        for (row in outputBuffer[0]) {
             val score = row[55]
             if (score < .20f) continue
-            val points = (0 until 17).map { k ->
-                val modelX = row[k * 3 + 1] * INPUT_SIZE
+            val points = ArrayList<PosePoint>(17)
+            for (k in 0 until 17) {
                 val modelY = row[k * 3] * INPUT_SIZE
+                val modelX = row[k * 3 + 1] * INPUT_SIZE
+                val confidence = row[k * 3 + 2]
                 val x = ((modelX - offsetX) / scaledWidth).coerceIn(0f, 1f)
                 val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
-                PosePoint(x, y, row[k * 3 + 2])
+                points.add(PosePoint(x, y, confidence))
             }
             poses.add(DetectedPose(points, score))
         }
-        val overlayPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        overlay?.setOptions(overlayPrefs.getBoolean("show_markers", true), overlayPrefs.getBoolean("show_boxes", false), poses)
+        val now = SystemClock.elapsedRealtime()
+        val previous = previousInferenceMs
+        if (previous > 0L) {
+            val instant = 1000f / (now - previous).coerceAtLeast(1L)
+            smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
+        }
+        previousInferenceMs = now
+        overlay?.setFps(smoothedFps)
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setOptions(
+            prefs.getBoolean("show_markers", true),
+            prefs.getBoolean("show_boxes", false),
+            prefs.getBoolean("show_skeleton", true),
+            poses
+        )
         val bestPose = poses.maxByOrNull { it.confidence }
         if (bestPose == null) {
-            val now = SystemClock.elapsedRealtime()
+            if (now - lastPoseMs > 650L) {
+                prefs.edit().putBoolean("move_valid", false).apply()
+                smoothedTargetX = Float.NaN
+                smoothedTargetY = Float.NaN
+            }
             if (now - lastNoPoseStatusMs > 3000L) {
                 lastNoPoseStatusMs = now
-                publishStatus("Scanning screen", "No person detected in the latest frame yet. Keep the person visible and well lit.")
+                publishStatus("Scanning screen", "No confident person pose in the latest frame. Keep the full person visible.")
             }
+            return
         }
-        val wrists = bestPose?.points?.let { points -> listOfNotNull(points.getOrNull(9), points.getOrNull(10)) }
-            ?.filter { it.confidence >= .25f }
-        val target = wrists?.maxByOrNull { it.confidence }
-        if (target != null) {
-            publishStatus("Person detected", "Tracking a wrist at ${(target.x * 100).toInt()}%, ${(target.y * 100).toInt()}% of the screen.")
-            val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-            pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).putBoolean("move_valid", true).apply()
-            GestureAccessibilityService.instance?.updateTarget(target.x * image.width, target.y * image.height)
-            val dragX = pointPrefs.getFloat("drag_x", .5f)
-            val dragY = pointPrefs.getFloat("drag_y", .72f)
-            overlay?.setPoints(dragX, dragY, target.x, target.y)
+        val torsoIndices = intArrayOf(5, 6, 11, 12)
+        val torso = torsoIndices.mapNotNull { index ->
+            bestPose.points.getOrNull(index)?.takeIf { it.confidence >= .20f }
+        }
+        val target = if (torso.size >= 2) {
+            PosePoint(torso.map { it.x }.average().toFloat(), torso.map { it.y }.average().toFloat(),
+                torso.map { it.confidence }.average().toFloat())
+        } else {
+            val visible = bestPose.points.filter { it.confidence >= .20f }
+            if (visible.isEmpty()) return
+            PosePoint((visible.minOf { it.x } + visible.maxOf { it.x }) / 2f,
+                (visible.minOf { it.y } + visible.maxOf { it.y }) / 2f, bestPose.confidence)
+        }
+        val oldX = smoothedTargetX
+        val oldY = smoothedTargetY
+        smoothedTargetX = if (oldX.isNaN()) target.x else oldX * .35f + target.x * .65f
+        smoothedTargetY = if (oldY.isNaN()) target.y else oldY * .35f + target.y * .65f
+        lastPoseMs = now
+        val targetX = smoothedTargetX.coerceIn(0f, 1f)
+        val targetY = smoothedTargetY.coerceIn(0f, 1f)
+        prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
+        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), targetX, targetY)
+        if (now - lastNoPoseStatusMs > 900L) {
+            lastNoPoseStatusMs = now
+            publishStatus("Person detected", "Tracking torso centre at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
         }
     }
     private fun publishStatus(status: String, detail: String = "") {
