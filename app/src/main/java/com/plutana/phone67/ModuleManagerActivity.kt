@@ -21,6 +21,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import org.json.JSONObject
+import org.json.JSONArray
 
 /**
  * On-device model/module library. Downloads are verified before being made visible
@@ -180,6 +182,10 @@ class ModuleManagerActivity : Activity() {
             "OpenMMLab" -> "https://github.com/open-mmlab/mmpose"
             else -> null
         }
+        if (selectedSource == "Hugging Face") {
+            searchHuggingFace(q)
+            return
+        }
         if (target == null) {
             selectTab("browse")
             return
@@ -193,6 +199,190 @@ class ModuleManagerActivity : Activity() {
         } else {
             openExternal(target)
         }
+    }
+
+    private fun searchHuggingFace(query: String) {
+        if (query.isBlank()) {
+            AlertDialog.Builder(this).setMessage("Enter a model search term first. Try pose, keypoint, human-pose-estimation, or object-detection.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        summary.text = "Searching public Hugging Face model repositories…"
+        content.removeAllViews()
+        Thread {
+            try {
+                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val json = JSONArray(httpGet("https://huggingface.co/api/models?search=$encoded&limit=30&sort=downloads&direction=-1"))
+                val found = ArrayList<JSONObject>()
+                for (i in 0 until json.length()) found.add(json.optJSONObject(i) ?: continue)
+                runOnUiThread {
+                    summary.text = "${found.size} public Hub results · choose a repository to inspect its model files"
+                    if (found.isEmpty()) emptyState("No public models found. Try a broader search.")
+                    found.forEach { addHuggingFaceCard(it) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    summary.text = "Hugging Face search failed"
+                    emptyState(e.message ?: "Could not reach Hugging Face. Check your connection.")
+                }
+            }
+        }.start()
+    }
+
+    private fun addHuggingFaceCard(model: JSONObject) {
+        val repoId = model.optString("id")
+        if (repoId.isBlank()) return
+        val gated = model.opt("gated")?.toString()?.let { it != "false" && it != "null" } ?: false
+        val card = card()
+        card.addView(title(repoId))
+        card.addView(label("${model.optString("pipeline_tag", "Model repository")}  ·  ${formatCount(model.optLong("downloads", 0))} downloads  ·  ${formatCount(model.optLong("likes", 0))} likes"))
+        card.addView(label(if (gated) "Gated repository: access approval/authentication may be required." else "Public repository metadata. Inspect individual files before downloading."))
+        card.addView(action("INSPECT MODEL FILES", true) { inspectHuggingFaceRepo(repoId, gated) },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+        card.addView(action("OPEN REPOSITORY", false) { openExternal("https://huggingface.co/$repoId") },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        content.addView(card)
+    }
+
+    private fun inspectHuggingFaceRepo(repoId: String, gated: Boolean) {
+        summary.text = "Loading files for $repoId…"
+        Thread {
+            try {
+                val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
+                val detail = JSONObject(httpGet("https://huggingface.co/api/models/$encodedRepo?blobs=true"))
+                val revision = detail.optString("sha", "main")
+                val siblings = detail.optJSONArray("siblings") ?: JSONArray()
+                val choices = ArrayList<Pair<String, String?>>()
+                for (i in 0 until siblings.length()) {
+                    val item = siblings.optJSONObject(i) ?: continue
+                    val name = item.optString("rfilename")
+                    val ext = name.substringAfterLast(".", "").lowercase(Locale.ROOT)
+                    if (ext in setOf("tflite", "onnx", "ort", "pte", "pt", "pth", "gguf", "safetensors", "bin")) {
+                        val lfs = item.optJSONObject("lfs")
+                        var hash = lfs?.optString("oid")
+                        if (hash?.startsWith("sha256:") == true) hash = hash.substringAfter("sha256:")
+                        if (hash?.matches(Regex("[0-9a-fA-F]{64}")) != true) hash = null
+                        choices.add(name to hash)
+                    }
+                }
+                runOnUiThread {
+                    if (choices.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("No recognized model files")
+                            .setMessage("This repository has no .tflite, .onnx, .ort, .pte, .pt, .pth, .gguf, .safetensors, or .bin files in its visible file list.")
+                            .setPositiveButton("OK", null).show()
+                        return@runOnUiThread
+                    }
+                    val labels = choices.map { (name, hash) ->
+                        val verification = if (hash != null) "SHA-256 available" else "No SHA-256 metadata"
+                        "$name  ·  $verification"
+                    }.toTypedArray()
+                    AlertDialog.Builder(this).setTitle("Choose a model file")
+                        .setItems(labels) { _, which ->
+                            if (gated) {
+                                AlertDialog.Builder(this).setTitle("Gated repository")
+                                    .setMessage("This repository requires Hugging Face access approval or authentication. Open the repository, accept its terms/request access, then use the official Hugging Face download flow. No token is collected or stored by 67_phone.")
+                                    .setPositiveButton("OPEN REPOSITORY") { _, _ -> openExternal("https://huggingface.co/$repoId") }
+                                    .setNegativeButton("CANCEL", null).show()
+                            } else {
+                                downloadHuggingFaceFile(repoId, choices[which].first, revision, choices[which].second)
+                            }
+                        }.setNegativeButton("CANCEL", null).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Could not inspect repository")
+                        .setMessage(e.message ?: "Hugging Face did not return repository files.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadHuggingFaceFile(repoId: String, filename: String, revision: String, expectedHash: String?) {
+        val id = "hf:$repoId/$filename"
+        if (!busyIds.add(id)) return
+        summary.text = "Downloading $filename…"
+        Thread {
+            var temp: File? = null
+            try {
+                val dir = File(filesDir, "models").apply { if (!exists() && !mkdirs()) error("Cannot create model storage") }
+                val safe = (repoId.replace("/", "__") + "__" + filename.replace("/", "__"))
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val target = File(dir, safe)
+                temp = File(dir, "$safe.download")
+                val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
+                val encodedFile = filename.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                val encodedRevision = java.net.URLEncoder.encode(revision, "UTF-8")
+                val connection = (URL("https://huggingface.co/$encodedRepo/resolve/$encodedRevision/$encodedFile").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20000
+                    readTimeout = 90000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "67_phone-ModuleLibrary/1.0")
+                }
+                try {
+                    connection.connect()
+                    if (connection.responseCode !in 200..299) error("Hugging Face returned HTTP ${connection.responseCode}. The file may be gated or require approval.")
+                    if (connection.contentLengthLong > 500L * 1024L * 1024L) error("File exceeds the 500 MB download limit.")
+                    connection.inputStream.use { input ->
+                        temp.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                if (total > 500L * 1024L * 1024L) error("File exceeds the 500 MB download limit.")
+                                output.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                } finally { connection.disconnect() }
+                if (!temp.isFile || temp.length() == 0L) error("Downloaded file is empty.")
+                val actual = sha256(temp)
+                if (expectedHash != null && !actual.equals(expectedHash, true)) error("SHA-256 verification failed. File discarded.")
+                if (target.exists() && !target.delete()) error("Could not replace existing file.")
+                if (!temp.renameTo(target)) error("Could not save downloaded file.")
+                runOnUiThread {
+                    busyIds.remove(id)
+                    summary.text = "Saved to Installed"
+                    renderList()
+                    android.widget.Toast.makeText(this, "${target.name} downloaded", android.widget.Toast.LENGTH_LONG).show()
+                    AlertDialog.Builder(this).setTitle("Hugging Face download complete")
+                        .setMessage("${target.name}\n${formatSize(target.length())}\n" +
+                            if (expectedHash != null) "SHA-256 verified." else "Downloaded over HTTPS. The Hub did not expose an LFS SHA-256 for independent hash verification.\n" +
+                            "Stored privately in Module Library → Installed. Only TFLite files matching the app's exact MoveNet tensor contract can run.")
+                        .setPositiveButton("OK", null).show()
+                }
+            } catch (e: Exception) {
+                temp?.delete()
+                runOnUiThread {
+                    busyIds.remove(id)
+                    summary.text = "Download failed"
+                    AlertDialog.Builder(this).setTitle("Hugging Face download failed")
+                        .setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun httpGet(address: String): String {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 25000
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "67_phone-ModuleLibrary/1.0")
+        }
+        try {
+            if (connection.responseCode !in 200..299) error("Hub API returned HTTP ${connection.responseCode}")
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally { connection.disconnect() }
+    }
+
+    private fun formatCount(value: Long): String = when {
+        value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0)
+        value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0)
+        else -> value.toString()
     }
 
     private fun openExternal(target: String) {
