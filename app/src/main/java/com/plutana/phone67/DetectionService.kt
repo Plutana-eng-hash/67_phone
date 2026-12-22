@@ -59,6 +59,7 @@ class DetectionService : Service() {
     private val holdHandler = Handler(Looper.getMainLooper())
     private var holdPending = false
     private var holdMoving = false
+    private var holdEditGesture = false
     private var holdStarted = false
     private var holdDownRawX = 0f
     private var holdDownRawY = 0f
@@ -260,35 +261,39 @@ class DetectionService : Service() {
                         holdDownRawY = event.rawY
                         holdStartWindowX = holdControlParams?.x ?: dp(14)
                         holdStartWindowY = holdControlParams?.y ?: dp(128)
+                        holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
                         holdMoving = false
                         holdStarted = false
-                        holdPending = true
+                        holdPending = !holdEditGesture
                         holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                        holdStartRunnable = Runnable {
-                            if (holdPending && !holdMoving) {
-                                beginHoldDrag()
-                                holdStarted = true
+                        if (!holdEditGesture) {
+                            holdStartRunnable = Runnable {
+                                if (holdPending && !holdMoving) {
+                                    beginHoldDrag()
+                                    holdStarted = true
+                                }
                             }
+                            holdHandler.postDelayed(holdStartRunnable!!, 150L)
+                        } else {
+                            holdControl?.text = "MOVE"
                         }
-                        holdHandler.postDelayed(holdStartRunnable!!, 150L)
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = event.rawX - holdDownRawX
                         val dy = event.rawY - holdDownRawY
-                        if (!holdMoving && hypot(dx, dy) > dp(9)) {
+                        if (holdEditGesture && !holdMoving && hypot(dx, dy) > dp(9)) {
                             holdMoving = true
-                            holdPending = false
-                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                            if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
-                            holdStarted = false
+                            holdControl?.text = "..."
                         }
-                        if (holdMoving) {
+                        if (holdEditGesture && holdMoving) {
                             holdControlParams?.let { lp ->
                                 lp.x = (holdStartWindowX - dx.toInt()).coerceAtLeast(0)
                                 lp.y = (holdStartWindowY + dy.toInt()).coerceAtLeast(0)
-                                try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, lp) } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
-                                pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
+                                try {
+                                    (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, lp)
+                                    pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
+                                } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
                             }
                         }
                         true
@@ -300,6 +305,7 @@ class DetectionService : Service() {
                         holdStarted = false
                         holdMoving = false
                         holdControl?.text = "HOLD"
+                        holdEditGesture = false
                         true
                     }
                     else -> true
