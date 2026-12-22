@@ -13,7 +13,8 @@ import android.os.*
 import android.provider.Settings
 import android.view.WindowManager
 import org.tensorflow.lite.Interpreter
-import java.io.File\nimport java.nio.ByteBuffer
+import java.io.File
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
