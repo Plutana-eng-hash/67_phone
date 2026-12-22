@@ -62,6 +62,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DebugLog.install(this)
+        val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        if (!pointPrefs.getBoolean("center_start_point_v1", false)) {
+            pointPrefs.edit().putFloat("drag_x", .5f).putFloat("drag_y", .5f)
+                .putBoolean("center_start_point_v1", true).apply()
+            DebugLog.info("Default drag start calibrated to exact screen center")
+        }
         DebugLog.info("MainActivity created")
         window.statusBarColor = Color.rgb(0, 0, 0)
         window.navigationBarColor = Color.rgb(0, 0, 0)
@@ -233,7 +239,7 @@ class MainActivity : Activity() {
                                     @Suppress("DEPRECATION")
                                     (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(m)
                                     val sx = prefs.getFloat("drag_x", .5f) * m.widthPixels
-                                    val sy = prefs.getFloat("drag_y", .72f) * m.heightPixels
+                                    val sy = prefs.getFloat("drag_y", .5f) * m.heightPixels
                                     val tx = prefs.getFloat("move_x", .5f) * m.widthPixels
                                     val ty = prefs.getFloat("move_y", .5f) * m.heightPixels
                                     accessibility.startDrag(sx, sy, tx, ty)
