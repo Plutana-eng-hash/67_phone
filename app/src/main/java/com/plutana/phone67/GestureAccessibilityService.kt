@@ -125,7 +125,9 @@ class GestureAccessibilityService : AccessibilityService() {
             lineTo(endX, endY)
         }
         val keepDown = holding
-        val segmentDuration = 55L
+        // Shorter continued strokes reduce how long a newly detected target must wait
+        // before the accessibility pointer can follow its updated coordinates.
+        val segmentDuration = 40L
         val nextStroke = try {
             if (first) GestureDescription.StrokeDescription(path, 0L, segmentDuration, true)
             else previous!!.continueStroke(path, 0L, segmentDuration, keepDown)
