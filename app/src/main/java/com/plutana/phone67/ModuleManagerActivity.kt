@@ -309,7 +309,8 @@ class ModuleManagerActivity : Activity() {
                 val safe = (repoId.replace("/", "__") + "__" + filename.replace("/", "__"))
                     .replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val target = File(dir, safe)
-                temp = File(dir, "$safe.download")
+                val tempFile = File(dir, "$safe.download")
+                temp = tempFile
                 val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
                 val encodedFile = filename.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
                 val encodedRevision = java.net.URLEncoder.encode(revision, "UTF-8")
@@ -324,7 +325,7 @@ class ModuleManagerActivity : Activity() {
                     if (connection.responseCode !in 200..299) error("Hugging Face returned HTTP ${connection.responseCode}. The file may be gated or require approval.")
                     if (connection.contentLengthLong > 500L * 1024L * 1024L) error("File exceeds the 500 MB download limit.")
                     connection.inputStream.use { input ->
-                        temp.outputStream().buffered().use { output ->
+                        tempFile.outputStream().buffered().use { output ->
                             val buffer = ByteArray(64 * 1024)
                             var total = 0L
                             while (true) {
@@ -337,20 +338,19 @@ class ModuleManagerActivity : Activity() {
                         }
                     }
                 } finally { connection.disconnect() }
-                if (!temp.isFile || temp.length() == 0L) error("Downloaded file is empty.")
-                val actual = sha256(temp)
+                if (!tempFile.isFile || tempFile.length() == 0L) error("Downloaded file is empty.")
+                val actual = sha256(tempFile)
                 if (expectedHash != null && !actual.equals(expectedHash, true)) error("SHA-256 verification failed. File discarded.")
                 if (target.exists() && !target.delete()) error("Could not replace existing file.")
-                if (!temp.renameTo(target)) error("Could not save downloaded file.")
+                if (!tempFile.renameTo(target)) error("Could not save downloaded file.")
                 runOnUiThread {
                     busyIds.remove(id)
                     summary.text = "Saved to Installed"
                     renderList()
                     android.widget.Toast.makeText(this, "${target.name} downloaded", android.widget.Toast.LENGTH_LONG).show()
+                    val verification = if (expectedHash != null) "SHA-256 verified." else "Downloaded over HTTPS; the Hub did not expose an LFS SHA-256."
                     AlertDialog.Builder(this).setTitle("Hugging Face download complete")
-                        .setMessage("${target.name}\n${formatSize(target.length())}\n" +
-                            if (expectedHash != null) "SHA-256 verified." else "Downloaded over HTTPS. The Hub did not expose an LFS SHA-256 for independent hash verification.\n" +
-                            "Stored privately in Module Library → Installed. Only TFLite files matching the app's exact MoveNet tensor contract can run.")
+                        .setMessage("${target.name}\n${formatSize(target.length())}\n$verification\nStored privately in Module Library → Installed. Only TFLite files matching the app's exact MoveNet tensor contract can run.")
                         .setPositiveButton("OK", null).show()
                 }
             } catch (e: Exception) {
