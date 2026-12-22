@@ -21,6 +21,8 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showSkeleton = true
     @Volatile private var fps = 0f
     @Volatile private var showFps = true
+    @Volatile private var showDragLabel = true
+    @Volatile private var showMoveLabel = true
     @Volatile private var poses: List<DetectedPose> = emptyList()
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -65,11 +67,13 @@ class PoseOverlayView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true) {
+    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true) {
         showMarkers = markers
         showBoxes = boxes
         showSkeleton = skeleton
         showFps = fpsVisible
+        showDragLabel = dragLabelVisible
+        showMoveLabel = moveLabelVisible
         poses = detected
         postInvalidateOnAnimation()
     }
@@ -85,7 +89,7 @@ class PoseOverlayView(context: Context) : View(context) {
         val h = height.toFloat()
         val currentPoses = poses
         currentPoses.forEachIndexed { index, pose ->
-            val visible = pose.points.filter { it.confidence >= .22f }
+            val visible = pose.points.filter { it.confidence >= .16f }
             val hasModelBox = pose.boxRight > pose.boxLeft && pose.boxBottom > pose.boxTop
             if (showBoxes && (visible.size >= 4 || hasModelBox)) {
                 val left = ((if (hasModelBox) pose.boxLeft else visible.minOf { it.x }) * w).coerceIn(0f, w)
@@ -121,16 +125,20 @@ class PoseOverlayView(context: Context) : View(context) {
             val sy = dragY * h
             val tx = moveX * w
             val ty = moveY * h
-            canvas.drawLine(sx, sy, tx, ty, textPaint.apply { alpha = 135; strokeWidth = 2f })
+            if (showDragLabel && showMoveLabel) {
+                canvas.drawLine(sx, sy, tx, ty, textPaint.apply { alpha = 135; strokeWidth = 2f })
+            }
+            val dragRadius = if (showDragLabel) 22f else 10f
+            val moveRadius = if (showMoveLabel) 22f else 10f
             ringPaint.color = dragPaint.color
-            canvas.drawCircle(sx, sy, 25f, ringPaint)
-            canvas.drawCircle(sx, sy, 17f, dragPaint)
+            canvas.drawCircle(sx, sy, dragRadius + 7f, ringPaint)
+            canvas.drawCircle(sx, sy, dragRadius, dragPaint)
             ringPaint.color = movePaint.color
-            canvas.drawCircle(tx, ty, 25f, ringPaint)
-            canvas.drawCircle(tx, ty, 17f, movePaint)
+            canvas.drawCircle(tx, ty, moveRadius + 7f, ringPaint)
+            canvas.drawCircle(tx, ty, moveRadius, movePaint)
             textPaint.alpha = 255
-            canvas.drawText("DRAG", sx + 28f, sy - 20f, textPaint)
-            canvas.drawText("TARGET", tx + 28f, ty - 20f, textPaint)
+            if (showDragLabel) canvas.drawText("DRAG", sx + dragRadius + 9f, sy - dragRadius, textPaint)
+            if (showMoveLabel) canvas.drawText("MOVE", tx + moveRadius + 9f, ty - moveRadius, textPaint)
         }
 
         if (showFps) {
