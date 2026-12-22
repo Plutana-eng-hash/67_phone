@@ -335,14 +335,9 @@ class ModuleManagerActivity : Activity() {
                     }.toTypedArray()
                     AlertDialog.Builder(this).setTitle("Choose a model file")
                         .setItems(labels) { _, which ->
-                            if (gated) {
-                                AlertDialog.Builder(this).setTitle("Gated repository")
-                                    .setMessage("This repository requires Hugging Face access approval or authentication. Open the repository, accept its terms/request access, then use the official Hugging Face download flow. No token is collected or stored by 67_phone.")
-                                    .setPositiveButton("OPEN REPOSITORY") { _, _ -> openExternal("https://huggingface.co/$repoId") }
-                                    .setNegativeButton("CANCEL", null).show()
-                            } else {
-                                downloadHuggingFaceFile(repoId, choices[which].first, revision, choices[which].second)
-                            }
+                            // The server-side read token is used by the proxy. Gated access still
+                            // depends on the user's Hugging Face approval/accepted terms.
+                            downloadHuggingFaceFile(repoId, choices[which].first, revision, choices[which].second)
                         }.setNegativeButton("CANCEL", null).show()
                 }
             } catch (e: Exception) {
@@ -371,7 +366,7 @@ class ModuleManagerActivity : Activity() {
                 val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
                 val encodedFile = filename.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
                 val encodedRevision = java.net.URLEncoder.encode(revision, "UTF-8")
-                val connection = (URL(proxyUrl("$encodedRepo/resolve/$encodedRevision/$encodedFile")).openConnection() as HttpURLConnection).apply {
+                val connection = (URL(proxyUrl("hf/$encodedRepo/resolve/$encodedRevision/$encodedFile")).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
                     readTimeout = 90000
                     instanceFollowRedirects = true
