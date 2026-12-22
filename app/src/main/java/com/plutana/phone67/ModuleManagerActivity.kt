@@ -165,7 +165,7 @@ class ModuleManagerActivity : Activity() {
         searchPanel.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
         searchPanel.addView(action("SEARCH / OPEN WEBSITE", true) { openSelectedSource() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
-        searchPanel.addView(label("Choose a source, search, inspect a model, then download it to this phone. External formats are stored safely and only compatible models can be activated."),
+        searchPanel.addView(label("Choose a source, enter a search, and open its results in your browser. Download there, then import the file into Installed; only compatible models can be activated."),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         root.addView(searchPanel)
 
