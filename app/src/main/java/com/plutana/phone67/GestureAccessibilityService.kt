@@ -30,9 +30,18 @@ class GestureAccessibilityService : AccessibilityService() {
     @Volatile private var targetX = 0f
     @Volatile private var targetY = 0f
     @Volatile private var sessionId = 0
+    @Volatile private var cachedDisplayWidth = 1
+    @Volatile private var cachedDisplayHeight = 1
+
+    private fun refreshDisplaySize() {
+        val size = displaySize()
+        cachedDisplayWidth = size.first
+        cachedDisplayHeight = size.second
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        refreshDisplaySize()
         instance = this
         val canGesture = (serviceInfo?.capabilities ?: 0) and
             AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES != 0
@@ -52,10 +61,17 @@ class GestureAccessibilityService : AccessibilityService() {
         return Pair(metrics.widthPixels.coerceAtLeast(1), metrics.heightPixels.coerceAtLeast(1))
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshDisplaySize()
+    }
+
     fun startDrag(startX: Float, startY: Float, destinationX: Float, destinationY: Float) {
         main.post {
             if (holding || dispatching) return@post
-            val (w, h) = displaySize()
+            refreshDisplaySize()
+            val w = cachedDisplayWidth
+            val h = cachedDisplayHeight
             currentX = startX.coerceIn(0f, w - 1f)
             currentY = startY.coerceIn(0f, h - 1f)
             targetX = destinationX.coerceIn(0f, w - 1f)
@@ -71,7 +87,10 @@ class GestureAccessibilityService : AccessibilityService() {
     /** Detector coordinates are scaled from the captured frame to physical display pixels. */
     fun updateTarget(x: Float, y: Float, sourceWidth: Int, sourceHeight: Int) {
         if (sourceWidth <= 0 || sourceHeight <= 0) return
-        val (w, h) = displaySize()
+        // Cache physical display dimensions; this method runs once per inference frame.
+        // Avoid querying WindowManager and allocating DisplayMetrics/Pair on the hot path.
+        val w = cachedDisplayWidth.coerceAtLeast(1)
+        val h = cachedDisplayHeight.coerceAtLeast(1)
         targetX = (x * w / sourceWidth).coerceIn(0f, w - 1f)
         targetY = (y * h / sourceHeight).coerceIn(0f, h - 1f)
     }
