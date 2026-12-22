@@ -86,8 +86,8 @@ class PoseOverlayView(context: Context) : View(context) {
         val currentPoses = poses
         currentPoses.forEachIndexed { index, pose ->
             val visible = pose.points.filter { it.confidence >= .22f }
-            if (showBoxes && visible.size >= 4) {
-                val hasModelBox = pose.boxRight > pose.boxLeft && pose.boxBottom > pose.boxTop
+            val hasModelBox = pose.boxRight > pose.boxLeft && pose.boxBottom > pose.boxTop
+            if (showBoxes && (visible.size >= 4 || hasModelBox)) {
                 val left = ((if (hasModelBox) pose.boxLeft else visible.minOf { it.x }) * w).coerceIn(0f, w)
                 val top = ((if (hasModelBox) pose.boxTop else visible.minOf { it.y }) * h).coerceIn(0f, h)
                 val right = ((if (hasModelBox) pose.boxRight else visible.maxOf { it.x }) * w).coerceIn(0f, w)
