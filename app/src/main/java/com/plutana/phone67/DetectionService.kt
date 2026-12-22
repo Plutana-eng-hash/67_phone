@@ -3,6 +3,7 @@ package com.plutana.phone67
 import android.app.*
 import android.content.*
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -13,6 +14,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.provider.Settings
 import android.view.WindowManager
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.TextView
@@ -41,6 +43,17 @@ class DetectionService : Service() {
         private const val INPUT_SIZE = 384
     }
     private val inferenceBusy = AtomicBoolean(false)
+    private val reconfiguringCapture = AtomicBoolean(false)
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var displayManager: DisplayManager? = null
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) holdHandler.post { updateCaptureForRotation() }
+        }
+    }
     private val worker = Executors.newSingleThreadExecutor()
     private var imageCallbackThread: HandlerThread? = null
     private var inputBuffer: ByteBuffer? = null
@@ -185,36 +198,52 @@ class DetectionService : Service() {
         }
         return START_NOT_STICKY
     }
-    private fun startCapture() {
-        val metrics = resources.displayMetrics
-        val width = metrics.widthPixels; val height = metrics.heightPixels
-        DebugLog.info("Creating ImageReader and virtual display at ${width}x${height}, densityDpi=${metrics.densityDpi}")
-        if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
-        configureModelForDisplay(width, height)
-        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
-        imageCallbackThread = HandlerThread("67-phone-image-callback", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
-        reader?.setOnImageAvailableListener(object : ImageReader.OnImageAvailableListener {
-            override fun onImageAvailable(source: ImageReader) {
-                val image = try { source.acquireLatestImage() } catch (e: Exception) { DebugLog.error("ImageReader acquireLatestImage failed", e); return } ?: return
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastInferenceMs < 33L || !inferenceBusy.compareAndSet(false, true)) {
+    private fun getRealDisplaySize(): Point {
+        val point = Point()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealSize(point)
+        return point
+    }
+
+    private fun attachImageReader(width: Int, height: Int) {
+        val nextReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        nextReader.setOnImageAvailableListener({ source ->
+            val image = try { source.acquireLatestImage() } catch (e: Exception) {
+                DebugLog.error("ImageReader acquireLatestImage failed", e); return@setOnImageAvailableListener
+            } ?: return@setOnImageAvailableListener
+            val now = SystemClock.elapsedRealtime()
+            if (reconfiguringCapture.get() || now - lastInferenceMs < 33L || !inferenceBusy.compareAndSet(false, true)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
+            lastInferenceMs = now
+            worker.execute {
+                try {
+                    runPose(image)
+                } catch (e: Exception) {
+                    DebugLog.error("Pose inference failed", e)
+                    publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
+                } finally {
                     image.close()
-                    return
-                }
-                lastInferenceMs = now
-                worker.execute {
-                    try {
-                        runPose(image)
-                    } catch (e: Exception) {
-                        DebugLog.error("Pose inference failed", e)
-                        publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
-                    } finally {
-                        image.close()
-                        inferenceBusy.set(false)
-                    }
+                    inferenceBusy.set(false)
                 }
             }
         }, Handler(imageCallbackThread!!.looper))
+        reader = nextReader
+    }
+
+    private fun startCapture() {
+        val metrics = resources.displayMetrics
+        val size = getRealDisplaySize()
+        val width = size.x
+        val height = size.y
+        DebugLog.info("Creating orientation-aware ImageReader and virtual display at ${width}x${height}, densityDpi=${metrics.densityDpi}")
+        if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
+        captureWidth = width
+        captureHeight = height
+        configureModelForDisplay(width, height)
+        imageCallbackThread = HandlerThread("67-phone-image-callback", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+        attachImageReader(width, height)
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 DebugLog.warn("Android MediaProjection onStop callback received")
@@ -224,9 +253,47 @@ class DetectionService : Service() {
         }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
             ?: throw IllegalStateException("Android did not create a virtual display")
-        DebugLog.info("Virtual display created successfully")
+        displayManager = getSystemService(DISPLAY_SERVICE) as DisplayManager
+        displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        DebugLog.info("Virtual display created successfully; rotation listener registered")
         showOverlay()
         publishStatus("Detection running", "Screen frames are being analyzed locally.")
+    }
+
+    private fun updateCaptureForRotation() {
+        if (projection == null || virtualDisplay == null || reconfiguringCapture.get()) return
+        val size = getRealDisplaySize()
+        val width = size.x
+        val height = size.y
+        if (width <= 0 || height <= 0 || (width == captureWidth && height == captureHeight)) return
+        if (!reconfiguringCapture.compareAndSet(false, true)) return
+        DebugLog.info("Display orientation/size changed: ${captureWidth}x${captureHeight} -> ${width}x${height}; rebuilding capture surface")
+        val oldReader = reader
+        try {
+            attachImageReader(width, height)
+            val density = resources.displayMetrics.densityDpi
+            virtualDisplay?.resize(width, height, density)
+            virtualDisplay?.setSurface(reader?.surface)
+            captureWidth = width
+            captureHeight = height
+            worker.execute {
+                try {
+                    configureModelForDisplay(width, height)
+                    smoothedTargetX = Float.NaN
+                    smoothedTargetY = Float.NaN
+                    getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
+                    DebugLog.info("Landscape/portrait capture recalibrated to ${width}x${height}; pose coordinates now map to the full display")
+                } catch (e: Exception) {
+                    DebugLog.error("Could not reconfigure pose model after display rotation", e)
+                } finally {
+                    reconfiguringCapture.set(false)
+                }
+            }
+            try { oldReader?.close() } catch (_: Exception) {}
+        } catch (e: Exception) {
+            reconfiguringCapture.set(false)
+            DebugLog.error("Could not rebuild capture surface after display rotation", e)
+        }
     }
     private fun configureModelForDisplay(screenWidth: Int, screenHeight: Int) {
         val model = interpreter ?: throw IllegalStateException("MoveNet interpreter is unavailable")
@@ -580,6 +647,8 @@ class DetectionService : Service() {
     override fun onDestroy() {
         try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
+        try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
+        displayManager = null
         holdPending = false
         holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
         GestureAccessibilityService.instance?.stopDrag()
