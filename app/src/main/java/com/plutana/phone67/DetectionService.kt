@@ -474,6 +474,11 @@ class DetectionService : Service() {
         )
         val bestPose = poses.maxByOrNull { it.confidence }
         if (bestPose == null) {
+            if (now - lastNoPoseStatusMs > 3000L) {
+                val highestScore = outputBuffer[0].maxOfOrNull { it[55] } ?: 0f
+                DebugLog.info("Pose diagnostics: no accepted person; max instance score=" + String.format(java.util.Locale.US, "%.3f", highestScore) +
+                    ", input=" + modelInputWidth + "x" + modelInputHeight + ", fps=" + smoothedFps.toInt())
+            }
             if (now - lastPoseMs > 650L) {
                 prefs.edit().putBoolean("move_valid", false).apply()
                 smoothedTargetX = Float.NaN
