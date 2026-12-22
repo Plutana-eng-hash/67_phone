@@ -99,6 +99,7 @@ class DetectionService : Service() {
     private var yoloEngine: YoloTfliteEngine? = null
     @Volatile private var yoloTargetMode = false
     @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
+    @Volatile private var lastMoveNetRunMs = 0L
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
     @Volatile private var lastNoPoseStatusMs = 0L
@@ -278,7 +279,11 @@ class DetectionService : Service() {
             lastInferenceMs = now
             worker.execute {
                 try {
-                    runPose(image)
+                    val frameTime = SystemClock.elapsedRealtime()
+                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 100L) {
+                        lastMoveNetRunMs = frameTime
+                        runPose(image)
+                    }
                     if (yoloTargetMode) runYolo(image)
                 } catch (e: Exception) {
                     DebugLog.error("Pose inference failed", e)
