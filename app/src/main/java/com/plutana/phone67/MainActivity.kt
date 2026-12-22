@@ -261,9 +261,9 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Controller passthrough", "Xbox, PlayStation DualSense (PS5), and DualShock 4 (PS4).")
+            addHeading(this, "Touch + controller", "Use both at the same time — touchscreen and physical gamepad stay independent.")
             addView(TextView(this@MainActivity).apply {
-                text = "Controller inputs now pass directly to Android and compatible games. The physical left and right sticks, triggers, bumpers, D-pad, and face buttons are not captured, remapped, or converted into touchscreen movement by 67_phone. Screen detection and the separate on-screen HOLD drag continue to work independently. Connect your controller through Android Bluetooth or USB settings, then use the game's controller settings."
+                text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The separate HOLD feature injects a touchscreen drag only while you physically hold that app button; Android may cancel an existing touch gesture when an accessibility-injected drag starts. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
                 textSize = 12f
                 setTextColor(Color.rgb(160, 160, 160))
                 setPadding(0, dp(4), 0, 0)
