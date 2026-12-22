@@ -134,8 +134,16 @@ class DetectionService : Service() {
         overlay?.poses = poses
     }
     private fun notification(): Notification {
-        val stop = PendingIntent.getService(this, 1, Intent(this, DetectionService::class.java).setAction("STOP"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setContentTitle("67_phone is detecting").setContentText("Screen analysis is running on this device").setSmallIcon(android.R.drawable.ic_menu_view).addAction(Notification.Action.Builder(null, "Stop", stop).build()).setOngoing(true).build()
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val stop = PendingIntent.getService(this, 1, Intent(this, DetectionService::class.java).setAction("STOP"), flags)
+        val toggle = PendingIntent.getBroadcast(this, 2, Intent(ACTION_TOGGLE).setPackage(packageName), flags)
+        return Notification.Builder(this, CHANNEL)
+            .setContentTitle("67_phone is detecting")
+            .setContentText("Screen analysis is running on this device")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .addAction(Notification.Action.Builder(null, "Toggle overlay", toggle).build())
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .setOngoing(true).build()
     }
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "67_phone detection", NotificationManager.IMPORTANCE_LOW))
