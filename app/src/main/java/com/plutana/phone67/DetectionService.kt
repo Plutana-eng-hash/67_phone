@@ -36,6 +36,7 @@ class DetectionService : Service() {
     private var overlay: PoseOverlayView? = null
     private var interpreter: Interpreter? = null
     private var overlayVisible = true
+    @Volatile private var lastInferenceMs = 0L
     private val toggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             overlayVisible = !overlayVisible
@@ -71,7 +72,9 @@ class DetectionService : Service() {
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         reader?.setOnImageAvailableListener({ source ->
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-            if (inferenceBusy.compareAndSet(false, true)) worker.execute { try { runPose(image) } finally { image.close(); inferenceBusy.set(false) } } else image.close()
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) image.close()
+            else { lastInferenceMs = now; worker.execute { try { runPose(image) } finally { image.close(); inferenceBusy.set(false) } }
         }, Handler(Looper.getMainLooper()))
         projection?.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
         virtualDisplay = projection?.createVirtualDisplay("67_phone_capture", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
@@ -86,19 +89,32 @@ class DetectionService : Service() {
     }
     private fun runPose(image: Image) {
         val model = interpreter ?: return
-        val plane = image.planes[0]; val buffer = plane.buffer
-        val width = image.width; val height = image.height
-        val pixels = IntArray(width * height)
-        for (y in 0 until height) for (x in 0 until width) {
-            val i = y * plane.rowStride + x * plane.pixelStride
-            val r = buffer.get(i).toInt() and 255; val g = buffer.get(i + 1).toInt() and 255; val b = buffer.get(i + 2).toInt() and 255
-            pixels[y * width + x] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
-        }
-        val bitmap = android.graphics.Bitmap.createBitmap(pixels, width, height, android.graphics.Bitmap.Config.ARGB_8888)
-        val scaled = android.graphics.Bitmap.createScaledBitmap(bitmap, INPUT_SIZE, INPUT_SIZE, true)
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val srcWidth = image.width
+        val srcHeight = image.height
+        // Letterbox to square input without allocating a full-resolution bitmap.
+        val scale = minOf(INPUT_SIZE.toFloat() / srcWidth, INPUT_SIZE.toFloat() / srcHeight)
+        val scaledWidth = (srcWidth * scale).toInt().coerceAtLeast(1)
+        val scaledHeight = (srcHeight * scale).toInt().coerceAtLeast(1)
+        val offsetX = (INPUT_SIZE - scaledWidth) / 2
+        val offsetY = (INPUT_SIZE - scaledHeight) / 2
         val input = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3).order(ByteOrder.nativeOrder())
-        val pixel = IntArray(INPUT_SIZE * INPUT_SIZE); scaled.getPixels(pixel, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
-        for (c in pixel) { input.put(((c shr 16) and 255).toByte()); input.put(((c shr 8) and 255).toByte()); input.put((c and 255).toByte()) }
+        repeat(INPUT_SIZE * INPUT_SIZE * 3) { input.put(0.toByte()) }
+        for (y in 0 until scaledHeight) {
+            val sourceY = (y / scale).toInt().coerceIn(0, srcHeight - 1)
+            for (x in 0 until scaledWidth) {
+                val sourceX = (x / scale).toInt().coerceIn(0, srcWidth - 1)
+                val index = sourceY * plane.rowStride + sourceX * plane.pixelStride
+                val r = buffer.get(index).toInt() and 255
+                val g = buffer.get(index + 1).toInt() and 255
+                val b = buffer.get(index + 2).toInt() and 255
+                val target = ((y + offsetY) * INPUT_SIZE + x + offsetX) * 3
+                input.put(target, r.toByte())
+                input.put(target + 1, g.toByte())
+                input.put(target + 2, b.toByte())
+            }
+        }
         input.rewind()
         val output = Array(1) { Array(6) { FloatArray(56) } }
         model.run(input, output)
@@ -106,10 +122,15 @@ class DetectionService : Service() {
         for (row in output[0]) {
             val score = row[55]
             if (score < .20f) continue
-            val points = (0 until 17).map { k -> PosePoint(row[k * 3 + 1].coerceIn(0f, 1f), row[k * 3].coerceIn(0f, 1f), row[k * 3 + 2]) }
+            val points = (0 until 17).map { k ->
+                val modelX = row[k * 3 + 1] * INPUT_SIZE
+                val modelY = row[k * 3] * INPUT_SIZE
+                val x = ((modelX - offsetX) / scaledWidth).coerceIn(0f, 1f)
+                val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
+                PosePoint(x, y, row[k * 3 + 2])
+            }
             poses.add(DetectedPose(points, score))
         }
-        bitmap.recycle(); scaled.recycle()
         overlay?.poses = poses
     }
     private fun notification(): Notification {
