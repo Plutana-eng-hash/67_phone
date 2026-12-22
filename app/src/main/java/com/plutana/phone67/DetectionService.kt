@@ -332,7 +332,7 @@ class DetectionService : Service() {
         val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setPoints(
             pointPrefs.getFloat("drag_x", .5f),
-            pointPrefs.getFloat("drag_y", .72f),
+            pointPrefs.getFloat("drag_y", .5f),
             pointPrefs.getFloat("move_x", .5f),
             pointPrefs.getFloat("move_y", .5f)
         )
@@ -448,7 +448,7 @@ class DetectionService : Service() {
         @Suppress("DEPRECATION")
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
         val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-        val sy = prefs.getFloat("drag_y", .72f) * metrics.heightPixels
+        val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
         val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
         val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
         accessibility.startDrag(sx, sy, tx, ty)
@@ -515,12 +515,8 @@ class DetectionService : Service() {
         input.rewind()
         model.run(input, outputBuffer)
         val poses = ArrayList<DetectedPose>(6)
-        // Landscape MediaProjection frames on some Android devices are inset slightly
-        // differently from the full-screen overlay. The supplied screenshot shows a
-        // consistent ~1.5% rightward skeleton displacement, so compensate only in
-        // landscape; use the same corrected coordinates for drawing and touch targeting.
-        val landscapeXCorrection = if (srcWidth > srcHeight) .016f else 0f
-        fun screenX(value: Float): Float = (value - landscapeXCorrection).coerceIn(0f, 1f)
+        // Map model coordinates through the exact letterbox transform; do not apply a device-specific offset.
+        fun screenX(value: Float): Float = value.coerceIn(0f, 1f)
         for (row in outputBuffer[0]) {
             val score = row[55]
             if (score < .15f) continue
@@ -616,8 +612,10 @@ class DetectionService : Service() {
         }
         val oldX = smoothedTargetX
         val oldY = smoothedTargetY
-        smoothedTargetX = if (oldX.isNaN()) target.x else oldX * .35f + target.x * .65f
-        smoothedTargetY = if (oldY.isNaN()) target.y else oldY * .35f + target.y * .65f
+        val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(target.x - oldX, target.y - oldY)
+        val responsiveness = if (movement > .035f) .84f else .58f
+        smoothedTargetX = if (oldX.isNaN()) target.x else oldX * (1f - responsiveness) + target.x * responsiveness
+        smoothedTargetY = if (oldY.isNaN()) target.y else oldY * (1f - responsiveness) + target.y * responsiveness
         lastPoseMs = now
         val targetX = smoothedTargetX.coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
