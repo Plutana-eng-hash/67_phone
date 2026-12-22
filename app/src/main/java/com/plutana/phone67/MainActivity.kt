@@ -26,6 +26,11 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var modelStatus: TextView
     private lateinit var pointPreview: ScreenPointPreviewView
+    private val pointPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == "move_x" || key == "move_y") {
+            pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +57,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(Color.WHITE); setPadding(0, 8, 0, 8)
         })
         pointPreview = ScreenPointPreviewView(this)
+        getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
         root.addView(pointPreview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(245)).apply { bottomMargin = dp(14) })
         root.addView(TextView(this).apply {
             text = "Drag the purple marker in this preview to change the starting touch point. The green marker follows the most confident detected wrist while screen detection is running."
@@ -215,6 +221,11 @@ class MainActivity : Activity() {
             startForegroundService(service)
             status.text = "Status: starting live detection"
         } else if (requestCode == captureRequest) status.text = "Status: screen capture permission not granted"
+    }
+
+    override fun onDestroy() {
+        getSharedPreferences("screen_points", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pointPrefsListener)
+        super.onDestroy()
     }
 
     override fun onResume() {
