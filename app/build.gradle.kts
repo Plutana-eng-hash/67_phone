@@ -4,7 +4,6 @@ plugins {
 }
 
 android {
-    buildFeatures { buildConfig = true }
     namespace = "com.plutana.phone67"
     compileSdk = 35
     defaultConfig {
@@ -13,7 +12,6 @@ android {
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}"
-        buildConfigField("String", "MODEL_PROXY_BASE_URL", "\"${System.getenv("MODEL_PROXY_BASE_URL") ?: ""}\"")
     }
 
     signingConfigs {
