@@ -68,6 +68,8 @@ class DetectionService : Service() {
     @Volatile private var previousInferenceMs = 0L
     @Volatile private var smoothedTargetX = Float.NaN
     @Volatile private var smoothedTargetY = Float.NaN
+    private var lastTargetPrefsWriteMs = 0L
+    private var persistedMoveValid = false
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var reader: ImageReader? = null
@@ -315,6 +317,7 @@ class DetectionService : Service() {
                     configureModelForDisplay(width, height)
                     smoothedTargetX = Float.NaN
                     smoothedTargetY = Float.NaN
+                    persistedMoveValid = false
                     getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
                     DebugLog.info("Landscape/portrait capture recalibrated to ${width}x${height}; pose coordinates now map to the full display")
                 } catch (e: Exception) {
@@ -472,8 +475,10 @@ class DetectionService : Service() {
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
         val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
         val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
-        val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-        val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
+        val liveX = smoothedTargetX
+        val liveY = smoothedTargetY
+        val tx = (if (liveX.isNaN()) prefs.getFloat("move_x", .5f) else liveX) * metrics.widthPixels
+        val ty = (if (liveY.isNaN()) prefs.getFloat("move_y", .5f) else liveY) * metrics.heightPixels
         accessibility.startDrag(sx, sy, tx, ty)
         holdControl?.text = "LIVE"
         DebugLog.info("Floating HOLD activated; start point is saved DRAG marker and live destination follows MOVE marker")
@@ -585,7 +590,10 @@ class DetectionService : Service() {
                     ", input=" + modelInputWidth + "x" + modelInputHeight + ", fps=" + smoothedFps.toInt())
             }
             if (now - lastPoseMs > 900L) {
-                prefs.edit().putBoolean("move_valid", false).apply()
+                if (persistedMoveValid) {
+                    prefs.edit().putBoolean("move_valid", false).apply()
+                    persistedMoveValid = false
+                }
                 smoothedTargetX = Float.NaN
                 smoothedTargetY = Float.NaN
             }
@@ -642,7 +650,13 @@ class DetectionService : Service() {
         lastPoseMs = now
         val targetX = smoothedTargetX.coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
-        prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
+        // Keep the live gesture target at full inference rate, but persist UI preferences
+        // only on first acquisition and then at 4 Hz instead of scheduling disk writes per frame.
+        if (!persistedMoveValid || now - lastTargetPrefsWriteMs >= 250L) {
+            prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
+            lastTargetPrefsWriteMs = now
+            persistedMoveValid = true
+        }
         GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height, image.width, image.height)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
