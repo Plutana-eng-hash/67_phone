@@ -1,13 +1,22 @@
 package com.plutana.phone67
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.MotionEvent
+import android.provider.OpenableColumns
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.util.DisplayMetrics
@@ -15,9 +24,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.graphics.Color
-import android.database.Cursor
-import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileOutputStream
 
@@ -25,8 +31,24 @@ class MainActivity : Activity() {
     private val captureRequest = 701
     private val modelRequest = 702
     private lateinit var status: TextView
+    private lateinit var statusDetail: TextView
     private lateinit var modelStatus: TextView
     private lateinit var pointPreview: ScreenPointPreviewView
+    private lateinit var root: LinearLayout
+    private var statusReceiverRegistered = false
+
+    private val statusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val label = intent?.getStringExtra(DetectionService.EXTRA_STATUS) ?: return
+            val detail = intent.getStringExtra(DetectionService.EXTRA_DETAIL).orEmpty()
+            showStatus(label, detail)
+            if (label == "Person detected") {
+                val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
+            }
+        }
+    }
+
     private val pointPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         if (key == "move_x" || key == "move_y") {
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
@@ -35,129 +57,231 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(12, 13, 17)
-        window.navigationBarColor = Color.rgb(12, 13, 17)
-        val root = LinearLayout(this).apply {
+        window.statusBarColor = Color.rgb(235, 244, 250)
+        window.navigationBarColor = Color.rgb(235, 244, 250)
+        if (Build.VERSION.SDK_INT >= 23) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 42, 24, 24)
-            setBackgroundColor(Color.rgb(12, 13, 17))
+            setPadding(dp(18), dp(22), dp(18), dp(28))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(239, 247, 252), Color.rgb(222, 234, 244)))
         }
-        root.addView(TextView(this).apply { text = "67_phone"; textSize = 30f; setTextColor(Color.WHITE) })
-        root.addView(TextView(this).apply {
-            text = "Live human tracking and screen drag control"
-            textSize = 14f; setTextColor(Color.LTGRAY); setPadding(0, 8, 0, 18)
-        })
-        modelStatus = TextView(this).apply {
-            textSize = 13f; setTextColor(Color.rgb(190, 190, 200)); setPadding(0, 4, 0, 12)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(18))
         }
-        root.addView(modelStatus)
-        refreshModelStatus()
-
-        root.addView(TextView(this).apply {
-            text = "SCREEN POINTS  ·  Purple = Drag start  ·  Green = detected Move target"
-            textSize = 13f; setTextColor(Color.WHITE); setPadding(0, 8, 0, 8)
+        val brand = TextView(this).apply {
+            text = "67_phone"
+            textSize = 29f
+            setTextColor(Color.rgb(28, 48, 68))
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(this).apply {
+            text = "LIVE TRACKING"
+            textSize = 10f
+            letterSpacing = .12f
+            setTextColor(Color.rgb(65, 105, 137))
+            background = pill(Color.rgb(218, 234, 246), Color.rgb(65, 105, 137))
+            setPadding(dp(11), dp(7), dp(11), dp(7))
         })
-        pointPreview = ScreenPointPreviewView(this)
-        getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
-        val display = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(display)
-        val previewHeight = dp(300)
-        val previewWidth = (previewHeight.toFloat() * display.widthPixels / display.heightPixels.coerceAtLeast(1)).toInt().coerceAtLeast(dp(120))
-        val previewFrame = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(14)) }
-        previewFrame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
-        root.addView(previewFrame)
-        root.addView(TextView(this).apply {
-            text = "Drag the purple marker in this preview to change the starting touch point. The green marker follows the most confident detected wrist while screen detection is running."
-            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, 0, 0, 12)
-        })
+        root.addView(header)
 
-        fun addButton(label: String, action: () -> Unit): Button {
-            val button = Button(this).apply {
-                text = label; isAllCaps = false
-                setOnClickListener { action() }
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(9) }
+        addCard(root) {
+            addHeading(this, "Screen detection", "Capture is analyzed on this device. Nothing is uploaded.")
+            status = TextView(this@MainActivity).apply {
+                text = "Ready to start"
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(30, 57, 79))
+                setPadding(0, dp(13), 0, dp(4))
             }
-            root.addView(button)
-            return button
+            addView(status)
+            statusDetail = TextView(this@MainActivity).apply {
+                text = "Tap Start detection, approve Android's screen-capture prompt, then return here."
+                textSize = 13f
+                setTextColor(Color.rgb(88, 111, 130))
+            }
+            addView(statusDetail)
+            addActionButton(this, "Start screen detection", true) { startCapture() }
+            addActionButton(this, "Stop detection", false) {
+                GestureAccessibilityService.instance?.stopDrag()
+                stopService(Intent(this@MainActivity, DetectionService::class.java))
+                showStatus("Detection stopped", "Screen capture has been stopped.")
+            }
         }
 
-        addButton("Choose AI model file") { chooseModel() }
-        addButton("Use built-in fast human model") {
-            getSharedPreferences("models", MODE_PRIVATE).edit().remove("selected_tflite").remove("selected_name").apply()
+        addCard(root) {
+            addHeading(this, "Touch permission", "Android requires you to explicitly enable this service. It does not read screen text or window contents.")
+            val restrictedGuide = TextView(this@MainActivity).apply {
+                text = "If Android says “App was denied access” or “Controlled by Restricted Setting”:\n1. Open this app's App info.\n2. Tap ⋮ in the top-right.\n3. Choose Allow restricted settings and authenticate.\n4. Return to Accessibility → Installed apps → 67_phone drag control and enable it."
+                textSize = 13f
+                setTextColor(Color.rgb(67, 89, 108))
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(Color.rgb(239, 246, 251), dp(14))
+            }
+            addView(restrictedGuide)
+            addActionButton(this, "Open 67_phone app settings", false) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            addActionButton(this, "Open Accessibility settings", false) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+
+        addCard(root) {
+            addHeading(this, "Live screen points", "Purple is your saved Drag start. Green follows the detected wrist.")
+            pointPreview = ScreenPointPreviewView(this@MainActivity)
+            getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+            val previewHeight = dp(290)
+            val previewWidth = (previewHeight.toFloat() * metrics.widthPixels / metrics.heightPixels.coerceAtLeast(1)).toInt().coerceAtLeast(dp(120))
+            val frame = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) }
+            frame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
+            addView(frame)
+            addView(TextView(this@MainActivity).apply {
+                text = "Drag the purple point to set the starting touch location. The green point appears after a person is detected. The markers are guides, not a camera view."
+                textSize = 12f
+                setTextColor(Color.rgb(91, 112, 129))
+            })
+        }
+
+        addCard(root) {
+            addHeading(this, "Detection model", "Built-in MoveNet MultiPose Lightning")
+            modelStatus = TextView(this@MainActivity).apply {
+                textSize = 13f
+                setTextColor(Color.rgb(91, 112, 129))
+            }
+            addView(modelStatus)
             refreshModelStatus()
-        }
-        status = TextView(this).apply {
-            text = "Status: stopped"; textSize = 15f
-            setTextColor(Color.rgb(190, 190, 200)); setPadding(0, 8, 0, 12)
-        }
-        root.addView(status)
-        addButton("Start screen detection") { startCapture() }
-        addButton("Enable touch gesture service") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            status.text = "Enable 67_phone drag control in Android Accessibility settings, then return here."
-        }
-        addButton("Show / hide tracking markers") {
-            sendBroadcast(Intent(DetectionService.ACTION_TOGGLE).setPackage(packageName))
-        }
-        addButton("Stop detection") {
-            stopService(Intent(this, DetectionService::class.java))
-            GestureAccessibilityService.instance?.stopDrag()
-            status.text = "Status: stopped"
+            addActionButton(this, "Choose compatible TFLite model", false) { chooseModel() }
+            addActionButton(this, "Use built-in model", false) {
+                getSharedPreferences("models", MODE_PRIVATE).edit().remove("selected_tflite").remove("selected_name").apply()
+                refreshModelStatus()
+            }
         }
 
-        val holdButton = Button(this).apply {
-            text = "HOLD  ·  press and keep holding to drag"
-            isAllCaps = false
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(105, 55, 165))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)).apply { topMargin = dp(8); bottomMargin = dp(12) }
-            setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        val accessibility = GestureAccessibilityService.instance
-                        if (accessibility == null) {
-                            status.text = "Touch control is not enabled. Tap Enable touch gesture service first."
-                        } else {
-                            val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-                            val metrics = DisplayMetrics()
-                            @Suppress("DEPRECATION")
-                            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-                            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-                            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
-                            val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-                            val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
-                            val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-                            val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
-                            if (!prefs.getBoolean("move_valid", false)) {
-                                status.text = "No detected wrist yet. Start screen detection and wait for a person to be detected."
+        addCard(root) {
+            addHeading(this, "Hold to drag", "When detection is active and a wrist is found, press and hold to drag toward its live position. Release to stop.")
+            val hold = Button(this@MainActivity).apply {
+                text = "HOLD  ·  press and keep holding"
+                isAllCaps = false
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                background = rounded(Color.rgb(57, 105, 143), dp(18))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            val accessibility = GestureAccessibilityService.instance
+                            if (accessibility == null) {
+                                showStatus("Touch service is off", "Enable 67_phone drag control in Accessibility settings. If Android blocks it, allow restricted settings from this app's App info.")
                             } else {
-                                accessibility.startDrag(sx, sy, tx, ty)
-                                status.text = "HOLD active · dragging toward the live detected wrist. Release to stop."
-                                view.isPressed = true
+                                val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                                if (!prefs.getBoolean("move_valid", false)) {
+                                    showStatus("No target detected yet", "Start screen detection and wait until the green marker appears.")
+                                } else {
+                                    val m = DisplayMetrics()
+                                    @Suppress("DEPRECATION")
+                                    (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(m)
+                                    val barId = resources.getIdentifier("status_bar_height", "dimen", "android")
+                                    val bar = if (barId > 0) resources.getDimensionPixelSize(barId) else 0
+                                    val sx = prefs.getFloat("drag_x", .5f) * m.widthPixels
+                                    val sy = (prefs.getFloat("drag_y", .72f) * m.heightPixels - bar).coerceAtLeast(0f)
+                                    val tx = prefs.getFloat("move_x", .5f) * m.widthPixels
+                                    val ty = (prefs.getFloat("move_y", .5f) * m.heightPixels - bar).coerceAtLeast(0f)
+                                    accessibility.startDrag(sx, sy, tx, ty)
+                                    showStatus("Hold is active", "Release the button to end the drag.")
+                                }
                             }
+                            true
                         }
-                        true
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            GestureAccessibilityService.instance?.stopDrag()
+                            view.isPressed = false
+                            true
+                        }
+                        else -> true
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        GestureAccessibilityService.instance?.stopDrag()
-                        status.text = "Hold released · drag stopped."
-                        view.isPressed = false
-                        view.performClick()
-                        true
-                    }
-                    else -> true
                 }
             }
+            addView(hold)
         }
-        root.addView(holdButton)
+
         root.addView(TextView(this).apply {
-            text = "Touch injection uses Android AccessibilityService. It is inactive until you enable it and press HOLD. Detection uses MoveNet; the green marker follows the highest-confidence wrist keypoint, which is an estimate rather than a physical touchscreen-contact sensor."
-            textSize = 12f; setTextColor(Color.GRAY); setPadding(0, 8, 0, 0)
+            text = "Privacy: screen frames are processed locally while detection is running. The Accessibility Service is used only to perform the drag you initiate by holding the button."
+            textSize = 11f
+            setTextColor(Color.rgb(103, 125, 141))
+            setPadding(dp(8), dp(6), dp(8), dp(8))
         })
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 0, 0, dp(18))
+            addView(root)
+        })
+        showStatus("Ready to start", "Tap Start screen detection and approve the Android screen-capture prompt.")
     }
+
+    private fun addCard(parent: LinearLayout, build: LinearLayout.() -> Unit) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(17), dp(17), dp(17))
+            background = rounded(Color.argb(238, 255, 255, 255), dp(22))
+            elevation = dp(3).toFloat()
+        }
+        card.build()
+        parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(14)
+        })
+    }
+
+    private fun addHeading(parent: LinearLayout, title: String, subtitle: String) {
+        parent.addView(TextView(this).apply {
+            text = title
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(32, 58, 78))
+        })
+        parent.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(Color.rgb(101, 122, 139))
+            setPadding(0, dp(4), 0, dp(10))
+        })
+    }
+
+    private fun addActionButton(parent: LinearLayout, label: String, primary: Boolean, action: () -> Unit) {
+        val button = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(if (primary) Color.WHITE else Color.rgb(49, 83, 109))
+            background = rounded(if (primary) Color.rgb(53, 105, 146) else Color.rgb(226, 238, 247), dp(15))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(49)).apply { topMargin = dp(7) }
+            setOnClickListener { action() }
+        }
+        parent.addView(button)
+    }
+
+    private fun showStatus(title: String, detail: String) {
+        if (!::status.isInitialized) return
+        status.text = title
+        statusDetail.text = detail
+    }
+
+    private fun rounded(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
+
+    private fun pill(bg: Int, fg: Int): GradientDrawable =
+        GradientDrawable().apply { setColor(bg); cornerRadius = dp(30).toFloat(); setStroke(dp(1), fg) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -165,7 +289,7 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-pytorch", "application/onnx", "application/x-tflite"))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-tflite"))
         }
         startActivityForResult(intent, modelRequest)
     }
@@ -174,13 +298,13 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
         val name = prefs.getString("selected_name", null)
         val path = prefs.getString("selected_tflite", null)
-        modelStatus.text = if (name == null) "Model: built-in MoveNet MultiPose Lightning (fast, multi-person)" else if (path != null) "Selected model: $name\nActive engine: TFLite" else "Imported: $name\nSaved locally; this format needs a compatible runtime adapter before it can run."
+        modelStatus.text = if (name == null) "Active: built-in MoveNet MultiPose Lightning" else if (path != null) "Selected: $name (TFLite engine)" else "Imported: $name — not executable without a matching runtime adapter. Built-in MoveNet remains active."
     }
 
     private fun displayName(uri: Uri): String {
         var result = "imported_model"
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) result = c.getString(0) ?: result
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) result = cursor.getString(0) ?: result
         }
         return result
     }
@@ -188,34 +312,35 @@ class MainActivity : Activity() {
     private fun importModel(uri: Uri) {
         try {
             val name = displayName(uri)
-            val ext = name.substringAfterLast('.', "").lowercase()
-            val supported = setOf("tflite", "onnx", "pte", "pth", "pt", "ort", "torchscript")
-            if (ext !in supported) {
-                modelStatus.text = "Unsupported file type: .$ext"
+            if (!name.endsWith(".tflite", true)) {
+                modelStatus.text = "Only compatible .tflite models can be selected for the built-in inference engine."
                 return
             }
             val dir = File(filesDir, "models").apply { mkdirs() }
             val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val target = File(dir, safeName)
-            contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(target).use { output -> input.copyTo(output) } }
-                ?: throw IllegalStateException("Could not read selected file")
-            val prefs = getSharedPreferences("models", MODE_PRIVATE).edit().putString("selected_name", safeName)
-            if (ext == "tflite") prefs.putString("selected_tflite", target.absolutePath) else prefs.remove("selected_tflite")
-            prefs.apply()
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read selected file")
+            getSharedPreferences("models", MODE_PRIVATE).edit()
+                .putString("selected_name", safeName)
+                .putString("selected_tflite", target.absolutePath)
+                .apply()
             refreshModelStatus()
-            if (ext != "tflite") modelStatus.text = "Imported $safeName. File saved locally, but this model format needs its matching Android runtime and output adapter. Built-in MoveNet remains active."
+            showStatus("Model selected", "The model will be validated when detection starts.")
         } catch (e: Exception) {
-            modelStatus.text = "Model import failed: ${e.message ?: "unknown error"}"
+            modelStatus.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 
     private fun startCapture() {
         getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
         if (!Settings.canDrawOverlays(this)) {
+            showStatus("Display permission needed", "Allow display over other apps so the live tracking markers can be shown, then tap Start screen detection again.")
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            status.text = "Allow display over other apps, then tap Start screen detection again."
             return
         }
+        showStatus("Waiting for screen permission", "Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.")
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
     }
@@ -225,18 +350,23 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == modelRequest && resultCode == RESULT_OK && data?.data != null) {
             importModel(data.data!!)
-        } else if (requestCode == captureRequest && resultCode == RESULT_OK && data != null) {
-            val service = Intent(this, DetectionService::class.java)
-                .putExtra(DetectionService.EXTRA_RESULT_CODE, resultCode)
-                .putExtra(DetectionService.EXTRA_RESULT_DATA, data)
-            startForegroundService(service)
-            status.text = "Status: starting live detection"
-        } else if (requestCode == captureRequest) status.text = "Status: screen capture permission not granted"
-    }
-
-    override fun onDestroy() {
-        getSharedPreferences("screen_points", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pointPrefsListener)
-        super.onDestroy()
+            return
+        }
+        if (requestCode == captureRequest) {
+            if (resultCode == RESULT_OK && data != null) {
+                try {
+                    val service = Intent(this, DetectionService::class.java)
+                        .putExtra(DetectionService.EXTRA_RESULT_CODE, resultCode)
+                        .putExtra(DetectionService.EXTRA_RESULT_DATA, data)
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+                    showStatus("Starting detection…", "Screen permission was granted. Waiting for the model and first detected frame.")
+                } catch (e: Exception) {
+                    showStatus("Could not start detection", e.message ?: e.javaClass.simpleName)
+                }
+            } else {
+                showStatus("Screen capture cancelled", "Tap Start screen detection and approve the screen-capture prompt to try again.")
+            }
+        }
     }
 
     override fun onResume() {
@@ -245,5 +375,23 @@ class MainActivity : Activity() {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
         }
+        if (!statusReceiverRegistered) {
+            val filter = IntentFilter(DetectionService.ACTION_STATUS)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(statusReceiver, filter)
+            statusReceiverRegistered = true
+        }
+    }
+
+    override fun onPause() {
+        if (statusReceiverRegistered) {
+            unregisterReceiver(statusReceiver)
+            statusReceiverRegistered = false
+        }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::pointPreview.isInitialized) getSharedPreferences("screen_points", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pointPrefsListener)
+        super.onDestroy()
     }
 }
