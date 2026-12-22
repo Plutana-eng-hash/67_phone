@@ -261,6 +261,17 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
+            addHeading(this, "Controller movement", "Xbox, PlayStation DualSense (PS5), and DualShock 4 (PS4). Hold LT/L2 and move the left stick.")
+            addView(createMiniToggle("CONTROLLER MODE", "controller_enabled", true))
+            addView(TextView(this@MainActivity).apply {
+                text = "Hold the left trigger to place a virtual touch at the exact screen center. Move the left stick to move that touch within an 18% screen-radius circle. Release LT/L2 to lift the touch. A 16% dead zone filters stick drift. Background analog input requires Android 14 or newer. While enabled, joystick motion events are routed to 67_phone for touch conversion; turn controller mode off to restore normal gamepad joystick input."
+                textSize = 12f
+                setTextColor(Color.rgb(160, 160, 160))
+                setPadding(0, dp(10), 0, 0)
+            })
+        }
+
+        addCard(root) {
             addHeading(this, "Overlay controls & style", "Choose exactly what is drawn over other apps. FPS is shown in the small overlay HUD.")
             val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
@@ -377,6 +388,10 @@ class MainActivity : Activity() {
                 prefs.edit().putBoolean(key, !prefs.getBoolean(key, defaultValue)).apply()
                 render(this)
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                if (key == "controller_enabled") {
+                    GestureAccessibilityService.instance?.refreshControllerSettings()
+                    if (!prefs.getBoolean(key, defaultValue)) GestureAccessibilityService.instance?.stopDrag()
+                }
                 DebugLog.info("Overlay setting $key changed to ${prefs.getBoolean(key, defaultValue)}")
             }
         }
