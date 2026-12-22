@@ -202,7 +202,7 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Hold to drag", "When detection is active and a wrist is found, press and hold to drag toward its live position. Release to stop.")
+            addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward their live torso centre. Release to stop.")
             val hold = Button(this@MainActivity).apply {
                 text = "HOLD  ·  press and keep holding"
                 isAllCaps = false
@@ -224,12 +224,10 @@ class MainActivity : Activity() {
                                     val m = DisplayMetrics()
                                     @Suppress("DEPRECATION")
                                     (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(m)
-                                    val barId = resources.getIdentifier("status_bar_height", "dimen", "android")
-                                    val bar = if (barId > 0) resources.getDimensionPixelSize(barId) else 0
                                     val sx = prefs.getFloat("drag_x", .5f) * m.widthPixels
-                                    val sy = (prefs.getFloat("drag_y", .72f) * m.heightPixels - bar).coerceAtLeast(0f)
+                                    val sy = prefs.getFloat("drag_y", .72f) * m.heightPixels
                                     val tx = prefs.getFloat("move_x", .5f) * m.widthPixels
-                                    val ty = (prefs.getFloat("move_y", .5f) * m.heightPixels - bar).coerceAtLeast(0f)
+                                    val ty = prefs.getFloat("move_y", .5f) * m.heightPixels
                                     accessibility.startDrag(sx, sy, tx, ty)
                                     showStatus("Hold is active", "Release the button to end the drag.")
                                 }
@@ -249,21 +247,25 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Overlay controls & style", "Compact switches update the screen overlay while detection is running.")
+            addHeading(this, "Overlay controls & style", "Choose exactly what is drawn over other apps. FPS is shown in the small overlay HUD.")
             val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
-            rowOne.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            rowOne.addView(createMiniToggle("SKELETON", "show_skeleton", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(rowOne)
             val rowTwo = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
-            rowTwo.addView(TextView(this@MainActivity).apply {
-                text = "DRAG TO MOVE · HOLD TO USE"
+            rowTwo.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            addView(rowTwo)
+            val moveRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+            moveRow.addView(createMiniToggle("MOVE BUTTON", "move_hold_button", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            moveRow.addView(TextView(this@MainActivity).apply {
+                text = "Enable edit mode to reposition HOLD"
                 textSize = 9f
-                letterSpacing = .04f
+                letterSpacing = .025f
                 gravity = Gravity.CENTER
                 setTextColor(Color.rgb(94, 119, 139))
             }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
-            addView(rowTwo)
+            addView(moveRow)
             addView(TextView(this@MainActivity).apply {
                 text = "HOLD button appearance"
                 textSize = 12f
