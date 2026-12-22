@@ -189,12 +189,12 @@ class PoseOverlayView(context: Context) : View(context) {
                 if (right - left > 8f * density && bottom - top > 8f * density) {
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
-                    canvas.drawText("PERSON ${poseIndex + 1}", left + 6f * density,
+                    canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${poseIndex + 1}", left + 6f * density,
                         (top - 5f * density).coerceAtLeast(14f * density), textPaint)
                 }
             }
 
-            if (showSkeleton) {
+            if (showSkeleton && points.size >= 17) {
                 val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
                 for (boneIndex in bones.indices) {
                     val pair = bones[boneIndex]
