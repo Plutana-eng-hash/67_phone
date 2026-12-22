@@ -3,6 +3,7 @@ package com.plutana.phone67
 import android.app.*
 import android.content.*
 import android.graphics.PixelFormat
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
@@ -341,6 +342,7 @@ class DetectionService : Service() {
 
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
         overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false))
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
@@ -350,6 +352,9 @@ class DetectionService : Service() {
                 lp.height = size
             }
             lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+            val colors = intArrayOf(Color.rgb(94, 69, 150), Color.rgb(54, 113, 164), Color.rgb(32, 137, 122), Color.rgb(48, 58, 72))
+            val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
+            (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
             try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
         }
     }
