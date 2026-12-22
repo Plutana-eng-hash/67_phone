@@ -207,7 +207,10 @@ class MainActivity : Activity() {
             }
             addView(modelStatus)
             refreshModelStatus()
-            addActionButton(this, "Choose compatible TFLite model", false) { chooseModel() }
+            addActionButton(this, "Open module library", true) {
+                startActivity(Intent(this@MainActivity, ModuleManagerActivity::class.java))
+            }
+            addActionButton(this, "Import model file", false) { chooseModel() }
             addActionButton(this, "Use built-in model", false) {
                 getSharedPreferences("models", MODE_PRIVATE).edit().remove("selected_tflite").remove("selected_name").apply()
                 refreshModelStatus()
