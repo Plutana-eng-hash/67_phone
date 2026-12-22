@@ -36,6 +36,8 @@ jobs:
           # Ultralytics' unconstrained auto-install otherwise pulls ONNX 1.23,
           # which upgrades NumPy/protobuf/ml-dtypes and breaks TensorFlow's TFLite exporter.
           python -m pip install --no-deps 'onnx==1.16.2' 'onnxslim==0.1.71' 'onnxruntime==1.18.1'
+          # Install the small runtime dependencies omitted by --no-deps above.
+          python -m pip install 'coloredlogs>=15,<16' 'colorama>=0.4,<1'
           python -m pip check
       - name: Export and validate the Android model
         run: python scripts/export_yolo_tflite.py
