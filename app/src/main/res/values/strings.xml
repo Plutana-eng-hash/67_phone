@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">67_phone</string>
+    <string name="gesture_accessibility_description">Allows 67_phone to perform a drag gesture only while you hold its Hold control.</string>
+</resources>
