@@ -25,6 +25,7 @@ class GestureAccessibilityService : AccessibilityService() {
     @Volatile private var targetX = 0f
     @Volatile private var targetY = 0f
     @Volatile private var dispatching = false
+    @Volatile private var lastStrokeContinues = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -70,6 +71,7 @@ class GestureAccessibilityService : AccessibilityService() {
         } else {
             stroke!!.continueStroke(path, 0L, 110L, holding)
         }
+        lastStrokeContinues = holding || first
         val gesture = GestureDescription.Builder().addStroke(nextStroke).build()
         val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription) {
@@ -77,7 +79,9 @@ class GestureAccessibilityService : AccessibilityService() {
                 currentY = endY
                 stroke = nextStroke
                 dispatching = false
-                if (holding) dispatchNext(first = false) else {
+                if (holding || lastStrokeContinues) {
+                    dispatchNext(first = false)
+                } else {
                     stroke = null
                 }
             }
