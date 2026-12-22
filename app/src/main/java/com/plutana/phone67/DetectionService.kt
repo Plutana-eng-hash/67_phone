@@ -44,6 +44,9 @@ class DetectionService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private var imageCallbackThread: HandlerThread? = null
     private var inputBuffer: ByteBuffer? = null
+    private var modelInputWidth = INPUT_SIZE
+    private var modelInputHeight = INPUT_SIZE
+    private var letterboxInput = true
     private val outputBuffer = Array(1) { Array(6) { FloatArray(56) } }
     @Volatile private var lastPoseMs = 0L
     @Volatile private var smoothedFps = 0f
@@ -187,6 +190,7 @@ class DetectionService : Service() {
         val width = metrics.widthPixels; val height = metrics.heightPixels
         DebugLog.info("Creating ImageReader and virtual display at ${width}x${height}, densityDpi=${metrics.densityDpi}")
         if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
+        configureModelForDisplay(width, height)
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         imageCallbackThread = HandlerThread("67-phone-image-callback", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         reader?.setOnImageAvailableListener(object : ImageReader.OnImageAvailableListener {
@@ -224,6 +228,30 @@ class DetectionService : Service() {
         showOverlay()
         publishStatus("Detection running", "Screen frames are being analyzed locally.")
     }
+    private fun configureModelForDisplay(screenWidth: Int, screenHeight: Int) {
+        val model = interpreter ?: throw IllegalStateException("MoveNet interpreter is unavailable")
+        val scale = INPUT_SIZE.toFloat() / maxOf(screenWidth, screenHeight)
+        val targetWidth = (screenWidth * scale).toInt().coerceAtLeast(1)
+        val targetHeight = (screenHeight * scale).toInt().coerceAtLeast(1)
+        try {
+            model.resizeInput(0, intArrayOf(1, targetHeight, targetWidth, 3))
+            model.allocateTensors()
+            modelInputWidth = targetWidth
+            modelInputHeight = targetHeight
+            letterboxInput = false
+            DebugLog.info("MoveNet input resized with aspect ratio preserved: [1, ${targetHeight}, ${targetWidth}, 3]")
+        } catch (e: Exception) {
+            // Some imported models have a fixed square input. Retain compatibility using letterboxing.
+            DebugLog.warn("Dynamic MoveNet input resize unavailable; using square letterbox fallback: ${e.message}")
+            model.resizeInput(0, intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3))
+            model.allocateTensors()
+            modelInputWidth = INPUT_SIZE
+            modelInputHeight = INPUT_SIZE
+            letterboxInput = true
+        }
+        inputBuffer = ByteBuffer.allocateDirect(modelInputWidth * modelInputHeight * 3).order(ByteOrder.nativeOrder())
+    }
+
     private fun showOverlay() {
         if (!Settings.canDrawOverlays(this)) return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
