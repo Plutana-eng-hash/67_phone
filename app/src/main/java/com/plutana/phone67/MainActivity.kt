@@ -248,6 +248,36 @@ class MainActivity : Activity() {
             addView(hold)
         }
 
+        addCard(root) {
+            addHeading(this, "Overlay controls & style", "Compact switches update the screen overlay while detection is running.")
+            val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            rowOne.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            addView(rowOne)
+            val rowTwo = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+            rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            rowTwo.addView(TextView(this@MainActivity).apply {
+                text = "DRAG TO MOVE · HOLD TO USE"
+                textSize = 9f
+                letterSpacing = .04f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(94, 119, 139))
+            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            addView(rowTwo)
+            addView(TextView(this@MainActivity).apply {
+                text = "HOLD button appearance"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(56, 82, 103))
+                setPadding(0, dp(14), 0, dp(5))
+            })
+            val styleRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            styleRow.addView(createCycleSetting("SIZE", "hold_size_dp", intArrayOf(52, 60, 68, 76, 84, 92), arrayOf("52 dp", "60 dp", "68 dp", "76 dp", "84 dp", "92 dp")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            styleRow.addView(createCycleSetting("OPACITY", "hold_opacity", intArrayOf(45, 60, 72, 84, 96), arrayOf("45%", "60%", "72%", "84%", "96%")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
+            styleRow.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+            addView(styleRow)
+        }
+
         root.addView(TextView(this).apply {
             text = "Privacy: screen frames are processed locally while detection is running. The Accessibility Service is used only to perform the drag you initiate by holding the button."
             textSize = 11f
@@ -302,6 +332,56 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
         parent.addView(button)
+    }
+
+    private fun createMiniToggle(label: String, key: String, defaultValue: Boolean): TextView {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        fun render(view: TextView) {
+            val enabled = prefs.getBoolean(key, defaultValue)
+            view.text = "$label  ·  ${if (enabled) "ON" else "OFF"}"
+            view.setTextColor(if (enabled) Color.rgb(37, 89, 91) else Color.rgb(102, 119, 132))
+            view.background = rounded(if (enabled) Color.rgb(216, 243, 235) else Color.rgb(234, 240, 245), dp(13))
+        }
+        return TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 10f
+            letterSpacing = .035f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(5), 0, dp(5), 0)
+            render(this)
+            setOnClickListener {
+                prefs.edit().putBoolean(key, !prefs.getBoolean(key, defaultValue)).apply()
+                render(this)
+                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                DebugLog.info("Overlay setting $key changed to ${prefs.getBoolean(key, defaultValue)}")
+            }
+        }
+    }
+
+    private fun createCycleSetting(label: String, key: String, values: IntArray, labels: Array<String>): TextView {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0)
+        fun render(view: TextView) {
+            val value = prefs.getInt(key, defaults[key] ?: values.first())
+            val index = values.indexOf(value).let { if (it < 0) 0 else it }
+            view.text = "$label\n${labels[index]}"
+        }
+        return TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 10f
+            letterSpacing = .02f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(49, 81, 105))
+            background = rounded(Color.rgb(229, 239, 247), dp(12))
+            render(this)
+            setOnClickListener {
+                val current = prefs.getInt(key, defaults[key] ?: values.first())
+                val currentIndex = values.indexOf(current).let { if (it < 0) 0 else it }
+                prefs.edit().putInt(key, values[(currentIndex + 1) % values.size]).apply()
+                render(this)
+                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+            }
+        }
     }
 
     private fun refreshDebugOutput() {
