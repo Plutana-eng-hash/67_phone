@@ -1,15 +1,19 @@
 package com.plutana.phone67
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.os.Handler
 import android.os.Looper
+import kotlin.math.max
 
 /**
- * Gesture injection is intentionally limited to a user-held drag.
- * The user must explicitly enable this service in Android Settings.
+ * A real, user-held touch drag. Android requires the user to enable this
+ * Accessibility service; the app never attempts to grant that permission itself.
  */
 class GestureAccessibilityService : AccessibilityService() {
     companion object {
@@ -19,92 +23,142 @@ class GestureAccessibilityService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var holding = false
+    @Volatile private var dispatching = false
     @Volatile private var stroke: GestureDescription.StrokeDescription? = null
     @Volatile private var currentX = 0f
     @Volatile private var currentY = 0f
     @Volatile private var targetX = 0f
     @Volatile private var targetY = 0f
-    @Volatile private var dispatching = false
-    @Volatile private var lastStrokeContinues = false
+    @Volatile private var sessionId = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        DebugLog.info("Accessibility drag service connected and gesture capability is active")
+        val canGesture = (serviceInfo?.capabilities ?: 0) and
+            AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES != 0
+        DebugLog.info("Accessibility drag service connected; canPerformGestures=$canGesture")
+        if (!canGesture) DebugLog.error("Accessibility service is enabled but Android did not grant gesture capability; check gesture_accessibility_config.xml and re-enable the service")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() { stopDrag() }
 
+    private fun displaySize(): Pair<Int, Int> {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        return Pair(metrics.widthPixels.coerceAtLeast(1), metrics.heightPixels.coerceAtLeast(1))
+    }
+
     fun startDrag(startX: Float, startY: Float, destinationX: Float, destinationY: Float) {
         main.post {
-            if (holding) return@post
+            if (holding || dispatching) return@post
+            val (w, h) = displaySize()
+            currentX = startX.coerceIn(0f, w - 1f)
+            currentY = startY.coerceIn(0f, h - 1f)
+            targetX = destinationX.coerceIn(0f, w - 1f)
+            targetY = destinationY.coerceIn(0f, h - 1f)
             holding = true
-            currentX = startX
-            currentY = startY
-            targetX = destinationX
-            targetY = destinationY
-            dispatching = false
-            DebugLog.info("Drag gesture requested from " + startX.toInt() + "," + startY.toInt() + " toward live target")
-            dispatchNext(first = true)
+            stroke = null
+            sessionId++
+            DebugLog.info("HOLD drag started: start=(${currentX.toInt()},${currentY.toInt()}), target=(${targetX.toInt()},${targetY.toInt()}), display=${w}x${h}")
+            dispatchNext(sessionId, first = true)
         }
     }
 
-    fun updateTarget(x: Float, y: Float) {
-        targetX = x
-        targetY = y
+    /** Detector coordinates are scaled from the captured frame to physical display pixels. */
+    fun updateTarget(x: Float, y: Float, sourceWidth: Int, sourceHeight: Int) {
+        if (sourceWidth <= 0 || sourceHeight <= 0) return
+        val (w, h) = displaySize()
+        targetX = (x * w / sourceWidth).coerceIn(0f, w - 1f)
+        targetY = (y * h / sourceHeight).coerceIn(0f, h - 1f)
     }
 
     fun stopDrag() {
-        main.post { holding = false }
+        main.post {
+            if (!holding && stroke == null) return@post
+            holding = false
+            DebugLog.info("HOLD released; ending the active touch at the latest point")
+            // If a continued stroke is in flight, its completion callback sends
+            // one final non-continuing segment so Android receives ACTION_UP.
+            if (!dispatching && stroke?.willContinue() == true) dispatchNext(sessionId, first = false)
+        }
     }
 
-    private fun dispatchNext(first: Boolean) {
-        if (dispatching) return
+    private fun dispatchNext(id: Int, first: Boolean) {
+        if (dispatching || id != sessionId) return
+        val previous = stroke
+        if (!first && previous == null) return
         dispatching = true
+
+        // Snapshot latest target on the main thread for each short segment.
         val endX = if (holding) targetX else currentX
         val endY = if (holding) targetY else currentY
         val path = Path().apply {
             moveTo(currentX, currentY)
             lineTo(endX, endY)
         }
-        val nextStroke = if (first || stroke == null) {
-            GestureDescription.StrokeDescription(path, 0L, 45L, true)
-        } else {
-            stroke!!.continueStroke(path, 0L, 45L, holding)
+        val keepDown = holding
+        val nextStroke = try {
+            if (first) GestureDescription.StrokeDescription(path, 0L, 55L, true)
+            else previous!!.continueStroke(path, 0L, 55L, keepDown)
+        } catch (e: Exception) {
+            dispatching = false
+            holding = false
+            stroke = null
+            DebugLog.error("Could not create continued drag segment", e)
+            return
         }
-        lastStrokeContinues = holding || first
-        val gesture = GestureDescription.Builder().addStroke(nextStroke).build()
-        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription) {
-                currentX = endX
-                currentY = endY
-                stroke = nextStroke
-                dispatching = false
-                if (holding || lastStrokeContinues) {
-                    dispatchNext(first = false)
-                } else {
-                    stroke = null
-                }
-            }
 
-            override fun onCancelled(gestureDescription: GestureDescription) {
-                dispatching = false
-                stroke = null
-                holding = false
-            }
-        }, main)
+        val accepted = try {
+            dispatchGesture(
+                GestureDescription.Builder().addStroke(nextStroke).build(),
+                object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription) {
+                        if (id != sessionId) return
+                        currentX = endX
+                        currentY = endY
+                        stroke = nextStroke
+                        dispatching = false
+                        if (holding) {
+                            dispatchNext(id, first = false)
+                        } else if (nextStroke.willContinue()) {
+                            // Release the same pointer; never leave the game touch held.
+                            dispatchNext(id, first = false)
+                        } else {
+                            stroke = null
+                            DebugLog.info("HOLD drag ended; Android received final pointer-up")
+                        }
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription) {
+                        if (id != sessionId) return
+                        dispatching = false
+                        stroke = null
+                        holding = false
+                        DebugLog.warn("Android cancelled the active drag; pointer state cleared")
+                    }
+                },
+                main
+            )
+        } catch (e: Exception) {
+            DebugLog.error("dispatchGesture threw an exception", e)
+            false
+        }
+
         if (!accepted) {
-            DebugLog.error("Android rejected the accessibility gesture dispatch")
             dispatching = false
             stroke = null
             holding = false
+            DebugLog.error("Android rejected the accessibility drag dispatch; check service gesture capability and active system gestures")
         }
     }
 
     override fun onDestroy() {
         holding = false
+        sessionId++
         stroke = null
+        dispatching = false
         if (instance === this) instance = null
         DebugLog.warn("Accessibility drag service disconnected")
         super.onDestroy()
