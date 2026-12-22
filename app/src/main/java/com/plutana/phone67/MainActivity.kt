@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Live screen points", "Purple is your saved Drag start. Green follows the detected person torso centre.")
+            addHeading(this, "Live screen points", "Purple is the saved drag start. Green aims just below the person's head, falling back to the upper chest.")
             pointPreview = ScreenPointPreviewView(this@MainActivity)
             getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
             val metrics = DisplayMetrics()
@@ -187,7 +187,7 @@ class MainActivity : Activity() {
             frame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
             addView(frame)
             addView(TextView(this@MainActivity).apply {
-                text = "Drag the purple point to set the starting touch location. The green point follows the detected torso centre. The markers are guides, not a camera view."
+                text = "Drag the purple point to set the starting touch location. The green point follows just below the head, or the upper chest if the head is hidden. The markers are guides, not a camera view."
                 textSize = 12f
                 setTextColor(Color.rgb(91, 112, 129))
             })
@@ -209,7 +209,7 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward their live torso centre. Release to stop.")
+            addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward the live head / upper-chest target. Release to stop.")
             val hold = Button(this@MainActivity).apply {
                 text = "HOLD  ·  press and keep holding"
                 isAllCaps = false
@@ -264,6 +264,10 @@ class MainActivity : Activity() {
             rowTwo.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(rowTwo)
+            val labelRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+            labelRow.addView(createMiniToggle("DRAG LABEL", "show_drag_label", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
+            labelRow.addView(createMiniToggle("MOVE LABEL", "show_move_label", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
+            addView(labelRow)
             val trackingRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
             trackingRow.addView(createMiniToggle("TRACK PERSON", "track_person", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             trackingRow.addView(createMiniToggle("FPS HUD", "show_fps", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
