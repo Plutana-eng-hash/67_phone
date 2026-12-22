@@ -27,6 +27,10 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showDragLabel = true
     @Volatile private var showMoveLabel = true
     @Volatile private var poses: List<DetectedPose> = emptyList()
+    // Short-term history prevents one bad inference from flinging a joint across the screen.
+    private val trackedX = Array(6) { FloatArray(17) { Float.NaN } }
+    private val trackedY = Array(6) { FloatArray(17) { Float.NaN } }
+    private var emptyPoseFrames = 0
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(194, 194, 194); style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
@@ -84,7 +88,46 @@ class PoseOverlayView(context: Context) : View(context) {
         showFps = fpsVisible
         showDragLabel = dragLabelVisible
         showMoveLabel = moveLabelVisible
-        poses = detected
+        if (detected.isEmpty()) {
+            emptyPoseFrames++
+            if (emptyPoseFrames >= 5) {
+                for (slot in 0 until 6) for (joint in 0 until 17) {
+                    trackedX[slot][joint] = Float.NaN
+                    trackedY[slot][joint] = Float.NaN
+                }
+            }
+            poses = emptyList()
+        } else {
+            emptyPoseFrames = 0
+            poses = detected.take(6).mapIndexed { slot, pose ->
+                val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
+                val filtered = pose.points.mapIndexed { joint, point ->
+                    val oldX = trackedX[slot][joint]
+                    val oldY = trackedY[slot][joint]
+                    if (point.confidence < .28f) {
+                        PosePoint(if (oldX.isNaN()) point.x else oldX,
+                            if (oldY.isNaN()) point.y else oldY, 0f)
+                    } else if (oldX.isNaN() || oldY.isNaN()) {
+                        trackedX[slot][joint] = point.x
+                        trackedY[slot][joint] = point.y
+                        point
+                    } else {
+                        val jump = kotlin.math.hypot(point.x - oldX, point.y - oldY)
+                        if (jump > maxOf(.10f, bodyHeight * .42f)) {
+                            PosePoint(oldX, oldY, 0f)
+                        } else {
+                            val alpha = if (jump > bodyHeight * .12f) .62f else .38f
+                            val x = oldX + (point.x - oldX) * alpha
+                            val y = oldY + (point.y - oldY) * alpha
+                            trackedX[slot][joint] = x
+                            trackedY[slot][joint] = y
+                            PosePoint(x, y, point.confidence)
+                        }
+                    }
+                }
+                pose.copy(points = filtered)
+            }
+        }
         postInvalidateOnAnimation()
     }
 
@@ -114,17 +157,27 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
             }
             if (showSkeleton) {
+                val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
                 bones.forEach { pair ->
                     val a = pose.points[pair[0]]
                     val b = pose.points[pair[1]]
-                    if (a.confidence >= .22f && b.confidence >= .22f) {
+                    val segmentPixels = kotlin.math.hypot((a.x - b.x) * w, (a.y - b.y) * h)
+                    val segmentNorm = kotlin.math.hypot(a.x - b.x, b.y - a.y)
+                    val maxBodyFraction = when {
+                        pair[0] == 5 && pair[1] == 6 -> .58f
+                        pair[0] == 5 || pair[0] == 6 -> .78f
+                        pair[0] == 7 || pair[0] == 8 || pair[0] == 13 || pair[0] == 14 -> .72f
+                        else -> .78f
+                    }
+                    if (a.confidence >= .34f && b.confidence >= .34f &&
+                        segmentPixels > 3f && segmentNorm <= bodyHeight * maxBodyFraction) {
                         canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
                     }
                 }
                 pose.points.forEach { point ->
-                    if (point.confidence >= .22f) {
-                        canvas.drawCircle(point.x * w, point.y * h, 5.5f, jointPaint)
-                        canvas.drawCircle(point.x * w, point.y * h, 8f, linePaint)
+                    if (point.confidence >= .34f) {
+                        canvas.drawCircle(point.x * w, point.y * h, 5f, jointPaint)
+                        canvas.drawCircle(point.x * w, point.y * h, 7.5f, linePaint)
                     }
                 }
             }
