@@ -53,17 +53,15 @@ class DetectionService : Service() {
         try {
             val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
             val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            val modelBytes = if (selectedFile != null) selectedFile.readBytes() else assets.open(MODEL_FILE).use { it.readBytes() }
-            val model = ByteBuffer.allocateDirect(modelBytes.size).order(ByteOrder.nativeOrder()).put(modelBytes).apply { rewind() }
-            val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
-            val inputShape = candidate.getInputTensor(0).shape()
-            val outputShape = candidate.getOutputTensor(0).shape()
-            if (inputShape.size != 4 || inputShape[1] != INPUT_SIZE || inputShape[2] != INPUT_SIZE || inputShape[3] != 3 ||
-                outputShape.size != 3 || outputShape[1] != 6 || outputShape[2] != 56) {
-                candidate.close()
-                throw IllegalArgumentException("This TFLite file is not a MoveNet MultiPose Lightning-compatible model. Use the built-in model.")
+            interpreter = if (selectedFile != null) {
+                try {
+                    createCompatibleInterpreter(selectedFile.readBytes())
+                } catch (_: Exception) {
+                    createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
+                }
+            } else {
+                createCompatibleInterpreter(assets.open(MODEL_FILE).use { it.readBytes() })
             }
-            interpreter = candidate
         } catch (_: Exception) { stopSelf() }
     }
 
