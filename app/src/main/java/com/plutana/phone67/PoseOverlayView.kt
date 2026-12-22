@@ -93,13 +93,14 @@ class PoseOverlayView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true) {
+    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true, fpsValue: Float? = null) {
         showMarkers = markers
         showBoxes = boxes
         showSkeleton = skeleton
         showFps = fpsVisible
         showDragLabel = dragLabelVisible
         showMoveLabel = moveLabelVisible
+        if (fpsValue != null) fps = fpsValue.coerceIn(0f, 120f)
         if (detected.isEmpty()) {
             emptyPoseFrames++
             if (emptyPoseFrames >= 5) {
