@@ -185,8 +185,9 @@ class DetectionService : Service() {
         if (target != null) {
             val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).putBoolean("move_valid", true).apply()
-            val metrics = resources.displayMetrics
-            GestureAccessibilityService.instance?.updateTarget(target.x * metrics.widthPixels, target.y * metrics.heightPixels)
+            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
+            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
+            GestureAccessibilityService.instance?.updateTarget(target.x * image.width, (target.y * image.height - statusBar).coerceAtLeast(0f))
             val dragX = pointPrefs.getFloat("drag_x", .5f)
             val dragY = pointPrefs.getFloat("drag_y", .72f)
             overlay?.setPoints(dragX, dragY, target.x, target.y)
