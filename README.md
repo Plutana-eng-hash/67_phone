@@ -71,3 +71,16 @@ Some protected/DRM or secure app surfaces may appear black by Android design. Fi
 - RTMPose model collection/config: https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/coco/rtmpose_coco.yml
 - ONNX Runtime mobile: https://onnxruntime.ai/docs/tutorials/mobile/
 - ExecuTorch Android: https://docs.pytorch.org/executorch/stable/getting-started.html
+
+
+## Private provider API credentials (Cloudflare Worker)
+
+The repository now includes `model-proxy/`, a Cloudflare Worker that keeps provider API keys out of the APK. The deployment workflow reads the existing GitHub Actions secrets `YUHHHH_HUGG` and `MOSSY_MODELS_API` and installs them as encrypted Worker secrets.
+
+To deploy the proxy, add these additional repository Actions secrets:
+- `CLOUDFLARE_API_TOKEN` — Cloudflare API token permitted to deploy Workers and manage Worker secrets.
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
+
+Then run **Actions → Deploy private model API proxy → Run workflow**. The Worker source and endpoint contract are documented in [model-proxy/README.md](model-proxy/README.md).
+
+**Important:** The proxy is a separate backend deployment. It is not automatically reachable just because the APK workflow runs, and the Android app still needs to be pointed at the resulting Worker URL before authenticated provider search/download is active. The provider keys are never embedded in the APK. MossyModels model downloads continue to require a real Turnstile response token (`cf_token`); no bypass is implemented.
