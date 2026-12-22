@@ -161,7 +161,7 @@ class ModuleManagerActivity : Activity() {
         if (!::search.isInitialized) return
         search.hint = when (selectedSource) {
             "Hugging Face" -> "Search Hugging Face models (e.g. keypoint, pose, YOLO)"
-            "MossyModels" -> "Search MossyModels in its website"
+            "MossyModels" -> "Search MossyModels live catalog (e.g. YOLO, ONNX, Fortnite)"
             "TensorFlow Hub" -> "Search TensorFlow Hub models"
             "ONNX Model Zoo" -> "Search ONNX model catalog"
             "ExecuTorch" -> "Search ExecuTorch models"
@@ -184,6 +184,10 @@ class ModuleManagerActivity : Activity() {
         }
         if (selectedSource == "Hugging Face") {
             searchHuggingFace(q)
+            return
+        }
+        if (selectedSource == "MossyModels") {
+            searchMossyModels(q)
             return
         }
         if (target == null) {
@@ -212,7 +216,7 @@ class ModuleManagerActivity : Activity() {
         Thread {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-                val json = JSONArray(httpGet("https://huggingface.co/api/models?search=$encoded&limit=30&sort=downloads&direction=-1"))
+                val json = JSONArray(httpGet(proxyUrl("hf/api/models?search=$encoded&limit=30&sort=downloads&direction=-1")))
                 val found = ArrayList<JSONObject>()
                 for (i in 0 until json.length()) found.add(json.optJSONObject(i) ?: continue)
                 runOnUiThread {
@@ -227,6 +231,59 @@ class ModuleManagerActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun proxyUrl(path: String): String {
+        val base = BuildConfig.MODEL_PROXY_BASE_URL.trim().trimEnd('/')
+        if (base.isBlank()) error("The model API proxy is not configured in this APK. Add Cloudflare deployment secrets and rebuild.")
+        return "$base/$path"
+    }
+
+    private fun searchMossyModels(query: String) {
+        if (query.isBlank()) {
+            AlertDialog.Builder(this).setMessage("Enter a search term first, such as YOLO, ONNX, Fortnite, or pose.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        summary.text = "Searching MossyModels…"
+        content.removeAllViews()
+        Thread {
+            try {
+                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val root = JSONObject(httpGet(proxyUrl("mossy/models/search?q=$encoded")))
+                val results = root.optJSONArray("results") ?: root.optJSONArray("models") ?: JSONArray()
+                val found = ArrayList<JSONObject>()
+                for (i in 0 until results.length()) found.add(results.optJSONObject(i) ?: continue)
+                runOnUiThread {
+                    summary.text = "${found.size} MossyModels results · downloads require the official Turnstile challenge"
+                    if (found.isEmpty()) emptyState("No models found. Try a broader search.")
+                    found.forEach { addMossyModelCard(it) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    summary.text = "MossyModels search failed"
+                    emptyState(e.message ?: "Could not reach MossyModels. Check the Worker/API configuration.")
+                }
+            }
+        }.start()
+    }
+
+    private fun addMossyModelCard(model: JSONObject) {
+        val id = model.optString("id")
+        val name = model.optString("title", model.optString("name", "MossyModels model"))
+        val extension = model.optString("file_extension", model.optString("file_type", "model"))
+        val downloads = model.optLong("downloads", 0)
+        val game = model.optJSONObject("game")?.optString("name").orEmpty()
+        val siteUrl = model.optString("site_url", "https://mossymodels.com/")
+        val card = card()
+        card.addView(title(name))
+        card.addView(label("${extension.uppercase(Locale.ROOT)} · ${formatCount(downloads)} downloads" + if (game.isNotBlank()) " · $game" else ""))
+        card.addView(label("MossyModels community file. This is stored-only unless a compatible runtime is available."))
+        card.addView(action("OPEN MODEL & COMPLETE OFFICIAL DOWNLOAD", true) {
+            val safe = try { android.net.Uri.parse(siteUrl).host == "mossymodels.com" || android.net.Uri.parse(siteUrl).host == "www.mossymodels.com" } catch (_: Exception) { false }
+            openExternal(if (safe) siteUrl else "https://mossymodels.com/model/$id")
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        content.addView(card)
     }
 
     private fun addHuggingFaceCard(model: JSONObject) {
@@ -249,7 +306,7 @@ class ModuleManagerActivity : Activity() {
         Thread {
             try {
                 val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
-                val detail = JSONObject(httpGet("https://huggingface.co/api/models/$encodedRepo?blobs=true"))
+                val detail = JSONObject(httpGet(proxyUrl("hf/api/models/$encodedRepo?blobs=true")))
                 val revision = detail.optString("sha", "main")
                 val siblings = detail.optJSONArray("siblings") ?: JSONArray()
                 val choices = ArrayList<Pair<String, String?>>()
@@ -314,7 +371,7 @@ class ModuleManagerActivity : Activity() {
                 val encodedRepo = repoId.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8") }
                 val encodedFile = filename.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
                 val encodedRevision = java.net.URLEncoder.encode(revision, "UTF-8")
-                val connection = (URL("https://huggingface.co/$encodedRepo/resolve/$encodedRevision/$encodedFile").openConnection() as HttpURLConnection).apply {
+                val connection = (URL(proxyUrl("$encodedRepo/resolve/$encodedRevision/$encodedFile")).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
                     readTimeout = 90000
                     instanceFollowRedirects = true
