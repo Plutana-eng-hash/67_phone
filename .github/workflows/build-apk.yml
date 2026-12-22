@@ -26,27 +26,64 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
       - name: Download built-in MoveNet MultiPose Lightning
         run: |
           mkdir -p app/src/main/assets
           curl --fail --location --retry 3 "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite" --output app/src/main/assets/movenet_multipose.tflite
           test -s app/src/main/assets/movenet_multipose.tflite
           echo "d4489f89e6bd6777a8b9a1a16189832131f84ff90d82fae729e670b84d7948dd  app/src/main/assets/movenet_multipose.tflite" | sha256sum --check
+
       - name: Fetch researched RTMPose Tiny PyTorch checkpoint
         run: |
           mkdir -p models/checkpoints
           curl --fail --location --retry 3 "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-tiny_simcc-aic-coco_pt-aic-coco_420e-256x192-cfc8f33d_20230126.pth" --output models/checkpoints/rtmpose-tiny-aic-coco.pth
           test -s models/checkpoints/rtmpose-tiny-aic-coco.pth
           echo "e84eb5b9ee9432259bdd19d6a01156604ba27139ca6373ddb4ee7aa290d528e9  models/checkpoints/rtmpose-tiny-aic-coco.pth" | sha256sum --check
-      - name: Build debug APK
+
+      - name: Build unsigned-independent debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Upload APK
+
+      - name: Upload debug APK (first-install / diagnostics)
         uses: actions/upload-artifact@v4
         with:
           name: 67_phone-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare persistent release signing key
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/67-phone-release.jks"
+          test -s "$RUNNER_TEMP/67-phone-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/67-phone-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build update APK with persistent signature
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Upload signed update APK
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 67_phone-update-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Explain missing persistent signing setup
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' || secrets.ANDROID_KEYSTORE_PASSWORD == '' || secrets.ANDROID_KEY_ALIAS == '' || secrets.ANDROID_KEY_PASSWORD == '' }}
+        run: |
+          echo "::warning::Persistent signing is not configured. The debug APK is available, but Android cannot install it as an in-place update unless its signing certificate matches the installed app. Add the four ANDROID_* repository secrets to enable the signed update APK."
+
       - name: Upload researched PyTorch checkpoint
         uses: actions/upload-artifact@v4
         with:
