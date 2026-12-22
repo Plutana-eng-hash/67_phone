@@ -187,7 +187,7 @@ class MainActivity : Activity() {
             frame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
             addView(frame)
             addView(TextView(this@MainActivity).apply {
-                text = "Drag the purple point to set the starting touch location. The green point appears after a person is detected. The markers are guides, not a camera view."
+                text = "Drag the purple point to set the starting touch location. The green point follows the detected torso centre. The markers are guides, not a camera view."
                 textSize = 12f
                 setTextColor(Color.rgb(91, 112, 129))
             })
