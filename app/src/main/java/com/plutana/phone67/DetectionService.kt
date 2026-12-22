@@ -13,7 +13,7 @@ import android.os.*
 import android.provider.Settings
 import android.view.WindowManager
 import org.tensorflow.lite.Interpreter
-import java.nio.ByteBuffer
+import java.io.File\nimport java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -50,9 +50,19 @@ class DetectionService : Service() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(NOTIFICATION_ID, notification())
         try {
-            val modelBytes = assets.open(MODEL_FILE).use { it.readBytes() }
+            val selectedPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_tflite", null)
+            val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+            val modelBytes = if (selectedFile != null) selectedFile.readBytes() else assets.open(MODEL_FILE).use { it.readBytes() }
             val model = ByteBuffer.allocateDirect(modelBytes.size).order(ByteOrder.nativeOrder()).put(modelBytes).apply { rewind() }
-            interpreter = Interpreter(model, Interpreter.Options().setNumThreads(2))
+            val candidate = Interpreter(model, Interpreter.Options().setNumThreads(maxOf(2, Runtime.getRuntime().availableProcessors().coerceAtMost(4))))
+            val inputShape = candidate.getInputTensor(0).shape()
+            val outputShape = candidate.getOutputTensor(0).shape()
+            if (inputShape.size != 4 || inputShape[1] != INPUT_SIZE || inputShape[2] != INPUT_SIZE || inputShape[3] != 3 ||
+                outputShape.size != 3 || outputShape[1] != 6 || outputShape[2] != 56) {
+                candidate.close()
+                throw IllegalArgumentException("This TFLite file is not a MoveNet MultiPose Lightning-compatible model. Use the built-in model.")
+            }
+            interpreter = candidate
         } catch (_: Exception) { stopSelf() }
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
