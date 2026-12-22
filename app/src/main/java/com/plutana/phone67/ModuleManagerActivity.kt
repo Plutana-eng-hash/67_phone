@@ -52,7 +52,7 @@ class ModuleManagerActivity : Activity() {
             "https://github.com/Plutana-eng-hash/67_phone/releases/download/M/PHI_AI_V3.tflite",
             "",
             true,
-            "Approx. 76 MB"
+            "FP32 · release build"
         ),
         Module(
             "movenet-multipose-lightning",
