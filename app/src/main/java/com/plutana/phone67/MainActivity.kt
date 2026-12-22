@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.util.DisplayMetrics
@@ -58,7 +59,14 @@ class MainActivity : Activity() {
         })
         pointPreview = ScreenPointPreviewView(this)
         getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
-        root.addView(pointPreview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(245)).apply { bottomMargin = dp(14) })
+        val display = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(display)
+        val previewHeight = dp(300)
+        val previewWidth = (previewHeight.toFloat() * display.widthPixels / display.heightPixels.coerceAtLeast(1)).toInt().coerceAtLeast(dp(120))
+        val previewFrame = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(14)) }
+        previewFrame.addView(pointPreview, LinearLayout.LayoutParams(previewWidth, previewHeight))
+        root.addView(previewFrame)
         root.addView(TextView(this).apply {
             text = "Drag the purple marker in this preview to change the starting touch point. The green marker follows the most confident detected wrist while screen detection is running."
             textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, 0, 0, 12)
