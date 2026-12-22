@@ -85,9 +85,9 @@ class GestureAccessibilityService : AccessibilityService() {
         }
         if (Build.VERSION.SDK_INT >= 34) {
             try {
-                val info = serviceInfo
+                val info = serviceInfo ?: throw IllegalStateException("Accessibility service info is unavailable")
                 info.setMotionEventSources(if (enabled) InputDevice.SOURCE_JOYSTICK else 0)
-                serviceInfo = info
+                setServiceInfo(info)
                 DebugLog.info("Controller mode ${if (enabled) "enabled" else "disabled"}; joystick events requested=$enabled")
             } catch (e: Exception) {
                 DebugLog.error("Could not register controller joystick events", e)
