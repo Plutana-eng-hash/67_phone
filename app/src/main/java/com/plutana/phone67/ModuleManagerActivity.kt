@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -172,6 +173,7 @@ class ModuleManagerActivity : Activity() {
 
         val scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false }
         mainContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content = mainContent
         scroll.addView(mainContent)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(7) })
         setContentView(root)
