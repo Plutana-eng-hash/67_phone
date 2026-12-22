@@ -190,7 +190,7 @@ class DetectionService : Service() {
             x = dp(12)
             y = dp(128)
         }
-        wm.addView(holdControl, buttonParams)
+        holdControl?.let { wm.addView(it, buttonParams) }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
