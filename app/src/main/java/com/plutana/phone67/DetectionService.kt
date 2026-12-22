@@ -100,6 +100,7 @@ class DetectionService : Service() {
     @Volatile private var yoloTargetMode = false
     @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
     @Volatile private var lastMoveNetRunMs = 0L
+    @Volatile private var previousYoloInferenceMs = 0L
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
     @Volatile private var lastNoPoseStatusMs = 0L
@@ -606,12 +607,14 @@ class DetectionService : Service() {
             poses.add(DetectedPose(points, score, boxTop, boxLeft, boxBottom, boxRight))
         }
         val now = SystemClock.elapsedRealtime()
-        val previous = previousInferenceMs
-        if (previous > 0L) {
-            val instant = 1000f / (now - previous).coerceAtLeast(1L)
-            smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
+        if (!yoloTargetMode) {
+            val previous = previousInferenceMs
+            if (previous > 0L) {
+                val instant = 1000f / (now - previous).coerceAtLeast(1L)
+                smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
+            }
+            previousInferenceMs = now
         }
-        previousInferenceMs = now
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         lastMoveNetPoses = poses
         overlay?.setOptions(
@@ -726,6 +729,12 @@ class DetectionService : Service() {
         val started = SystemClock.elapsedRealtime()
         val boxes = engine.detect(image)
         val now = SystemClock.elapsedRealtime()
+        val previousYolo = previousYoloInferenceMs
+        if (previousYolo > 0L) {
+            val instant = 1000f / (now - previousYolo).coerceAtLeast(1L)
+            smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
+        }
+        previousYoloInferenceMs = now
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         val boxPoses = boxes.map { box ->
             DetectedPose(emptyList(), box.confidence, box.top, box.left, box.bottom, box.right)
@@ -734,7 +743,7 @@ class DetectionService : Service() {
             prefs.getBoolean("show_markers", true),
             prefs.getBoolean("show_boxes", false),
             prefs.getBoolean("show_skeleton", true),
-            boxPoses + lastMoveNetPoses,
+            boxPoses.take(3) + lastMoveNetPoses.take(3),
             prefs.getBoolean("show_fps", true),
             prefs.getBoolean("show_drag_label", true),
             prefs.getBoolean("show_move_label", true),
