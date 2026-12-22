@@ -124,6 +124,13 @@ class DetectionService : Service() {
         if (!Settings.canDrawOverlays(this)) return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         overlay = PoseOverlayView(this)
+        val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        overlay?.setPoints(
+            pointPrefs.getFloat("drag_x", .5f),
+            pointPrefs.getFloat("drag_y", .72f),
+            pointPrefs.getFloat("move_x", .5f),
+            pointPrefs.getFloat("move_y", .5f)
+        )
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
     }
@@ -171,7 +178,19 @@ class DetectionService : Service() {
             }
             poses.add(DetectedPose(points, score))
         }
-        overlay?.poses = poses
+        val bestPose = poses.maxByOrNull { it.confidence }
+        val wrists = bestPose?.points?.let { points -> listOfNotNull(points.getOrNull(9), points.getOrNull(10)) }
+            ?.filter { it.confidence >= .25f }
+        val target = wrists?.maxByOrNull { it.confidence }
+        if (target != null) {
+            val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+            pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).apply()
+            val metrics = resources.displayMetrics
+            GestureAccessibilityService.instance?.updateTarget(target.x * metrics.widthPixels, target.y * metrics.heightPixels)
+            val dragX = pointPrefs.getFloat("drag_x", .5f)
+            val dragY = pointPrefs.getFloat("drag_y", .72f)
+            overlay?.setPoints(dragX, dragY, target.x, target.y)
+        }
     }
     private fun notification(): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
