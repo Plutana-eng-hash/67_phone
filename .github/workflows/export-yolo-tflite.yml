@@ -9,7 +9,7 @@ on:
       - scripts/export_yolo_tflite.py
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   export:
@@ -35,6 +35,10 @@ jobs:
           python -m pip install 'numpy<2' 'tensorflow==2.15.1' 'ultralytics==8.4.48'
       - name: Export and validate the Android model
         run: python scripts/export_yolo_tflite.py
+      - name: Publish Android model to the M release
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload M dist/PHI_AI_V3.tflite --clobber
       - name: Upload Android-ready YOLO model
         uses: actions/upload-artifact@v4
         with:
