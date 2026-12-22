@@ -42,6 +42,14 @@ class DetectionService : Service() {
     }
     private val inferenceBusy = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor()
+    private var imageCallbackThread: HandlerThread? = null
+    private var inputBuffer: ByteBuffer? = null
+    private val outputBuffer = Array(1) { Array(6) { FloatArray(56) } }
+    @Volatile private var lastPoseMs = 0L
+    @Volatile private var smoothedFps = 0f
+    @Volatile private var previousInferenceMs = 0L
+    @Volatile private var smoothedTargetX = Float.NaN
+    @Volatile private var smoothedTargetY = Float.NaN
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var reader: ImageReader? = null
@@ -178,12 +186,13 @@ class DetectionService : Service() {
         val width = metrics.widthPixels; val height = metrics.heightPixels
         DebugLog.info("Creating ImageReader and virtual display at ${width}x${height}, densityDpi=${metrics.densityDpi}")
         if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen size ${width}x${height}")
-        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+        imageCallbackThread = HandlerThread("67-phone-image-callback", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
         reader?.setOnImageAvailableListener(object : ImageReader.OnImageAvailableListener {
             override fun onImageAvailable(source: ImageReader) {
                 val image = try { source.acquireLatestImage() } catch (e: Exception) { DebugLog.error("ImageReader acquireLatestImage failed", e); return } ?: return
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastInferenceMs < 100L || !inferenceBusy.compareAndSet(false, true)) {
+                if (now - lastInferenceMs < 50L || !inferenceBusy.compareAndSet(false, true)) {
                     image.close()
                     return
                 }
@@ -200,7 +209,7 @@ class DetectionService : Service() {
                     }
                 }
             }
-        }, Handler(Looper.getMainLooper()))
+        }, Handler(imageCallbackThread!!.looper))
         projection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 DebugLog.warn("Android MediaProjection onStop callback received")
@@ -225,7 +234,7 @@ class DetectionService : Service() {
             pointPrefs.getFloat("move_x", .5f),
             pointPrefs.getFloat("move_y", .5f)
         )
-        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false))
+        overlay?.setOptions(pointPrefs.getBoolean("show_markers", true), pointPrefs.getBoolean("show_boxes", false), pointPrefs.getBoolean("show_skeleton", true))
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { alpha = 0.8f }
         wm.addView(overlay, params)
 
@@ -318,7 +327,9 @@ class DetectionService : Service() {
         val accessibility = GestureAccessibilityService.instance
         if (accessibility == null) {
             holdControl?.text = "SETUP"
-            DebugLog.warn("Floating HOLD pressed but Accessibility Service is not enabled")
+            DebugLog.warn("Accessibility Service is not connected; opening Android Accessibility settings")
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
             return
         }
         if (!prefs.getBoolean("move_valid", false)) {
@@ -329,12 +340,10 @@ class DetectionService : Service() {
         val metrics = android.util.DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-        val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
         val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-        val sy = (prefs.getFloat("drag_y", .72f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+        val sy = prefs.getFloat("drag_y", .72f) * metrics.heightPixels
         val tx = prefs.getFloat("move_x", .5f) * metrics.widthPixels
-        val ty = (prefs.getFloat("move_y", .5f) * metrics.heightPixels - statusBar).coerceAtLeast(0f)
+        val ty = prefs.getFloat("move_y", .5f) * metrics.heightPixels
         accessibility.startDrag(sx, sy, tx, ty)
         holdControl?.text = "LIVE"
         DebugLog.info("Floating HOLD activated; drag started")
@@ -343,7 +352,7 @@ class DetectionService : Service() {
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
-        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false))
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true))
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
         holdControlParams?.let { lp ->
@@ -422,9 +431,7 @@ class DetectionService : Service() {
             publishStatus("Person detected", "Tracking a wrist at ${(target.x * 100).toInt()}%, ${(target.y * 100).toInt()}% of the screen.")
             val pointPrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPrefs.edit().putFloat("move_x", target.x).putFloat("move_y", target.y).putBoolean("move_valid", true).apply()
-            val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
-            val statusBar = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else 0
-            GestureAccessibilityService.instance?.updateTarget(target.x * image.width, (target.y * image.height - statusBar).coerceAtLeast(0f))
+            GestureAccessibilityService.instance?.updateTarget(target.x * image.width, target.y * image.height)
             val dragX = pointPrefs.getFloat("drag_x", .5f)
             val dragY = pointPrefs.getFloat("drag_y", .72f)
             overlay?.setPoints(dragX, dragY, target.x, target.y)
@@ -463,7 +470,8 @@ class DetectionService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
-        virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); worker.shutdownNow()
+        virtualDisplay?.release(); reader?.close(); projection?.stop(); interpreter?.close(); inputBuffer = null; worker.shutdownNow()
+        imageCallbackThread?.quitSafely(); imageCallbackThread = null
         DebugLog.info("DetectionService destroyed; releasing capture resources")
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
