@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">67_phone</string>
-    <string name="gesture_accessibility_description">Allows 67_phone to perform a drag gesture only while you hold its Hold control.</string>
+    <string name="gesture_accessibility_description">67_phone uses gesture control only when you press and hold its Hold button. It does not retrieve or read window contents. Screen capture is separately requested by you and processed locally for pose tracking.</string>
 </resources>
