@@ -552,13 +552,13 @@ class DetectionService : Service() {
                 val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
                 points.add(PosePoint(x, y, confidence))
             }
-            poses.add(DetectedPose(
-                points, score,
-                row[51].coerceIn(0f, 1f),
-                screenX(row[52]),
-                row[53].coerceIn(0f, 1f),
-                screenX(row[54])
-            ))
+            // MoveNet box coordinates are normalized to the square model tensor.
+            // Undo the centered letterbox before drawing them over the original display.
+            val boxTop = ((row[51] * inputHeight - offsetY) / scaledHeight).coerceIn(0f, 1f)
+            val boxLeft = ((row[52] * inputWidth - offsetX) / scaledWidth).coerceIn(0f, 1f)
+            val boxBottom = ((row[53] * inputHeight - offsetY) / scaledHeight).coerceIn(0f, 1f)
+            val boxRight = ((row[54] * inputWidth - offsetX) / scaledWidth).coerceIn(0f, 1f)
+            poses.add(DetectedPose(points, score, boxTop, boxLeft, boxBottom, boxRight))
         }
         val now = SystemClock.elapsedRealtime()
         val previous = previousInferenceMs
