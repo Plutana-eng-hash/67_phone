@@ -17,7 +17,7 @@ class ScreenPointPreviewView(context: Context) : View(context) {
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 150; strokeWidth = 3f }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 28f; textAlign = Paint.Align.CENTER }
     private var dragX = prefs.getFloat("drag_x", .5f)
-    private var dragY = prefs.getFloat("drag_y", .72f)
+    private var dragY = prefs.getFloat("drag_y", .5f)
     private var moveX = .5f
     private var moveY = .5f
     private var draggingMarker = false
