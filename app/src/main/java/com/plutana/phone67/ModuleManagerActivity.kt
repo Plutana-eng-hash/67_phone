@@ -380,10 +380,25 @@ class ModuleManagerActivity : Activity() {
         val module = modules.firstOrNull { file.name == fileName(it) }
         card.addView(title(module?.name ?: file.name))
         card.addView(label("${file.extension.uppercase(Locale.ROOT)}  ·  ${formatSize(file.length())}  ·  stored on device"))
-        card.addView(label(if (module?.compatible == true) "Can be selected by the built-in TFLite engine." else "Imported/downloaded file only; no compatible runtime is currently registered."))
+        val runtimeNote = when {
+            module?.compatible == true -> "Can be selected by the built-in TFLite engine."
+            file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. TorchScript needs a compatible Android runtime and model adapter; training checkpoints need their original architecture and export."
+            file.extension.equals("pth", true) -> "PyTorch weights/checkpoint stored locally. Requires the exact model architecture and an Android-compatible export."
+            else -> "Imported/downloaded file only; no compatible runtime is currently registered."
+        }
+        card.addView(label(runtimeNote))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (file.extension.equals("tflite", true)) {
             row.addView(action("USE MODEL", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+        } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true)) {
+            row.addView(action("FILE INFO", true) {
+                AlertDialog.Builder(this)
+                    .setTitle("PyTorch model file")
+                    .setMessage(if (file.extension.equals("pt", true))
+                        "This .pt file is safely stored on this device. TorchScript archives need a compatible Android runtime and model input/output adapter. Training checkpoints need their original model code and export. It is not loaded as TFLite."
+                        else "This .pth file is a PyTorch checkpoint/weights file. Android needs the matching model architecture and an exported mobile runtime model before it can run.")
+                    .setPositiveButton("OK", null).show()
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
         }
         row.addView(action("DELETE", false) { confirmDelete(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
         card.addView(row)
