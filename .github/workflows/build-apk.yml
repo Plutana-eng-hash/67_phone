@@ -59,7 +59,6 @@ jobs:
 
       - name: Prepare persistent release signing key
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
-        env:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/67-phone-release.jks"
           test -s "$RUNNER_TEMP/67-phone-release.jks"
@@ -72,7 +71,7 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Upload signed update APK
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: 67_phone-update-apk
