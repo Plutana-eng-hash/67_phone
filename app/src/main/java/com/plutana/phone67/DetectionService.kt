@@ -512,6 +512,12 @@ class DetectionService : Service() {
         input.rewind()
         model.run(input, outputBuffer)
         val poses = ArrayList<DetectedPose>(6)
+        // Landscape MediaProjection frames on some Android devices are inset slightly
+        // differently from the full-screen overlay. The supplied screenshot shows a
+        // consistent ~1.5% rightward skeleton displacement, so compensate only in
+        // landscape; use the same corrected coordinates for drawing and touch targeting.
+        val landscapeXCorrection = if (srcWidth > srcHeight) .016f else 0f
+        fun screenX(value: Float): Float = (value - landscapeXCorrection).coerceIn(0f, 1f)
         for (row in outputBuffer[0]) {
             val score = row[55]
             if (score < .15f) continue
@@ -520,16 +526,16 @@ class DetectionService : Service() {
                 val modelY = row[k * 3] * inputHeight
                 val modelX = row[k * 3 + 1] * inputWidth
                 val confidence = row[k * 3 + 2]
-                val x = ((modelX - offsetX) / scaledWidth).coerceIn(0f, 1f)
+                val x = screenX((modelX - offsetX) / scaledWidth)
                 val y = ((modelY - offsetY) / scaledHeight).coerceIn(0f, 1f)
                 points.add(PosePoint(x, y, confidence))
             }
             poses.add(DetectedPose(
                 points, score,
                 row[51].coerceIn(0f, 1f),
-                row[52].coerceIn(0f, 1f),
+                screenX(row[52]),
                 row[53].coerceIn(0f, 1f),
-                row[54].coerceIn(0f, 1f)
+                screenX(row[54])
             ))
         }
         val now = SystemClock.elapsedRealtime()
