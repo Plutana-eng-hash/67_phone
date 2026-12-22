@@ -26,25 +26,25 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var poses: List<DetectedPose> = emptyList()
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(91, 225, 190); style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
+        color = Color.rgb(194, 194, 194); style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
     }
     private val jointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; style = Paint.Style.FILL
     }
-    private val dragPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(180, 105, 255); style = Paint.Style.FILL }
-    private val movePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(60, 230, 160); style = Paint.Style.FILL }
+    private val dragPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(132, 132, 132); style = Paint.Style.FILL }
+    private val movePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(189, 189, 189); style = Paint.Style.FILL }
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3.5f }
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(91, 214, 255); style = Paint.Style.STROKE; strokeWidth = 3f
+        color = Color.rgb(191, 191, 191); style = Paint.Style.STROKE; strokeWidth = 3f
     }
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(91, 214, 255); style = Paint.Style.FILL; alpha = 22
+        color = Color.rgb(191, 191, 191); style = Paint.Style.FILL; alpha = 22
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 25f; setShadowLayer(4f, 1f, 1f, Color.BLACK)
     }
     private val hudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(185, 20, 29, 39); style = Paint.Style.FILL
+        color = Color.argb(185, 28, 28, 28); style = Paint.Style.FILL
     }
     private val fpsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 25f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
@@ -52,11 +52,13 @@ class PoseOverlayView(context: Context) : View(context) {
 
     // MoveNet keypoint index pairs.
     private val bones = arrayOf(
-        intArrayOf(0,1), intArrayOf(0,2), intArrayOf(1,3), intArrayOf(2,4),
-        intArrayOf(0,5), intArrayOf(0,6), intArrayOf(5,6),
-        intArrayOf(5,7), intArrayOf(7,9), intArrayOf(6,8), intArrayOf(8,10),
+        // Minimal high-value skeleton: shoulder bar, torso, arms and legs.
+        intArrayOf(5,6),
+        intArrayOf(5,7), intArrayOf(7,9),
+        intArrayOf(6,8), intArrayOf(8,10),
         intArrayOf(5,11), intArrayOf(6,12), intArrayOf(11,12),
-        intArrayOf(11,13), intArrayOf(13,15), intArrayOf(12,14), intArrayOf(14,16)
+        intArrayOf(11,13), intArrayOf(13,15),
+        intArrayOf(12,14), intArrayOf(14,16)
     )
 
     fun setPoints(startX: Float, startY: Float, targetX: Float, targetY: Float) {
