@@ -96,6 +96,9 @@ class DetectionService : Service() {
     private var holdStartRunnable: Runnable? = null
     private var interpreter: Interpreter? = null
     private var gpuDelegate: GpuDelegate? = null
+    private var yoloEngine: YoloTfliteEngine? = null
+    @Volatile private var yoloTargetMode = false
+    @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
     @Volatile private var lastNoPoseStatusMs = 0L
@@ -134,7 +137,20 @@ class DetectionService : Service() {
             // GPU delegates require interpreter creation, resize, invoke and close on one thread.
             // The single worker is also the only thread that runs inference.
             interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(modelBytes) }.get()
-            publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
+            val yoloPath = getSharedPreferences("models", MODE_PRIVATE).getString("selected_yolo_tflite", null)
+            val yoloFile = yoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+            if (yoloFile != null) {
+                try {
+                    yoloEngine = worker.submit<YoloTfliteEngine> { YoloTfliteEngine(yoloFile) }.get()
+                    yoloTargetMode = true
+                    publishStatus("YOLO target model ready", "Enemy boxes drive the MOVE point; MoveNet remains active for skeletons.")
+                } catch (e: Exception) {
+                    DebugLog.error("YOLO TFLite initialization failed; keeping MoveNet target mode", e)
+                    publishStatus("YOLO model could not load", e.message ?: e.javaClass.simpleName)
+                }
+            } else {
+                publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
+            }
         } catch (e: Exception) {
             DebugLog.error("MoveNet model initialization failed", e)
             publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
@@ -263,6 +279,7 @@ class DetectionService : Service() {
             worker.execute {
                 try {
                     runPose(image)
+                    if (yoloTargetMode) runYolo(image)
                 } catch (e: Exception) {
                     DebugLog.error("Pose inference failed", e)
                     publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
@@ -591,6 +608,7 @@ class DetectionService : Service() {
         }
         previousInferenceMs = now
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        lastMoveNetPoses = poses
         overlay?.setOptions(
             prefs.getBoolean("show_markers", true),
             prefs.getBoolean("show_boxes", false),
@@ -601,6 +619,12 @@ class DetectionService : Service() {
             prefs.getBoolean("show_move_label", true),
             fpsValue = smoothedFps
         )
+        // In YOLO mode MoveNet continues drawing skeletons, but only Enemy detections
+        // are allowed to move the live target.
+        if (yoloTargetMode) {
+            logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
+            return
+        }
         if (poses.isEmpty()) {
             logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
             if (now - lastNoPoseStatusMs > 3000L) {
@@ -692,6 +716,82 @@ class DetectionService : Service() {
         logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
     }
 
+    private fun runYolo(image: Image) {
+        val engine = yoloEngine ?: return
+        val started = SystemClock.elapsedRealtime()
+        val boxes = engine.detect(image)
+        val now = SystemClock.elapsedRealtime()
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val boxPoses = boxes.map { box ->
+            DetectedPose(emptyList(), box.confidence, box.top, box.left, box.bottom, box.right)
+        }
+        overlay?.setOptions(
+            prefs.getBoolean("show_markers", true),
+            prefs.getBoolean("show_boxes", false),
+            prefs.getBoolean("show_skeleton", true),
+            boxPoses + lastMoveNetPoses,
+            prefs.getBoolean("show_fps", true),
+            prefs.getBoolean("show_drag_label", true),
+            prefs.getBoolean("show_move_label", true),
+            fpsValue = smoothedFps
+        )
+        if (boxes.isEmpty()) {
+            if (now - lastPoseMs > 900L) {
+                if (persistedMoveValid) prefs.edit().putBoolean("move_valid", false).apply()
+                persistedMoveValid = false
+                smoothedTargetX = Float.NaN
+                smoothedTargetY = Float.NaN
+                trackedBoxLeft = Float.NaN
+                trackedBoxTop = Float.NaN
+                trackedBoxRight = Float.NaN
+                trackedBoxBottom = Float.NaN
+            }
+            if (now - lastNoPoseStatusMs > 3000L) {
+                lastNoPoseStatusMs = now
+                publishStatus("Scanning for Enemy", "YOLO did not return a confident Enemy box in the latest screen frame.")
+            }
+            return
+        }
+        val previousX = smoothedTargetX
+        val previousY = smoothedTargetY
+        val best = boxes.maxByOrNull { box ->
+            val overlap = boxIoU(trackedBoxLeft, trackedBoxTop, trackedBoxRight, trackedBoxBottom,
+                box.left, box.top, box.right, box.bottom)
+            val distance = if (previousX.isNaN() || previousY.isNaN()) 0f
+                else hypot(box.targetX - previousX, box.targetY - previousY)
+            box.confidence + overlap * .70f - distance * 1.10f
+        } ?: return
+        trackedBoxLeft = best.left
+        trackedBoxTop = best.top
+        trackedBoxRight = best.right
+        trackedBoxBottom = best.bottom
+        val oldX = smoothedTargetX
+        val oldY = smoothedTargetY
+        val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(best.targetX - oldX, best.targetY - oldY)
+        val responsiveness = if (movement > .035f) .84f else .58f
+        smoothedTargetX = if (oldX.isNaN()) best.targetX else oldX * (1f - responsiveness) + best.targetX * responsiveness
+        smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
+        lastPoseMs = now
+        val targetX = smoothedTargetX.coerceIn(0f, 1f)
+        val targetY = smoothedTargetY.coerceIn(0f, 1f)
+        if (!persistedMoveValid || now - lastTargetPrefsWriteMs >= 250L) {
+            prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
+            lastTargetPrefsWriteMs = now
+            persistedMoveValid = true
+        }
+        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height, image.width, image.height)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
+        if (now - lastNoPoseStatusMs > 900L) {
+            lastNoPoseStatusMs = now
+            publishStatus("Enemy detected", "YOLO upper-box target at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
+        }
+        if (now - lastPipelineLogMs >= 5000L) {
+            DebugLog.info("YOLO pipeline: inference=" + (now - started) + "ms detections=" + boxes.size +
+                " confidence=" + String.format(java.util.Locale.US, "%.2f", best.confidence) + " fps=" + smoothedFps.toInt())
+            lastPipelineLogMs = now
+        }
+    }
+
     private fun trackingAnchor(pose: DetectedPose): PosePoint {
         var sumX = 0f
         var sumY = 0f
@@ -774,8 +874,10 @@ class DetectionService : Service() {
             worker.submit {
                 try { interpreter?.close() } catch (_: Exception) {}
                 try { gpuDelegate?.close() } catch (_: Exception) {}
+                try { yoloEngine?.close() } catch (_: Exception) {}
                 interpreter = null
                 gpuDelegate = null
+                yoloEngine = null
             }.get(2, java.util.concurrent.TimeUnit.SECONDS)
         } catch (e: Exception) { DebugLog.warn("Interpreter cleanup timed out: ${e.message}") }
         worker.shutdownNow()
