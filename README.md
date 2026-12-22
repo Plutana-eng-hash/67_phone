@@ -35,6 +35,10 @@ The initial catalog contains:
 
 The catalog deliberately does not label arbitrary ONNX, ExecuTorch, or PyTorch files as runnable. A matching runtime and model-specific adapter are required.
 
+### External model sources
+
+The Module library now has a source dropdown with direct search links for Hugging Face, MossyModels, TensorFlow Hub, ONNX Model Zoo, ExecuTorch, and OpenMMLab, alongside the built-in verified catalog. Hugging Face supports public model repositories and file downloads through its Hub tooling/API; gated/private repositories may require account approval or authentication. MossyModels is a community YOLO/ONNX library. Its developer API requires an API key for catalog access and a Cloudflare Turnstile token for every model download; the app links to the official site rather than bypassing that protection. Files obtained from external sites must be imported and are not automatically marked compatible. The current live detector still activates only a validated TFLite model matching its MoveNet tensor contract.
+
 ## Why these formats are different
 
 - **TFLite**: the current Android runtime; smallest integration and a mature mobile inference path.
