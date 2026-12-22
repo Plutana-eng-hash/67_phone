@@ -16,6 +16,9 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var dragY = .72f
     @Volatile private var moveX = .5f
     @Volatile private var moveY = .5f
+    private var renderedMoveX = .5f
+    private var renderedMoveY = .5f
+    private var moveInitialized = false
     @Volatile private var showMarkers = true
     @Volatile private var showBoxes = false
     @Volatile private var showSkeleton = true
@@ -66,6 +69,11 @@ class PoseOverlayView(context: Context) : View(context) {
         dragY = startY.coerceIn(0f, 1f)
         moveX = targetX.coerceIn(0f, 1f)
         moveY = targetY.coerceIn(0f, 1f)
+        if (!moveInitialized) {
+            renderedMoveX = moveX
+            renderedMoveY = moveY
+            moveInitialized = true
+        }
         postInvalidateOnAnimation()
     }
 
@@ -125,8 +133,22 @@ class PoseOverlayView(context: Context) : View(context) {
         if (showMarkers) {
             val sx = dragX * w
             val sy = dragY * h
-            val tx = moveX * w
-            val ty = moveY * h
+            // Animate the MOVE marker on each VSYNC instead of visibly jumping between
+            // inference results. The actual touch target still uses the newest detector result.
+            val targetX = moveX
+            val targetY = moveY
+            val dx = targetX - renderedMoveX
+            val dy = targetY - renderedMoveY
+            if (kotlin.math.abs(dx) * w > 0.35f || kotlin.math.abs(dy) * h > 0.35f) {
+                renderedMoveX += dx * 0.48f
+                renderedMoveY += dy * 0.48f
+                postInvalidateOnAnimation()
+            } else {
+                renderedMoveX = targetX
+                renderedMoveY = targetY
+            }
+            val tx = renderedMoveX * w
+            val ty = renderedMoveY * h
             if (showDragLabel && showMoveLabel) {
                 canvas.drawLine(sx, sy, tx, ty, textPaint.apply { alpha = 135; strokeWidth = 2f })
             }
