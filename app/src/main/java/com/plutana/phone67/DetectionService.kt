@@ -197,7 +197,7 @@ class DetectionService : Service() {
             override fun onImageAvailable(source: ImageReader) {
                 val image = try { source.acquireLatestImage() } catch (e: Exception) { DebugLog.error("ImageReader acquireLatestImage failed", e); return } ?: return
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastInferenceMs < 50L || !inferenceBusy.compareAndSet(false, true)) {
+                if (now - lastInferenceMs < 33L || !inferenceBusy.compareAndSet(false, true)) {
                     image.close()
                     return
                 }
