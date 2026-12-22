@@ -20,6 +20,7 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showBoxes = false
     @Volatile private var showSkeleton = true
     @Volatile private var fps = 0f
+    @Volatile private var showFps = true
     @Volatile private var poses: List<DetectedPose> = emptyList()
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -64,10 +65,11 @@ class PoseOverlayView(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses) {
+    fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true) {
         showMarkers = markers
         showBoxes = boxes
         showSkeleton = skeleton
+        showFps = fpsVisible
         poses = detected
         postInvalidateOnAnimation()
     }
@@ -130,10 +132,12 @@ class PoseOverlayView(context: Context) : View(context) {
             canvas.drawText("TARGET", tx + 28f, ty - 20f, textPaint)
         }
 
-        val label = " ${fps.toInt()} FPS "
-        val labelWidth = fpsPaint.measureText(label)
-        val rect = RectF(12f, 12f, 24f + labelWidth, 52f)
-        canvas.drawRoundRect(rect, 16f, 16f, hudPaint)
-        canvas.drawText(label, 18f, 40f, fpsPaint)
+        if (showFps) {
+            val label = " ${fps.toInt()} FPS "
+            val labelWidth = fpsPaint.measureText(label)
+            val rect = RectF(12f, 12f, 24f + labelWidth, 52f)
+            canvas.drawRoundRect(rect, 16f, 16f, hudPaint)
+            canvas.drawText(label, 18f, 40f, fpsPaint)
+        }
     }
 }
