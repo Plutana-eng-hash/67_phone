@@ -448,6 +448,13 @@ class DetectionService : Service() {
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+                        if (mouseInput && !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
+                        if (mouseInput && event.buttonState != 0) {
+                            val requiredButton = if (pointPrefs.getInt("mouse_button", 0) == 1)
+                                MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
+                            if (event.buttonState and requiredButton == 0) return@setOnTouchListener false
+                        }
                         holdDownRawX = event.rawX
                         holdDownRawY = event.rawY
                         holdStartWindowX = holdControlParams?.x ?: dp(14)
@@ -727,9 +734,24 @@ class DetectionService : Service() {
             PosePoint(shoulders.map { it.x }.average().toFloat(), shoulders.map { it.y }.average().toFloat(),
                 shoulders.map { it.confidence }.average().toFloat())
         } else null
-        val target = if (head != null && shoulderCenter != null) {
-            PosePoint(head.x * .78f + shoulderCenter.x * .22f, head.y * .78f + shoulderCenter.y * .22f, head.confidence)
-        } else head ?: shoulderCenter ?: run {
+        val hips = listOfNotNull(bestPose.points.getOrNull(11), bestPose.points.getOrNull(12))
+            .filter { it.confidence >= .14f }
+        val hipCenter = if (hips.isNotEmpty()) PosePoint(
+            hips.map { it.x }.average().toFloat(), hips.map { it.y }.average().toFloat(),
+            hips.map { it.confidence }.average().toFloat()
+        ) else null
+        val torsoCenter = if (shoulderCenter != null && hipCenter != null) PosePoint(
+            (shoulderCenter.x + hipCenter.x) * .5f, (shoulderCenter.y + hipCenter.y) * .5f,
+            minOf(shoulderCenter.confidence, hipCenter.confidence)
+        ) else shoulderCenter ?: hipCenter
+        val target = when (prefs.getInt("aim_point", 0).coerceIn(0, 3)) {
+            1 -> head ?: shoulderCenter ?: torsoCenter
+            2 -> shoulderCenter ?: head ?: torsoCenter
+            3 -> torsoCenter ?: shoulderCenter ?: head
+            else -> if (head != null && shoulderCenter != null) {
+                PosePoint(head.x * .78f + shoulderCenter.x * .22f, head.y * .78f + shoulderCenter.y * .22f, head.confidence)
+            } else head ?: shoulderCenter ?: torsoCenter
+        } ?: run {
             val boxHeight = (bestPose.boxBottom - bestPose.boxTop).coerceAtLeast(.04f)
             PosePoint((bestPose.boxLeft + bestPose.boxRight) / 2f,
                 (bestPose.boxTop + boxHeight * .24f).coerceIn(0f, 1f), bestPose.confidence)
@@ -738,12 +760,14 @@ class DetectionService : Service() {
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(target.x - oldX, target.y - oldY)
         // Damp small detector jitter while still responding quickly to real movement.
-        val responsiveness = when {
+        val baseResponse = when {
             movement > .060f -> .92f
             movement > .015f -> .82f
             movement > .004f -> .68f
             else -> .54f
         }
+        val responseScale = floatArrayOf(.62f, .82f, 1.0f, 1.35f)[prefs.getInt("aim_response", 2).coerceIn(0, 3)]
+        val responsiveness = (baseResponse * responseScale).coerceIn(.20f, .98f)
         smoothedTargetX = if (oldX.isNaN()) target.x else oldX * (1f - responsiveness) + target.x * responsiveness
         smoothedTargetY = if (oldY.isNaN()) target.y else oldY * (1f - responsiveness) + target.y * responsiveness
         lastPoseMs = now
@@ -835,7 +859,7 @@ class DetectionService : Service() {
         smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
         lastPoseMs = now
         // Use the exact detected screen-space coordinate without an artificial offset.
-        val targetX = (smoothedTargetX + 0.025f).coerceIn(0f, 1f)
+        val targetX = smoothedTargetX.coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         if (!persistedMoveValid || now - lastTargetPrefsWriteMs >= 250L) {
             prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
