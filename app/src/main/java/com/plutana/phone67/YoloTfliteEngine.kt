@@ -3,6 +3,8 @@ package com.plutana.phone67
 import android.media.Image
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
@@ -22,19 +24,50 @@ data class YoloBox(val left: Float, val top: Float, val right: Float, val bottom
  */
 class YoloTfliteEngine(modelFile: File) : Closeable {
     private val interpreter: Interpreter
+    private var gpuDelegate: GpuDelegate? = null
     private val inputWidth: Int
     private val inputHeight: Int
     private val inputBuffer: ByteBuffer
     private val outputBuffer: ByteBuffer
     private val outputShape: IntArray
     private val channelsFirst: Boolean
+    private val zeroInput: ByteArray
+    private val sourceXMap: IntArray
+    private val sourceYMap: IntArray
+    private var mappedWidth = -1
+    private var mappedHeight = -1
     private val featureCount: Int
     private val candidateCount: Int
 
     init {
         require(modelFile.isFile && modelFile.length() > 0L) { "YOLO TFLite model is missing or empty" }
-        val options = Interpreter.Options().setNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4)).setUseXNNPACK(true)
-        interpreter = Interpreter(modelFile, options)
+        // Snapdragon devices can accelerate this convolution-heavy detector with
+        // the TFLite GPU delegate. Keep a tested XNNPACK fallback for unsupported drivers/ops.
+        var selectedDelegate: GpuDelegate? = null
+        val createdInterpreter = try {
+            val compatibility = CompatibilityList()
+            if (compatibility.isDelegateSupportedOnThisDevice) {
+                val delegate = GpuDelegate(compatibility.bestOptionsForThisDevice)
+                try {
+                    Interpreter(modelFile, Interpreter.Options().setNumThreads(1).addDelegate(delegate)).also {
+                        selectedDelegate = delegate
+                        android.util.Log.i("67_phone", "YOLO inference backend: GPU delegate")
+                    }
+                } catch (e: Exception) {
+                    try { delegate.close() } catch (_: Exception) {}
+                    throw e
+                }
+            } else {
+                throw IllegalStateException("GPU delegate unsupported on this device")
+            }
+        } catch (gpuError: Exception) {
+            android.util.Log.w("67_phone", "YOLO GPU unavailable; using XNNPACK CPU", gpuError)
+            Interpreter(modelFile, Interpreter.Options()
+                .setNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+                .setUseXNNPACK(true))
+        }
+        interpreter = createdInterpreter
+        gpuDelegate = selectedDelegate
         try {
             val input = interpreter.getInputTensor(0)
             val shape = input.shape()
@@ -53,6 +86,9 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
             candidateCount = if (channelsFirst) outputShape[2] else outputShape[1]
             require(featureCount >= 5 && candidateCount >= 100) { "Unrecognized YOLO detection output: ${outputShape.contentToString()}" }
             inputBuffer = ByteBuffer.allocateDirect(inputWidth * inputHeight * 3 * 4).order(ByteOrder.nativeOrder())
+            zeroInput = ByteArray(inputWidth * inputHeight * 3 * 4)
+            sourceXMap = IntArray(inputWidth)
+            sourceYMap = IntArray(inputHeight)
             outputBuffer = ByteBuffer.allocateDirect(featureCount * candidateCount * 4).order(ByteOrder.nativeOrder())
             android.util.Log.i("67_phone", "YOLO TFLite ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "channels-first" else "channels-last"}")
         } catch (e: Exception) {
@@ -77,17 +113,22 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
         require(pixelStride >= 4 && rowStride >= sourceWidth * pixelStride) { "Unsupported screen capture pixel layout" }
 
         inputBuffer.clear()
+        // Clear the letterbox in one bulk write instead of 307k individual FloatBuffer puts.
+        inputBuffer.put(zeroInput)
         val inputFloats = inputBuffer.asFloatBuffer()
-        // TFLite float exports expect RGB in [0,1]. Fill letterbox with black.
-        for (i in 0 until inputWidth * inputHeight * 3) inputFloats.put(0f)
-        val xMap = IntArray(scaledWidth) { (it / scale).toInt().coerceIn(0, sourceWidth - 1) }
-        val yMap = IntArray(scaledHeight) { (it / scale).toInt().coerceIn(0, sourceHeight - 1) }
+        // Capture dimensions are stable; reuse the source sampling maps between frames.
+        if (mappedWidth != scaledWidth || mappedHeight != scaledHeight) {
+            for (x in 0 until scaledWidth) sourceXMap[x] = (x / scale).toInt().coerceIn(0, sourceWidth - 1)
+            for (y in 0 until scaledHeight) sourceYMap[y] = (y / scale).toInt().coerceIn(0, sourceHeight - 1)
+            mappedWidth = scaledWidth
+            mappedHeight = scaledHeight
+        }
         val base = source.position()
         for (y in 0 until scaledHeight) {
-            val row = base + yMap[y] * rowStride
+            val row = base + sourceYMap[y] * rowStride
             var dst = ((y + offsetY) * inputWidth + offsetX) * 3
             for (x in 0 until scaledWidth) {
-                val src = row + xMap[x] * pixelStride
+                val src = row + sourceXMap[x] * pixelStride
                 inputFloats.put(dst++, (source.get(src).toInt() and 255) / 255f)
                 inputFloats.put(dst++, (source.get(src + 1).toInt() and 255) / 255f)
                 inputFloats.put(dst++, (source.get(src + 2).toInt() and 255) / 255f)
@@ -141,5 +182,5 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
         return if (union > 0f) intersection / union else 0f
     }
 
-    override fun close() = interpreter.close()
+    override fun close() { interpreter.close(); try { gpuDelegate?.close() } catch (_: Exception) {} }
 }
