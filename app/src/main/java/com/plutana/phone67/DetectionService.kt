@@ -301,15 +301,18 @@ class DetectionService : Service() {
             worker.execute {
                 try {
                     val frameTime = SystemClock.elapsedRealtime()
-                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 250L) {
-                        lastMoveNetRunMs = frameTime
-                        runPose(image)
-                    }
-                    // Keep the expensive object detector on a bounded 10 Hz schedule.
-                    // It no longer competes with every single screen-capture callback.
-                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 100L) {
+                    // In Enemy mode, prioritize the target detector on each eligible
+                    // capture frame. A shorter 85 ms cadence raises the screen scan ceiling
+                    // to about 11-12 updates/sec when the device can keep up.
+                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 85L) {
                         lastYoloRunMs = frameTime
                         runYolo(image)
+                    }
+                    // Keep the separate MoveNet skeleton fresh without letting it delay
+                    // the faster Enemy scan. Normal pose-only mode still runs every frame.
+                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 220L) {
+                        lastMoveNetRunMs = frameTime
+                        runPose(image)
                     }
                 } catch (e: Exception) {
                     DebugLog.error("Pose inference failed", e)
