@@ -653,6 +653,7 @@ class ModuleManagerActivity : Activity() {
                         getSharedPreferences("models", MODE_PRIVATE).edit()
                             .putString("selected_name", target.name)
                             .putString("selected_tflite", target.absolutePath)
+                            .putString("selected_detector", "pose")
                             .apply()
                     }
                     runOnUiThread {
