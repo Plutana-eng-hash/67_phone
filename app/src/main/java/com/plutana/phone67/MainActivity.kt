@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private lateinit var pointPreview: ScreenPointPreviewView
     private lateinit var root: LinearLayout
     private var statusReceiverRegistered = false
+    private val tabPages = linkedMapOf<String, LinearLayout>()
+    private val tabButtons = linkedMapOf<String, TextView>()
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -101,7 +103,28 @@ class MainActivity : Activity() {
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(header)
 
-        addCard(root) {
+        val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(14)) }
+        val pages = linkedMapOf<String, LinearLayout>()
+        listOf("VIS", "AIM", "MOUSE", "DRAW", "MORE").forEach { tab ->
+            val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            pages[tab] = page
+            tabPages[tab] = page
+        }
+        val tabScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabBar) }
+        pages.keys.forEach { tab ->
+            val button = TextView(this).apply {
+                text = tab; gravity = Gravity.CENTER; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(17), dp(12), dp(17), dp(12))
+                setOnClickListener { selectTab(tab) }
+            }
+            tabButtons[tab] = button
+            tabBar.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { rightMargin = dp(6) })
+        }
+        root.addView(tabScroll)
+        pages.forEach { (tab, page) -> page.visibility = if (tab == "VIS") View.VISIBLE else View.GONE; root.addView(page) }
+        selectTab("VIS")
+
+        addCard(tabPages.getValue("VIS")) {
             addHeading(this, "Screen detection", "Capture is analyzed on this device. Nothing is uploaded.")
             status = TextView(this@MainActivity).apply {
                 text = "Ready to start"
@@ -125,7 +148,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Debug terminal", "Local diagnostic output. Copy this log and send it here if detection stops or crashes.")
             val terminal = TextView(this@MainActivity).apply {
                 tag = "debug_terminal"
@@ -152,7 +175,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Android permissions", "Only the permissions needed for local screen detection and your manually held drag are requested.")
             val restrictedGuide = TextView(this@MainActivity).apply {
                 text = "Why Android blocks this: Google classifies APKs installed from a browser or local file as sideloaded. Accessibility is a sensitive setting, so Android may gray out its switch until you explicitly approve this app.\n\nTo approve it (Android 13+):\n1. Tap Open 67_phone app settings below.\n2. On App info, open the More menu (⋮) if your phone shows it.\n3. Tap Allow restricted settings and confirm your screen lock.\n4. Return to Settings → Accessibility → Installed apps → 67_phone drag control and turn it on.\n\nIf the More menu or Allow restricted settings is missing, this app cannot unlock it itself. Do not use ADB tricks or disable phone security. The supported long-term distribution route is installation from a recognized app store, such as Google Play, after the app is approved there."
@@ -177,7 +200,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("VIS")) {
             addHeading(this, "Live screen points", "Square 320 × 320 preview with a circular guide. Purple is the saved drag start; green follows the live target.")
             pointPreview = ScreenPointPreviewView(this@MainActivity)
             getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
@@ -193,7 +216,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("VIS")) {
             addHeading(this, "Detection model", "Built-in MoveNet MultiPose Lightning")
             modelStatus = TextView(this@MainActivity).apply {
                 textSize = 13f
@@ -211,7 +234,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("AIM")) {
             addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward the live head / upper-chest target. Release to stop.")
             val hold = Button(this@MainActivity).apply {
                 text = "HOLD  ·  press and keep holding"
@@ -257,7 +280,17 @@ class MainActivity : Activity() {
             addView(hold)
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("AIM")) {
+            addHeading(this, "Aim point", "Choose the screen point followed by MOVE. Settings are saved automatically.")
+            addView(createCycleSetting("TARGET", "aim_point", intArrayOf(0,1,2,3), arrayOf("Head + upper chest","Head center","Upper chest","Torso center")), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+            addView(createCycleSetting("RESPONSE", "aim_response", intArrayOf(0,1,2,3), arrayOf("Smooth / slow","Balanced","Fast","Maximum / direct")), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(7) })
+            addView(TextView(this@MainActivity).apply {
+                text = "Faster response reduces delay but may show more detection jitter. These anchor choices apply to MoveNet person tracking. YOLO Enemy mode follows its detected upper-box target."
+                textSize = 11f; setTextColor(Color.rgb(145,145,145)); setPadding(0,dp(9),0,0)
+            })
+        }
+
+        addCard(tabPages.getValue("MOUSE")) {
             addHeading(this, "Touch + controller", "Use both at the same time — touchscreen and physical gamepad stay independent.")
             addView(TextView(this@MainActivity).apply {
                 text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The separate HOLD feature injects a touchscreen drag only while you physically hold that app button; Android may cancel an existing touch gesture when an accessibility-injected drag starts. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
@@ -267,7 +300,24 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("MOUSE")) {
+            addHeading(this, "Physical mouse", "Use a USB or Bluetooth mouse with the phone.")
+            addView(TextView(this@MainActivity).apply {
+                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. Android continues to send normal mouse movement and clicks to games. To make 67_phone perform its drag, point at the floating HOLD control and keep the selected mouse button pressed; release to stop. Android may cancel another touch stream while an injected drag is active."
+                textSize = 12f; setTextColor(Color.rgb(165,165,165))
+            })
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0,dp(10),0,0) }
+            row.addView(createMiniToggle("MOUSE HOLD","mouse_hold_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { rightMargin=dp(5) })
+            row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
+            addView(row)
+            addView(createCycleSetting("HOLD BUTTON","mouse_button",intArrayOf(0,1),arrayOf("Left / primary","Right / secondary")),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(48)).apply { topMargin=dp(7) })
+            addView(TextView(this@MainActivity).apply {
+                text = "The app does not take over the hardware cursor globally or intercept clicks inside other apps. Mouse HOLD works on the 67_phone floating HOLD control."
+                textSize=11f;setTextColor(Color.rgb(135,135,135));setPadding(0,dp(10),0,0)
+            })
+        }
+
+        addCard(tabPages.getValue("DRAW")) {
             addHeading(this, "Overlay controls & style", "Choose exactly what is drawn over other apps. FPS is shown in the small overlay HUD.")
             val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
@@ -307,9 +357,18 @@ class MainActivity : Activity() {
             styleRow.addView(createCycleSetting("OPACITY", "hold_opacity", intArrayOf(45, 60, 72, 84, 96), arrayOf("45%", "60%", "72%", "84%", "96%")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
             styleRow.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
             addView(styleRow)
+            addView(TextView(this@MainActivity).apply { text="DRAW CUSTOMIZATION"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(225,225,225)); setPadding(0,dp(14),0,dp(5)) })
+            val drawRow = LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL }
+            drawRow.addView(createCycleSetting("BONE COLOR","draw_color",intArrayOf(0,1,2,3),arrayOf("White","Purple","Mint","Red")),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
+            drawRow.addView(createCycleSetting("THICKNESS","draw_thickness",intArrayOf(1,2,3,4),arrayOf("Thin","Normal","Bold","Heavy")),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
+            addView(drawRow)
+            val drawRow2=LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL;setPadding(0,dp(7),0,0) }
+            drawRow2.addView(createMiniToggle("JOINT DOTS","draw_show_joints",true),LinearLayout.LayoutParams(0,dp(42),1f).apply { rightMargin=dp(5) })
+            drawRow2.addView(createMiniToggle("PERSON LABELS","draw_show_names",true),LinearLayout.LayoutParams(0,dp(42),1f).apply { leftMargin=dp(5) })
+            addView(drawRow2)
         }
 
-        addCard(root) {
+        addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Saved layout & settings", "Choose a JSON backup file in Downloads or another folder. Changes update it automatically. After reinstall, select the file again if Android backup did not restore your settings.")
             addActionButton(this, "Choose / create backup file", true) {
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -347,6 +406,23 @@ class MainActivity : Activity() {
             addView(root)
         })
         showStatus("Ready to start", "Tap Start screen detection and approve the Android screen-capture prompt.")
+    }
+
+    private fun selectTab(tab: String) {
+        tabPages.forEach { (name,page) -> page.visibility = if (name==tab) View.VISIBLE else View.GONE }
+        tabButtons.forEach { (name,button) ->
+            val selected=name==tab
+            button.setTextColor(if(selected) Color.WHITE else Color.rgb(145,145,145))
+            button.background=rounded(if(selected) Color.rgb(73,42,105) else Color.rgb(24,24,24),dp(14))
+        }
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) &&
+            (event.actionMasked==MotionEvent.ACTION_HOVER_MOVE || event.actionMasked==MotionEvent.ACTION_HOVER_ENTER) &&
+            getSharedPreferences("screen_points",MODE_PRIVATE).getBoolean("mouse_preview_enabled",true) &&
+            ::pointPreview.isInitialized) pointPreview.updateMousePointer(event.x,event.y)
+        return super.onGenericMotionEvent(event)
     }
 
     private fun addCard(parent: LinearLayout, build: LinearLayout.() -> Unit) {
