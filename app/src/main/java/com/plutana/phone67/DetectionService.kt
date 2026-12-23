@@ -42,7 +42,7 @@ class DetectionService : Service() {
         private const val CHANNEL = "67_phone_detection"
         private const val NOTIFICATION_ID = 67
         private const val MODEL_FILE = "movenet_multipose.tflite"
-        private const val INPUT_SIZE = 384
+        private const val INPUT_SIZE = 256
     }
     private val inferenceBusy = AtomicBoolean(false)
     private val reconfiguringCapture = AtomicBoolean(false)
@@ -198,6 +198,7 @@ class DetectionService : Service() {
             val outputShape = candidate.getOutputTensor(0).shape()
             val inputType = candidate.getInputTensor(0).dataType()
             val outputType = candidate.getOutputTensor(0).dataType()
+            DebugLog.info("MoveNet allocated tensors: input=${inputShape.contentToString()} $inputType, output=${outputShape.contentToString()} $outputType")
             val compatible = inputType == DataType.UINT8 && outputType == DataType.FLOAT32 &&
                 inputShape.contentEquals(intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3)) &&
                 outputShape.size == 3 && outputShape[0] == 1 && outputShape[1] == 6 && outputShape[2] == 56
@@ -392,8 +393,9 @@ class DetectionService : Service() {
         }
     }
     private fun configureModelForDisplay(screenWidth: Int, screenHeight: Int) {
-        // Fixed tensor dimensions keep GPU delegate compilation reusable across rotations.
-        // runPose letterboxes each captured frame into this square input without stretching.
+        // MultiPose supports dynamic dimensions. Keep a 256px maximum side (multiple of 32),
+        // matching the model card's recommended default while preserving the screen aspect ratio.
+        // A smaller tensor reduces CPU work versus the previous 384px square input.
         modelInputWidth = INPUT_SIZE
         modelInputHeight = INPUT_SIZE
         letterboxInput = true
@@ -681,7 +683,7 @@ class DetectionService : Service() {
             }
             if (now - lastNoPoseStatusMs > 3000L) {
                 lastNoPoseStatusMs = now
-                publishStatus("Scanning screen", "No confident person pose in the latest frame. Keep the person visible.")
+                publishStatus("Scanning screen", "MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.")
             }
             return
         }
