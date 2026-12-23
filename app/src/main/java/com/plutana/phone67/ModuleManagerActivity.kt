@@ -660,7 +660,8 @@ class ModuleManagerActivity : Activity() {
                         downloadProgress.remove(module.id)
                         progressViews.remove(module.id)
                         renderList()
-                        android.widget.Toast.makeText(this, "${module.name} installed and verified", android.widget.Toast.LENGTH_LONG).show()
+                        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                        android.widget.Toast.makeText(this, "${module.name} installed and verified; applying to active detection", android.widget.Toast.LENGTH_LONG).show()
                     }
                 } finally { connection.disconnect() }
             } catch (e: Exception) {
@@ -684,7 +685,8 @@ class ModuleManagerActivity : Activity() {
             .putString("selected_tflite", file.absolutePath)
             .putString("selected_detector", "pose")
             .apply()
-        android.widget.Toast.makeText(this, "Pose detector selected. Stop and start screen detection to apply it.", android.widget.Toast.LENGTH_LONG).show()
+        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+        android.widget.Toast.makeText(this, "Pose detector selected; applying to active detection.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun activateYolo(file: File) {
@@ -693,7 +695,8 @@ class ModuleManagerActivity : Activity() {
             .putString("selected_name", file.name)
             .putString("selected_detector", "yolo")
             .apply()
-        android.widget.Toast.makeText(this, "PHI AI V3 selected as the active Enemy detector. Stop and start screen detection to apply it.", android.widget.Toast.LENGTH_LONG).show()
+        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+        android.widget.Toast.makeText(this, "Enemy detector selected; applying to active detection.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun confirmDelete(file: File) {
