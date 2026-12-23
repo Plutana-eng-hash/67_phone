@@ -1,7 +1,6 @@
 package com.plutana.phone67
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ClipboardManager
@@ -142,7 +141,6 @@ class MainActivity : Activity() {
             addView(statusDetail)
             addActionButton(this, "Start screen detection", true) { startCapture() }
             addActionButton(this, "Stop detection", false) {
-                GestureAccessibilityService.instance?.stopDrag()
                 stopService(Intent(this@MainActivity, DetectionService::class.java))
                 showStatus("Detection stopped", "Screen capture has been stopped.")
             }
@@ -176,27 +174,16 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("MORE")) {
-            addHeading(this, "Android permissions", "Only the permissions needed for local screen detection and your manually held drag are requested.")
-            val restrictedGuide = TextView(this@MainActivity).apply {
-                text = "Why Android blocks this: Google classifies APKs installed from a browser or local file as sideloaded. Accessibility is a sensitive setting, so Android may gray out its switch until you explicitly approve this app.\n\nTo approve it (Android 13+):\n1. Tap Open 67_phone app settings below.\n2. On App info, open the More menu (⋮) if your phone shows it.\n3. Tap Allow restricted settings and confirm your screen lock.\n4. Return to Settings → Accessibility → Installed apps → 67_phone drag control and turn it on.\n\nIf the More menu or Allow restricted settings is missing, this app cannot unlock it itself. Do not use ADB tricks or disable phone security. The supported long-term distribution route is installation from a recognized app store, such as Google Play, after the app is approved there."
+            addHeading(this, "Mouse input & Android permissions", "67_phone does not request Accessibility gesture control. Android keeps your physical mouse input native to the foreground app.")
+            addView(TextView(this@MainActivity).apply {
+                text = "The MOUSE bubble is a small overlay control. Android only sends mouse events to it while the pointer is over the bubble; a regular app cannot globally read RMB or reposition another app's hardware cursor. Enabling Accessibility mouse-motion capture would consume those mouse events instead of passing them to your game, and injecting input into other apps requires a privileged Android permission. For that reason, this build does not enable mouse-event interception, touchscreen gestures, or remote phone control. Your game's normal mouse movement and clicks remain untouched."
                 textSize = 13f
                 setTextColor(Color.rgb(180, 180, 180))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(Color.rgb(29, 29, 29), dp(14))
-            }
-            addView(restrictedGuide)
-            addView(TextView(this@MainActivity).apply {
-                tag = "gesture_service_status"
-                textSize = 12f
-                setPadding(dp(10), dp(9), dp(10), dp(9))
-                background = rounded(Color.rgb(29, 29, 29), dp(12))
-                setTextColor(Color.rgb(180, 180, 180))
             })
-            addActionButton(this, "Open 67_phone app settings", false) {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }
-            addActionButton(this, "Open Accessibility settings", false) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            addActionButton(this, "Open Android overlay permission", false) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
         }
 
@@ -415,7 +402,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(TextView(this).apply {
-            text = "Privacy: screen frames are processed locally while detection is running. The Accessibility Service is used only to perform the drag you initiate by holding the button."
+            text = "Privacy: screen frames are processed locally while detection is running. No Accessibility gesture service, touchscreen injection, or phone-control permission is used."
             textSize = 11f
             setTextColor(Color.rgb(145, 145, 145))
             setPadding(dp(8), dp(6), dp(8), dp(8))
@@ -577,24 +564,6 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun isGestureServiceEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        val expected = ComponentName(this, GestureAccessibilityService::class.java).flattenToString()
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
-    }
-
-    private fun refreshGestureStatus() {
-        if (!::root.isInitialized) return
-        val view = root.findViewWithTag<TextView>("gesture_service_status") ?: return
-        val connected = GestureAccessibilityService.instance != null && isGestureServiceEnabled()
-        view.text = if (connected) {
-            "● Drag service connected — Android has enabled the user-approved gesture-only service."
-        } else {
-            "○ Android Accessibility permission is off. Enable 67_phone drag control in Settings; this app cannot grant it automatically."
-        }
-        view.setTextColor(if (connected) Color.rgb(225, 225, 225) else Color.rgb(96, 96, 96))
     }
 
     private fun refreshDebugOutput() {
@@ -773,7 +742,6 @@ class MainActivity : Activity() {
         super.onResume()
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
-        refreshGestureStatus()
         if (::pointPreview.isInitialized) {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
