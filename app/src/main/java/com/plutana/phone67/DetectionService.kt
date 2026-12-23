@@ -476,6 +476,32 @@ class DetectionService : Service() {
                         }
                         true
                     }
+                    MotionEvent.ACTION_BUTTON_PRESS -> {
+                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
+                            pointPrefs.getBoolean("mouse_hold_enabled", true)) {
+                            holdDownRawX = event.rawX
+                            holdDownRawY = event.rawY
+                            holdStartWindowX = holdControlParams?.x ?: dp(14)
+                            holdStartWindowY = holdControlParams?.y ?: dp(128)
+                            holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
+                            holdMoving = false
+                            holdStarted = false
+                            holdPending = !holdEditGesture
+                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                            if (!holdEditGesture) {
+                                holdStartRunnable = Runnable {
+                                    if (holdPending && !holdMoving) {
+                                        beginHoldDrag()
+                                        holdStarted = true
+                                    }
+                                }
+                                holdHandler.postDelayed(holdStartRunnable!!, 16L)
+                            } else {
+                                holdControl?.text = "MOVE"
+                            }
+                        }
+                        true
+                    }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = event.rawX - holdDownRawX
                         val dy = event.rawY - holdDownRawY
