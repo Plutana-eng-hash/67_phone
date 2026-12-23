@@ -85,15 +85,12 @@ class DetectionService : Service() {
     private var holdControl: TextView? = null
     private var holdControlParams: WindowManager.LayoutParams? = null
     private val holdHandler = Handler(Looper.getMainLooper())
-    private var holdPending = false
     private var holdMoving = false
     private var holdEditGesture = false
-    private var holdStarted = false
     private var holdDownRawX = 0f
     private var holdDownRawY = 0f
     private var holdStartWindowX = 0
     private var holdStartWindowY = 0
-    private var holdStartRunnable: Runnable? = null
     private var interpreter: Interpreter? = null
     private var gpuDelegate: GpuDelegate? = null
     private var yoloEngine: YoloTfliteEngine? = null
@@ -459,10 +456,11 @@ class DetectionService : Service() {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
-                        if (mouseInput && !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
-                        // Mouse aiming is deliberately RMB-only: a primary/left click
-                        // must pass through and never start a gesture.
-                        if (mouseInput && event.buttonState and MotionEvent.BUTTON_SECONDARY == 0 &&
+                        // Never activate from a finger. The bubble accepts physical mouse input only.
+                        if (!mouseInput || !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
+                        val editing = pointPrefs.getBoolean("move_hold_button", false)
+                        // RMB is the aim hold; left click is only used to reposition the bubble in edit mode.
+                        if (!editing && event.buttonState and MotionEvent.BUTTON_SECONDARY == 0 &&
                             event.actionButton != MotionEvent.BUTTON_SECONDARY) return@setOnTouchListener false
                         holdDownRawX = event.rawX
                         holdDownRawY = event.rawY
@@ -470,9 +468,6 @@ class DetectionService : Service() {
                         holdStartWindowY = holdControlParams?.y ?: dp(128)
                         holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
                         holdMoving = false
-                        holdStarted = false
-                        holdPending = !holdEditGesture
-                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                         if (!holdEditGesture) {
                             pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
                             holdControl?.text = "AIM"
@@ -490,9 +485,6 @@ class DetectionService : Service() {
                             holdStartWindowY = holdControlParams?.y ?: dp(128)
                             holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
                             holdMoving = false
-                            holdStarted = false
-                            holdPending = !holdEditGesture
-                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                             if (!holdEditGesture) {
                                 pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
                                 holdControl?.text = "AIM"
@@ -523,10 +515,7 @@ class DetectionService : Service() {
                     }
                     MotionEvent.ACTION_BUTTON_RELEASE -> {
                         if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
-                            holdPending = false
-                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                             pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
-                            holdStarted = false
                             holdMoving = false
                             holdControl?.text = "MOUSE"
                             holdEditGesture = false
@@ -534,10 +523,7 @@ class DetectionService : Service() {
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        holdPending = false
-                        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                         pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
-                        holdStarted = false
                         holdMoving = false
                         holdControl?.text = "MOUSE"
                         holdEditGesture = false
@@ -796,7 +782,6 @@ class DetectionService : Service() {
             lastTargetPrefsWriteMs = now
             persistedMoveValid = true
         }
-        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height, image.width, image.height)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
@@ -969,7 +954,6 @@ class DetectionService : Service() {
         displayManager = null
         holdPending = false
         holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-        GestureAccessibilityService.instance?.stopDrag()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
