@@ -34,7 +34,7 @@ class PoseOverlayView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         color = Color.rgb(232, 232, 232); style = Paint.Style.STROKE
-        strokeWidth = 2.5f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.15f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val boneOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(210, 12, 12, 12); style = Paint.Style.STROKE
@@ -71,12 +71,13 @@ class PoseOverlayView(context: Context) : View(context) {
 
     // MoveNet keypoint index pairs.
     private val bones = arrayOf(
-        // Clean, simplified stick figure: shoulder bar, upper arms, and legs.
-        // Forearms and duplicate torso-side lines are intentionally omitted.
-        intArrayOf(5,6),
-        intArrayOf(5,7), intArrayOf(6,8),
-        intArrayOf(11,13), intArrayOf(12,14),
-        intArrayOf(13,15), intArrayOf(14,16)
+        // Fine, single-pass skeleton lines following the body's joints.
+        intArrayOf(5, 6),
+        intArrayOf(5, 7), intArrayOf(7, 9),
+        intArrayOf(6, 8), intArrayOf(8, 10),
+        intArrayOf(11, 12),
+        intArrayOf(11, 13), intArrayOf(13, 15),
+        intArrayOf(12, 14), intArrayOf(14, 16)
     )
 
     fun setPoints(startX: Float, startY: Float, targetX: Float, targetY: Float) {
@@ -203,7 +204,7 @@ class PoseOverlayView(context: Context) : View(context) {
                     val dy = a.y - b.y
                     val segmentPixels = kotlin.math.hypot(dx * w, dy * h)
                     val segmentNorm = kotlin.math.hypot(dx, dy)
-                    val maxBodyFraction = if (pair[0] == 5 && pair[1] == 6) .58f else .72f
+                    val maxBodyFraction = if (pair[0] == 5 && pair[1] == 6) .58f else .82f
                     if (a.confidence >= .38f && b.confidence >= .38f &&
                         segmentPixels > 5f * density && segmentNorm <= bodyHeight * maxBodyFraction) {
                         canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
