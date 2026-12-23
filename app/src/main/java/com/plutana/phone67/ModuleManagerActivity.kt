@@ -646,6 +646,7 @@ class ModuleManagerActivity : Activity() {
                     if (module.id == "phi-ai-v3-enemy-yolo") {
                         getSharedPreferences("models", MODE_PRIVATE).edit()
                             .putString("selected_yolo_tflite", target.absolutePath)
+                            .putString("selected_detector", "yolo")
                             .apply()
                     } else if (module.format == "tflite") {
                         getSharedPreferences("models", MODE_PRIVATE).edit()
@@ -680,15 +681,17 @@ class ModuleManagerActivity : Activity() {
         getSharedPreferences("models", MODE_PRIVATE).edit()
             .putString("selected_name", file.name)
             .putString("selected_tflite", file.absolutePath)
+            .putString("selected_detector", "pose")
             .apply()
-        android.widget.Toast.makeText(this, "Selected. Restart detection to load the model.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Pose detector selected. Stop and start screen detection to apply it.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun activateYolo(file: File) {
         getSharedPreferences("models", MODE_PRIVATE).edit()
             .putString("selected_yolo_tflite", file.absolutePath)
+            .putString("selected_detector", "yolo")
             .apply()
-        android.widget.Toast.makeText(this, "YOLO Enemy target selected. Restart screen detection to load it.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "PHI AI V3 selected as the active Enemy detector. Stop and start screen detection to apply it.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun confirmDelete(file: File) {
