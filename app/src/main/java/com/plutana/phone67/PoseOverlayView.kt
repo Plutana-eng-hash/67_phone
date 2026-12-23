@@ -234,9 +234,10 @@ class PoseOverlayView(context: Context) : View(context) {
                         val jump = kotlin.math.hypot(point.x - oldX, point.y - oldY)
                         // Adaptive smoothing follows fast movement instead of freezing a joint.
                         val alpha = when {
-                            jump > maxOf(.18f, bodyHeight * .72f) -> .82f
-                            jump > bodyHeight * .12f -> .66f
-                            else -> .42f
+                            jump > maxOf(.18f, bodyHeight * .72f) -> .92f
+                            jump > bodyHeight * .12f -> .82f
+                            jump > bodyHeight * .035f -> .68f
+                            else -> .56f
                         }
                         val x = oldX + (point.x - oldX) * alpha
                         val y = oldY + (point.y - oldY) * alpha
@@ -368,8 +369,8 @@ class PoseOverlayView(context: Context) : View(context) {
             val dx = targetX - renderedMoveX
             val dy = targetY - renderedMoveY
             if (kotlin.math.abs(dx) * w > .35f || kotlin.math.abs(dy) * h > .35f) {
-                renderedMoveX += dx * .48f
-                renderedMoveY += dy * .48f
+                renderedMoveX += dx * .76f
+                renderedMoveY += dy * .76f
                 postInvalidateOnAnimation()
             } else {
                 renderedMoveX = targetX
