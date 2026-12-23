@@ -470,7 +470,7 @@ class DetectionService : Service() {
                                     holdStarted = true
                                 }
                             }
-                            holdHandler.postDelayed(holdStartRunnable!!, 150L)
+                            holdHandler.postDelayed(holdStartRunnable!!, if (mouseInput) 16L else 150L)
                         } else {
                             holdControl?.text = "MOVE"
                         }
