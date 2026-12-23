@@ -262,77 +262,40 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("AIM")) {
-            addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward the live head / upper-chest target. Release to stop.")
+            addHeading(this, "Mouse aim control", "The floating MOUSE button enables target guidance while held. It does not swipe, tap, or drag the phone screen.")
             val hold = Button(this@MainActivity).apply {
-                text = "HOLD  ·  press and keep holding"
+                text = "MOUSE AIM  ·  hold to enable"
                 isAllCaps = false
                 textSize = 15f
                 setTextColor(Color.WHITE)
                 background = rounded(Color.rgb(225, 225, 225), dp(18))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
                 setOnTouchListener { view, event ->
+                    val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
-                            val mousePrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-                            if (mouseInput && !mousePrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
-                            // Physical mouse aiming is RMB-only; let left-clicks reach the UI normally.
-                            if (mouseInput && (event.buttonState and MotionEvent.BUTTON_SECONDARY) == 0) return@setOnTouchListener false
-                            val accessibility = GestureAccessibilityService.instance
-                            if (!isGestureServiceEnabled() || accessibility == null) {
-                                showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings. Fingerprint/password approval cannot grant this separate Android permission.")
-                                try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
-                            } else {
-                                val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-                                if (!prefs.getBoolean("move_valid", false)) {
-                                    showStatus("No target detected yet", "Start screen detection and wait until the green marker appears.")
-                                } else {
-                                    val m = DisplayMetrics()
-                                    @Suppress("DEPRECATION")
-                                    (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(m)
-                                    val sx = prefs.getFloat("drag_x", .5f) * m.widthPixels
-                                    val sy = prefs.getFloat("drag_y", .5f) * m.heightPixels
-                                    val tx = prefs.getFloat("move_x", .5f) * m.widthPixels
-                                    val ty = prefs.getFloat("move_y", .5f) * m.heightPixels
-                                    accessibility.startDrag(sx, sy, tx, ty)
-                                    showStatus("Hold is active", "Release the button to end the drag.")
-                                }
-                            }
+                            prefs.edit().putBoolean("mouse_assist_active", true).apply()
+                            view.isPressed = true
+                            showStatus("Mouse aim guidance active", "The detected target is shown as a guide. The game receives normal hardware mouse input; no touchscreen gesture is injected.")
                             true
                         }
                         MotionEvent.ACTION_BUTTON_PRESS -> {
                             if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
-                                getSharedPreferences("screen_points", MODE_PRIVATE).getBoolean("mouse_hold_enabled", true)) {
-                                val accessibility = GestureAccessibilityService.instance
-                                if (!isGestureServiceEnabled() || accessibility == null) {
-                                    showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings.")
-                                } else {
-                                    val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-                                    if (prefs.getBoolean("move_valid", false)) {
-                                        val metrics = DisplayMetrics()
-                                        @Suppress("DEPRECATION")
-                                        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-                                        accessibility.startDrag(
-                                            prefs.getFloat("drag_x", .5f) * metrics.widthPixels,
-                                            prefs.getFloat("drag_y", .5f) * metrics.heightPixels,
-                                            prefs.getFloat("move_x", .5f) * metrics.widthPixels,
-                                            prefs.getFloat("move_y", .5f) * metrics.heightPixels
-                                        )
-                                        showStatus("RMB aim active", "Release the right mouse button to stop.")
-                                    }
-                                }
+                                prefs.getBoolean("mouse_hold_enabled", true)) {
+                                prefs.edit().putBoolean("mouse_assist_active", true).apply()
+                                view.isPressed = true
                             }
                             true
                         }
                         MotionEvent.ACTION_BUTTON_RELEASE -> {
                             if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
-                                GestureAccessibilityService.instance?.stopDrag()
+                                prefs.edit().putBoolean("mouse_assist_active", false).apply()
                                 view.isPressed = false
                             }
                             true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            GestureAccessibilityService.instance?.stopDrag()
+                            prefs.edit().putBoolean("mouse_assist_active", false).apply()
                             view.isPressed = false
                             true
                         }
@@ -356,7 +319,7 @@ class MainActivity : Activity() {
         addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Touch + controller", "Use both at the same time — touchscreen and physical gamepad stay independent.")
             addView(TextView(this@MainActivity).apply {
-                text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The separate HOLD feature injects a touchscreen drag only while you physically hold that app button; Android may cancel an existing touch gesture when an accessibility-injected drag starts. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
+                text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The floating MOUSE control only enables target guidance; 67_phone does not inject touchscreen gestures or move the hardware cursor globally. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
                 textSize = 12f
                 setTextColor(Color.rgb(160, 160, 160))
                 setPadding(0, dp(4), 0, 0)
@@ -366,7 +329,7 @@ class MainActivity : Activity() {
         addCard(tabPages.getValue("MOUSE")) {
             addHeading(this, "Physical mouse", "Use a USB or Bluetooth mouse with the phone.")
             addView(TextView(this@MainActivity).apply {
-                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. Android continues to send normal mouse movement and clicks to games. To make 67_phone perform its drag, point at the floating HOLD control and keep the selected mouse button pressed; release to stop. Android may cancel another touch stream while an injected drag is active."
+                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. Android continues to send normal mouse movement and clicks to games. Hold the floating MOUSE control (or RMB, when enabled) to show that aim guidance is active. The detected point is a visual guide only; physical mouse movement and clicks remain native Android input."
                 textSize = 12f; setTextColor(Color.rgb(165,165,165))
             })
             val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0,dp(10),0,0) }
@@ -375,7 +338,7 @@ class MainActivity : Activity() {
             addView(row)
             addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
-                text = "The app does not take over the hardware cursor globally or intercept clicks inside other apps. Mouse HOLD works on the 67_phone floating HOLD control."
+                text = "Android keeps control of the hardware cursor and sends its normal movement and clicks to the foreground app. 67_phone does not inject screen touches or reposition the system cursor."
                 textSize=11f;setTextColor(Color.rgb(135,135,135));setPadding(0,dp(10),0,0)
             })
         }
