@@ -24,6 +24,10 @@ class ScreenPointPreviewView(context: Context) : View(context) {
     private var moveX = .5f
     private var moveY = .5f
     private var draggingMarker = false
+    private var mouseVisible = false
+    private var mouseX = 0f
+    private var mouseY = 0f
+    private val mousePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2.5f }
 
     fun updateDetectedPoint(x: Float, y: Float) {
         moveX = x.coerceIn(0f, 1f)
@@ -62,12 +66,34 @@ class ScreenPointPreviewView(context: Context) : View(context) {
         canvas.drawText("DRAG", sx, (sy - 34f).coerceAtLeast(30f), label)
         canvas.drawText("MOVE", tx, (ty - 34f).coerceAtLeast(30f), label)
         canvas.drawText("320 × 320  ·  DRAG START / LIVE TARGET", w / 2f, h - 16f, label.apply { textSize = 13f })
+        if (mouseVisible && prefs.getBoolean("mouse_preview_enabled", true)) {
+            canvas.drawCircle(mouseX, mouseY, 13f, mousePaint)
+            canvas.drawLine(mouseX - 19f, mouseY, mouseX + 19f, mouseY, mousePaint)
+            canvas.drawLine(mouseX, mouseY - 19f, mouseX, mouseY + 19f, mousePaint)
+        }
+    }
+
+    fun updateMousePointer(x: Float, y: Float) {
+        mouseX = x.coerceIn(0f, width.toFloat())
+        mouseY = y.coerceIn(0f, height.toFloat())
+        mouseVisible = true
+        postInvalidateOnAnimation()
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_MOVE || event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) {
+            updateMousePointer(event.x, event.y)
+            return true
+        }
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) { mouseVisible = false; invalidate(); return true }
+        return super.onHoverEvent(event)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                draggingMarker = hypot(event.x - dragX * width, event.y - dragY * height) < 70f
+                val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+                draggingMarker = if (mouseInput) prefs.getBoolean("mouse_preview_enabled", true) else hypot(event.x - dragX * width, event.y - dragY * height) < 70f
                 if (draggingMarker) updateDrag(event.x, event.y)
                 return true
             }
