@@ -315,6 +315,22 @@ class MainActivity : Activity() {
             addView(styleRow)
         }
 
+        addCard(root) {
+            addHeading(this, "Saved layout & settings", "Your layout and display preferences are copied automatically to Downloads/67_phone/67_phone_settings.json whenever they change. Android backup is also enabled when your phone supports it.")
+            addActionButton(this, "Save settings backup now", true) {
+                val saved = SettingsBackup.save(this@MainActivity)
+                showStatus(if (saved) "Settings backup saved" else "Could not save backup", if (saved) "Your current layout and settings are in the shared Downloads folder." else "Android 10 or newer is required for automatic shared-folder backup.")
+            }
+            addActionButton(this, "Check for newer saved settings", false) {
+                if (SettingsBackup.restoreIfNewer(this@MainActivity)) {
+                    showStatus("Settings restored", "The saved layout and preferences were applied. Refreshing the screen.")
+                    recreate()
+                } else {
+                    showStatus("Settings are current", "No newer 67_phone settings file was found in Downloads/67_phone.")
+                }
+            }
+        }
+
         root.addView(TextView(this).apply {
             text = "Privacy: screen frames are processed locally while detection is running. The Accessibility Service is used only to perform the drag you initiate by holding the button."
             textSize = 11f
