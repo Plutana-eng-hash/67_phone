@@ -726,7 +726,8 @@ class DetectionService : Service() {
         val oldX = smoothedTargetX
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(target.x - oldX, target.y - oldY)
-        val responsiveness = if (movement > .035f) .84f else .58f
+        // Damp small detector jitter while still responding quickly to real movement.
+        val responsiveness = if (movement > .035f) .66f else .40f
         smoothedTargetX = if (oldX.isNaN()) target.x else oldX * (1f - responsiveness) + target.x * responsiveness
         smoothedTargetY = if (oldY.isNaN()) target.y else oldY * (1f - responsiveness) + target.y * responsiveness
         lastPoseMs = now
@@ -806,7 +807,8 @@ class DetectionService : Service() {
         val oldX = smoothedTargetX
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(best.targetX - oldX, best.targetY - oldY)
-        val responsiveness = if (movement > .035f) .84f else .58f
+        // Smooth bounding-box vibration without making the target feel detached.
+        val responsiveness = if (movement > .035f) .66f else .40f
         smoothedTargetX = if (oldX.isNaN()) best.targetX else oldX * (1f - responsiveness) + best.targetX * responsiveness
         smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
         lastPoseMs = now
