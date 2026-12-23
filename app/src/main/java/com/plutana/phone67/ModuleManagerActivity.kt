@@ -646,6 +646,7 @@ class ModuleManagerActivity : Activity() {
                     if (module.id == "phi-ai-v3-enemy-yolo") {
                         getSharedPreferences("models", MODE_PRIVATE).edit()
                             .putString("selected_yolo_tflite", target.absolutePath)
+                            .putString("selected_name", target.name)
                             .putString("selected_detector", "yolo")
                             .apply()
                     } else if (module.format == "tflite") {
@@ -689,6 +690,7 @@ class ModuleManagerActivity : Activity() {
     private fun activateYolo(file: File) {
         getSharedPreferences("models", MODE_PRIVATE).edit()
             .putString("selected_yolo_tflite", file.absolutePath)
+            .putString("selected_name", file.name)
             .putString("selected_detector", "yolo")
             .apply()
         android.widget.Toast.makeText(this, "PHI AI V3 selected as the active Enemy detector. Stop and start screen detection to apply it.", android.widget.Toast.LENGTH_LONG).show()
