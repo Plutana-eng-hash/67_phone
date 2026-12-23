@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -450,21 +451,32 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun addModuleCard(module: Module, installed: Boolean) {
-        val card = card()
+        val card = card().apply {
+            background = rounded(Color.rgb(20, 20, 23))
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(86), dp(86)).apply { rightMargin = dp(12) })
+        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(76), dp(76)).apply { rightMargin = dp(12) })
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         details.addView(title(module.name))
         details.addView(label(module.category))
         details.addView(label("${module.version}  ·  ${module.sizeLabel}"))
+        val format = label(module.format.uppercase(Locale.ROOT) + if (module.compatible) "  ·  ANDROID READY" else "  ·  STORAGE ONLY").apply {
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (module.compatible) Color.rgb(190, 165, 255) else Color.rgb(205, 170, 130))
+        }
+        details.addView(format)
         header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(header)
-        card.addView(label(module.description))
-        card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "READY FOR YOLO TARGET · Android TFLite download automatically selects the Enemy detector." else if (module.compatible) "Runtime: compatible TFLite model family; validated again when loaded." else "Runtime: stored only. Requires a matching Android runtime/adapter before it can run.").apply {
-            setTextColor(if (module.compatible) Color.rgb(170, 205, 180) else Color.rgb(220, 180, 135))
+        card.addView(label(module.description).apply { setPadding(0, dp(10), 0, dp(5)) })
+        card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY TARGET · YOLO detector; pose skeletons remain available." else if (module.compatible) "COMPATIBLE RUNTIME · Model is checked again when loaded." else "NOT ACTIVATABLE YET · Requires its matching Android runtime/adapter.").apply {
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (module.compatible) Color.rgb(150, 205, 170) else Color.rgb(215, 175, 125))
         })
         if (module.id in busyIds) {
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -472,9 +484,9 @@ class ModuleManagerActivity : Activity() {
                 progress = downloadProgress[module.id] ?: 0
                 isIndeterminate = (downloadProgress[module.id] ?: -1) < 0
             }
-            val progressText = label(if ((downloadProgress[module.id] ?: -1) < 0) "Connecting…" else "Downloading · ${downloadProgress[module.id]}%")
+            val progressText = label(if ((downloadProgress[module.id] ?: -1) < 0) "Preparing secure download…" else "Downloading · ${downloadProgress[module.id]}%")
             progressViews[module.id] = progress to progressText
-            card.addView(progress, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(8) })
+            card.addView(progress, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(9) })
             card.addView(progressText)
         }
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
@@ -490,7 +502,7 @@ class ModuleManagerActivity : Activity() {
 
         val button = when {
             module.id in busyIds -> action("DOWNLOADING…", false) { }
-            installed && module.compatible -> action(if (isSelected) "SELECTED" else "SELECT MODEL", !isSelected) {
+            installed && module.compatible -> action(if (isSelected) "✓  ACTIVE MODEL" else "SELECT MODEL", !isSelected) {
                 val file = File(filesDir, "models/${fileName(module)}")
                 if (file.isFile) {
                     if (module.id == "phi-ai-v3-enemy-yolo") activateYolo(file) else activate(file)
@@ -502,11 +514,37 @@ class ModuleManagerActivity : Activity() {
                 }
             }
             installed -> action("STORED ONLY · NOT SUPPORTED", false) { }
-            else -> action("DOWNLOAD MODULE", true) { download(module) }
+            else -> action("↓  DOWNLOAD MODULE", true) { download(module) }
         }
         button.isEnabled = module.id !in busyIds && !(installed && (!module.compatible || isSelected))
-        card.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
-        content.addView(card)
+        card.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(11) })
+        addAnimatedCard(card)
+    }
+
+    private fun addAnimatedCard(view: View) {
+        val delay = (content.childCount.coerceAtMost(6) * 32L)
+        view.alpha = 0f
+        view.translationY = dp(9).toFloat()
+        content.addView(view)
+        val animationsEnabled = try {
+            android.provider.Settings.Global.getFloat(
+                contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) > 0f
+        } catch (_: Exception) { true }
+        if (animationsEnabled) {
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(delay)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            view.alpha = 1f
+            view.translationY = 0f
+        }
     }
 
     private fun moduleArtwork(module: Module): ImageView {
@@ -555,45 +593,86 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun addInstalledCard(file: File) {
-        val card = card()
         val module = modules.firstOrNull { file.name == fileName(it) }
-        card.addView(title(module?.name ?: file.name))
-        card.addView(label("${file.extension.uppercase(Locale.ROOT)}  ·  ${formatSize(file.length())}  ·  stored on device"))
-        val runtimeNote = when {
-            file.name == "phi-ai-v3-enemy-yolo.tflite" -> "YOLO Enemy detector. Selected for the MOVE target; MoveNet remains available for skeletons."
-            module?.compatible == true -> "Can be selected by the built-in TFLite engine."
-            file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. TorchScript needs a compatible Android runtime and model adapter; training checkpoints need their original architecture and export."
-            file.extension.equals("pth", true) -> "PyTorch weights/checkpoint stored locally. Requires the exact model architecture and an Android-compatible export."
-            file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires MediaPipe Tasks PoseLandmarker runtime; it is not compatible with the current MoveNet TFLite adapter."
-            else -> "Imported/downloaded file only; no compatible runtime is currently registered."
+        val prefs = getSharedPreferences("models", MODE_PRIVATE)
+        val isYolo = file.name == "phi-ai-v3-enemy-yolo.tflite"
+        val isSelected = if (isYolo) {
+            prefs.getString("selected_yolo_tflite", null) == file.absolutePath &&
+                prefs.getString("selected_detector", "pose") == "yolo"
+        } else {
+            prefs.getString("selected_tflite", null) == file.absolutePath &&
+                prefs.getString("selected_detector", "pose") == "pose"
         }
-        card.addView(label(runtimeNote))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        if (file.extension.equals("tflite", true)) {
-            if (file.name == "phi-ai-v3-enemy-yolo.tflite") {
-                row.addView(action("USE YOLO TARGET", true) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
-            } else {
-                row.addView(action("USE POSE", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
-                row.addView(action("USE YOLO TARGET", false) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+        val card = card().apply {
+            background = rounded(Color.rgb(20, 20, 23))
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        if (module != null) {
+            header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
+        } else {
+            val icon = TextView(this).apply {
+                text = file.extension.uppercase(Locale.ROOT).take(4)
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(210, 190, 255))
+                background = rounded(Color.rgb(48, 35, 65))
             }
-        } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true) || file.extension.equals("task", true)) {
-            row.addView(action("FILE INFO", true) {
-                AlertDialog.Builder(this)
-                    .setTitle(if (file.extension.equals("task", true)) "MediaPipe task bundle" else "PyTorch model file")
-                    .setMessage(when (file.extension.lowercase(Locale.ROOT)) {
-                        "task" -> "This MediaPipe .task bundle is stored safely on this device. It contains a detector/landmark pipeline and 33-point outputs. The current app runtime expects MoveNet's 17-point TFLite output, so this file is not activated until a MediaPipe Tasks adapter is integrated."
-                        "pt" -> "This .pt file is safely stored on this device. TorchScript archives need a compatible Android runtime and model input/output adapter. Training checkpoints need their original model code and export. It is not loaded as TFLite."
-                        else -> "This .pth file is a PyTorch checkpoint/weights file. Android needs the matching model architecture and an exported mobile runtime model before it can run."
-                    })
-                    .setPositiveButton("OK", null).show()
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            header.addView(icon, LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
         }
-        row.addView(action("DELETE", false) { confirmDelete(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4) })
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(title(module?.name ?: file.name))
+        details.addView(label("${file.extension.uppercase(Locale.ROOT)}  ·  ${formatSize(file.length())}"))
+        details.addView(label(if (isSelected) "ACTIVE MODEL" else "SAVED ON THIS DEVICE").apply {
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (isSelected) Color.rgb(165, 220, 180) else Color.rgb(160, 160, 170))
+        })
+        header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(header)
+
+        val runtimeNote = when {
+            isYolo -> "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
+            module?.compatible == true -> "Compatible with the built-in TFLite pose engine. Select to apply it to active detection."
+            file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
+            file.extension.equals("pth", true) -> "PyTorch checkpoint stored locally. Requires its matching architecture and an Android-compatible export."
+            file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
+            else -> "Stored locally. No compatible runtime is registered for this file yet."
+        }
+        card.addView(label(runtimeNote).apply { setPadding(0, dp(9), 0, dp(8)) })
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        when {
+            module?.compatible == true || isYolo -> {
+                row.addView(action(if (isSelected) "✓ ACTIVE" else "SELECT", !isSelected) {
+                    if (isYolo) activateYolo(file) else activate(file)
+                    renderList()
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+            }
+            file.extension.equals("pt", true) || file.extension.equals("pth", true) || file.extension.equals("task", true) -> {
+                row.addView(action("FILE DETAILS", false) {
+                    AlertDialog.Builder(this)
+                        .setTitle(if (file.extension.equals("task", true)) "MediaPipe task bundle" else "PyTorch model file")
+                        .setMessage(when (file.extension.lowercase(Locale.ROOT)) {
+                            "task" -> "This .task bundle is stored on this device. The current app expects MoveNet's 17-point TFLite output, so it cannot be activated until the MediaPipe Tasks adapter is integrated."
+                            "pt" -> "This .pt file is stored safely. It is not loaded as TFLite; a compatible Android runtime and model adapter are required."
+                            else -> "This .pth checkpoint needs its matching model architecture and an exported mobile runtime model."
+                        })
+                        .setPositiveButton("OK", null).show()
+                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+            }
+        }
+        row.addView(action("DELETE", false) { confirmDelete(file) },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
         card.addView(row)
-        if (file.extension.equals("tflite", true) && file.name != "phi-ai-v3-enemy-yolo.tflite") {
-            card.addView(label("USE YOLO TARGET expects a float32 Ultralytics detection export, not a MoveNet or pose model."))
-        }
-        content.addView(card)
+        addAnimatedCard(card)
     }
 
     private fun download(module: Module) {
