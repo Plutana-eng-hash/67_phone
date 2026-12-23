@@ -513,7 +513,9 @@ class ModuleManagerActivity : Activity() {
                         .setPositiveButton("OK", null).show()
                 }
             }
-            installed -> action("STORED ONLY · NOT SUPPORTED", false) { }
+            installed -> action("SELECT · UNSUPPORTED", false) {
+                android.widget.Toast.makeText(this, "This module is installed, but its runtime is not supported yet.", android.widget.Toast.LENGTH_LONG).show()
+            }
             else -> action("↓  DOWNLOAD MODULE", true) { download(module) }
         }
         button.isEnabled = module.id !in busyIds && !(installed && (!module.compatible || isSelected))
@@ -656,26 +658,27 @@ class ModuleManagerActivity : Activity() {
             clipToPadding = false
             setPadding(0, dp(2), 0, dp(2))
         }
-        when {
-            module?.compatible == true || isYolo -> {
-                row.addView(action(if (isSelected) "✓ ACTIVE" else "SELECT", !isSelected) {
-                    if (isYolo) activateYolo(file) else activate(file)
-                    renderList()
-                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
+        val canActivate = module?.compatible == true || isYolo
+        row.addView(action(
+            when {
+                isSelected -> "✓ ACTIVE"
+                canActivate -> "SELECT"
+                else -> "SELECT · UNSUPPORTED"
+            },
+            canActivate && !isSelected
+        ) {
+            if (canActivate) {
+                if (isYolo) activateYolo(file) else activate(file)
+                renderList()
+            } else {
+                android.widget.Toast.makeText(
+                    this,
+                    "This file is saved, but its model runtime is not supported yet.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
             }
-            file.extension.equals("pt", true) || file.extension.equals("pth", true) || file.extension.equals("task", true) -> {
-                row.addView(action("FILE DETAILS", false) {
-                    AlertDialog.Builder(this)
-                        .setTitle(if (file.extension.equals("task", true)) "MediaPipe task bundle" else "PyTorch model file")
-                        .setMessage(when (file.extension.lowercase(Locale.ROOT)) {
-                            "task" -> "This .task bundle is stored on this device. The current app expects MoveNet's 17-point TFLite output, so it cannot be activated until the MediaPipe Tasks adapter is integrated."
-                            "pt" -> "This .pt file is stored safely. It is not loaded as TFLite; a compatible Android runtime and model adapter are required."
-                            else -> "This .pth checkpoint needs its matching model architecture and an exported mobile runtime model."
-                        })
-                        .setPositiveButton("OK", null).show()
-                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
-            }
-        }
+        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
+        row.getChildAt(0).isEnabled = canActivate && !isSelected
         row.addView(action("DELETE", false) { confirmDelete(file) },
             LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(4) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
