@@ -503,12 +503,23 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
         val name = prefs.getString("selected_name", null)
         val path = prefs.getString("selected_tflite", null)
-        modelStatus.text = if (name == null) "Active: built-in MoveNet MultiPose Lightning" else if (path != null) "Selected: $name (TFLite engine)" else {
+        val yoloPath = prefs.getString("selected_yolo_tflite", null)
+        val yoloFile = yoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+        val poseStatus = if (name == null) {
+            "Pose: built-in MoveNet MultiPose Lightning"
+        } else if (path != null) {
+            "Pose candidate: $name (validated when detection starts)"
+        } else {
             when (name.substringAfterLast('.', "").lowercase()) {
-                "pt" -> "Imported: $name — PyTorch file stored locally; requires a compatible TorchScript/runtime adapter. Built-in MoveNet remains active."
-                "pth" -> "Imported: $name — PyTorch weights stored locally; requires the original architecture and export. Built-in MoveNet remains active."
-                else -> "Imported: $name — stored locally; a matching runtime adapter is required. Built-in MoveNet remains active."
+                "pt" -> "Pose: built-in MoveNet. Imported $name is stored only; a PyTorch checkpoint cannot run directly in the TFLite engine."
+                "pth" -> "Pose: built-in MoveNet. Imported $name is stored only; it needs its exact architecture and an Android export."
+                else -> "Pose: built-in MoveNet. $name is stored only; a matching runtime adapter is required."
             }
+        }
+        modelStatus.text = if (yoloFile != null) {
+            "$poseStatus\nEnemy target: ${yoloFile.name} (YOLO TFLite selected)"
+        } else {
+            "$poseStatus\nEnemy target: not selected — install PHI AI V3 from Module Center if you want Enemy detection."
         }
     }
 
@@ -555,8 +566,8 @@ class MainActivity : Activity() {
             prefs.apply()
             refreshModelStatus()
             when (extension) {
-                "pt" -> showStatus("PyTorch file imported", "Saved locally. TorchScript files still need a compatible Android runtime and model adapter; training checkpoints need their original architecture and export.")
-                "pth" -> showStatus("PyTorch weights imported", "Saved locally. A .pth state dictionary needs its exact model architecture and an Android-compatible export.")
+                "pt" -> showStatus("PyTorch file imported", "Saved locally only; this file is not running in the TFLite engine. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
+                "pth" -> showStatus("PyTorch weights imported", "Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
                 else -> showStatus("Model selected", "The model will be validated when detection starts.")
             }
         } catch (e: Exception) {
