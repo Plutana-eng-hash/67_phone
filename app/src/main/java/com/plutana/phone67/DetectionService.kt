@@ -544,11 +544,8 @@ class DetectionService : Service() {
         val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
         val liveX = smoothedTargetX
         val liveY = smoothedTargetY
-        // Match the exact MOVE marker offset used by the per-frame target updates.
-        // This prevents the first gesture segment from starting at a slightly
-        // different horizontal point than the live marker.
-        val txNorm = if (liveX.isNaN()) prefs.getFloat("move_x", .5f)
-            else (liveX + .025f).coerceIn(0f, 1f)
+        // Start the gesture at the same exact normalized coordinate as the MOVE marker.
+        val txNorm = if (liveX.isNaN()) prefs.getFloat("move_x", .5f) else liveX.coerceIn(0f, 1f)
         val tyNorm = if (liveY.isNaN()) prefs.getFloat("move_y", .5f) else liveY.coerceIn(0f, 1f)
         val tx = txNorm * metrics.widthPixels
         val ty = tyNorm * metrics.heightPixels
@@ -741,13 +738,17 @@ class DetectionService : Service() {
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(target.x - oldX, target.y - oldY)
         // Damp small detector jitter while still responding quickly to real movement.
-        val responsiveness = if (movement > .035f) .66f else .40f
+        val responsiveness = when {
+            movement > .060f -> .92f
+            movement > .015f -> .82f
+            movement > .004f -> .68f
+            else -> .54f
+        }
         smoothedTargetX = if (oldX.isNaN()) target.x else oldX * (1f - responsiveness) + target.x * responsiveness
         smoothedTargetY = if (oldY.isNaN()) target.y else oldY * (1f - responsiveness) + target.y * responsiveness
         lastPoseMs = now
-        // Keep the detector's vertical anchor/angle unchanged. A small horizontal
-        // nudge moves only the MOVE point to the right, away from the central aim area.
-        val targetX = (smoothedTargetX + 0.025f).coerceIn(0f, 1f)
+        // Keep the MOVE point on the exact detected screen-space coordinate.
+        val targetX = smoothedTargetX.coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         // Keep the live gesture target at full inference rate, but persist UI preferences
         // only on first acquisition and then at 4 Hz instead of scheduling disk writes per frame.
@@ -824,11 +825,16 @@ class DetectionService : Service() {
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(best.targetX - oldX, best.targetY - oldY)
         // Smooth bounding-box vibration without making the target feel detached.
-        val responsiveness = if (movement > .035f) .66f else .40f
+        val responsiveness = when {
+            movement > .060f -> .92f
+            movement > .015f -> .82f
+            movement > .004f -> .68f
+            else -> .54f
+        }
         smoothedTargetX = if (oldX.isNaN()) best.targetX else oldX * (1f - responsiveness) + best.targetX * responsiveness
         smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
         lastPoseMs = now
-        // Horizontal-only MOVE offset; preserve the detected vertical position.
+        // Use the exact detected screen-space coordinate without an artificial offset.
         val targetX = (smoothedTargetX + 0.025f).coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         if (!persistedMoveValid || now - lastTargetPrefsWriteMs >= 250L) {
