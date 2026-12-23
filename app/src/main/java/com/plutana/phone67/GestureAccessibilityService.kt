@@ -118,16 +118,23 @@ class GestureAccessibilityService : AccessibilityService() {
         dispatching = true
 
         // Snapshot latest target on the main thread for each short segment.
-        val endX = if (holding) targetX else currentX
-        val endY = if (holding) targetY else currentY
+        val requestedX = if (holding) targetX else currentX
+        val requestedY = if (holding) targetY else currentY
+        val dx = requestedX - currentX
+        val dy = requestedY - currentY
+        val distance = kotlin.math.hypot(dx, dy)
+        // Gesture paths cannot be edited after dispatch. Advance toward the latest
+        // target in bounded steps, then read the newest target in the next callback.
+        val maxStep = (minOf(cachedDisplayWidth, cachedDisplayHeight) * .12f).coerceAtLeast(64f)
+        val fraction = if (distance > maxStep) maxStep / distance else 1f
+        val endX = currentX + dx * fraction
+        val endY = currentY + dy * fraction
         val path = Path().apply {
             moveTo(currentX, currentY)
             lineTo(endX, endY)
         }
         val keepDown = holding
-        // Shorter continued strokes reduce how long a newly detected target must wait
-        // before the accessibility pointer can follow its updated coordinates.
-        val segmentDuration = 40L
+        // Short continued strokes keep the pointer responsive without screen-wide jumps.
         val nextStroke = try {
             if (first) GestureDescription.StrokeDescription(path, 0L, segmentDuration, true)
             else previous!!.continueStroke(path, 0L, segmentDuration, keepDown)
