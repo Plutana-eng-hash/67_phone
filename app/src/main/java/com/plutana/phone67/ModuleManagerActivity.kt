@@ -477,15 +477,34 @@ class ModuleManagerActivity : Activity() {
             card.addView(progress, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(8) })
             card.addView(progressText)
         }
-        val button = action(
-            when {
-                module.id in busyIds -> "DOWNLOADING…"
-                installed -> "INSTALLED"
-                else -> "DOWNLOAD MODULE"
-            },
-            !installed && module.id !in busyIds
-        ) { download(module) }
-        button.isEnabled = !installed && module.id !in busyIds
+        val prefs = getSharedPreferences("models", MODE_PRIVATE)
+        val selectedPath = if (module.id == "phi-ai-v3-enemy-yolo") {
+            prefs.getString("selected_yolo_tflite", null)
+        } else {
+            prefs.getString("selected_tflite", null)
+        }
+        val selectedDetector = prefs.getString("selected_detector", "pose")
+        val expectedPath = File(filesDir, "models/${fileName(module)}").absolutePath
+        val isSelected = installed && module.compatible && selectedPath == expectedPath &&
+            selectedDetector == if (module.id == "phi-ai-v3-enemy-yolo") "yolo" else "pose"
+
+        val button = when {
+            module.id in busyIds -> action("DOWNLOADING…", false) { }
+            installed && module.compatible -> action(if (isSelected) "SELECTED" else "SELECT MODEL", !isSelected) {
+                val file = File(filesDir, "models/${fileName(module)}")
+                if (file.isFile) {
+                    if (module.id == "phi-ai-v3-enemy-yolo") activateYolo(file) else activate(file)
+                    renderList()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setMessage("The installed model file could not be found. Refresh Installed and download it again.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+            installed -> action("STORED ONLY · NOT SUPPORTED", false) { }
+            else -> action("DOWNLOAD MODULE", true) { download(module) }
+        }
+        button.isEnabled = module.id !in busyIds && !(installed && (!module.compatible || isSelected))
         card.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         content.addView(card)
     }
