@@ -673,12 +673,12 @@ class ModuleManagerActivity : Activity() {
                             else -> "This .pth checkpoint needs its matching model architecture and an exported mobile runtime model."
                         })
                         .setPositiveButton("OK", null).show()
-                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
             }
         }
         row.addView(action("DELETE", false) { confirmDelete(file) },
             LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(4) })
-        card.addView(row)
+        card.addView(row, LinearLayout.LayoutParams(-1, -2))
         addAnimatedCard(card)
     }
 
