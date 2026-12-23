@@ -100,6 +100,7 @@ class DetectionService : Service() {
     @Volatile private var yoloTargetMode = false
     @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
     @Volatile private var lastMoveNetRunMs = 0L
+    @Volatile private var lastYoloRunMs = 0L
     @Volatile private var previousYoloInferenceMs = 0L
     private var overlayVisible = true
     @Volatile private var lastInferenceMs = 0L
@@ -299,11 +300,16 @@ class DetectionService : Service() {
             worker.execute {
                 try {
                     val frameTime = SystemClock.elapsedRealtime()
-                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 100L) {
+                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 250L) {
                         lastMoveNetRunMs = frameTime
                         runPose(image)
                     }
-                    if (yoloTargetMode) runYolo(image)
+                    // Keep the expensive object detector on a bounded 10 Hz schedule.
+                    // It no longer competes with every single screen-capture callback.
+                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 100L) {
+                        lastYoloRunMs = frameTime
+                        runYolo(image)
+                    }
                 } catch (e: Exception) {
                     DebugLog.error("Pose inference failed", e)
                     publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
