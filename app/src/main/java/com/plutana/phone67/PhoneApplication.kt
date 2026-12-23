@@ -10,6 +10,7 @@ class PhoneApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DebugLog.install(this)
         // Restore a newer portable settings file before any activity builds its UI.
         val restored = SettingsBackup.initialize(this)
         getSharedPreferences("screen_points", MODE_PRIVATE)
