@@ -110,7 +110,7 @@ class PoseOverlayView(context: Context) : View(context) {
     )
 
     fun setModuleStatus(label: String, loaded: Boolean) {
-        moduleLabel = label.take(24).uppercase()
+        moduleLabel = label.substringAfterLast('/').substringAfterLast('\\\\').substringBeforeLast('.').replace('_', ' ').trim().ifBlank { "MODEL" }
         moduleLoaded = loaded
         postInvalidateOnAnimation()
     }
