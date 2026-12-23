@@ -1,6 +1,7 @@
 package com.plutana.phone67
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ClipboardManager
@@ -26,6 +27,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 
@@ -175,6 +179,9 @@ class MainActivity : Activity() {
             addActionButton(this, "Open 67_phone app settings", false) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
+            addActionButton(this, "Unlock movement · fingerprint / password", true) {
+                authenticateMovement()
+            }
             addActionButton(this, "Open Accessibility settings", false) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
@@ -227,8 +234,11 @@ class MainActivity : Activity() {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             val accessibility = GestureAccessibilityService.instance
-                            if (accessibility == null) {
-                                showStatus("Touch service is off", "Android has not connected the drag service. Open the Touch permission card and follow the restricted-settings steps; the app cannot enable this sensitive permission automatically.")
+                            if (!getSharedPreferences("movement_security", MODE_PRIVATE).getBoolean("movement_unlocked", false)) {
+                                showStatus("Movement locked", "Authenticate with your fingerprint or phone screen lock first, then tap HOLD again.")
+                                authenticateMovement()
+                            } else if (!isGestureServiceEnabled() || accessibility == null) {
+                                showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings. Fingerprint/password approval cannot grant this separate Android permission.")
                                 try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
                             } else {
                                 val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
@@ -418,12 +428,85 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isGestureServiceEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val expected = ComponentName(this, GestureAccessibilityService::class.java).flattenToString()
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun authenticateMovement() {
+        val manager = BiometricManager.from(this)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        when (manager.canAuthenticate(authenticators)) {
+            BiometricManager.BIOMETRIC_SUCCESS -> Unit
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                showStatus("Set up phone security first", "Add a fingerprint or secure screen lock in Android Settings, then try again.")
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                return
+            }
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE,
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
+                showStatus("Biometric unlock unavailable", "Use your phone's secure screen lock. If Android reports no available authenticator, set a PIN, pattern, or password in Security settings.")
+                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                return
+            }
+            else -> {
+                showStatus("Authentication unavailable", "Set a fingerprint or secure screen lock in Android Settings.")
+                return
+            }
+        }
+
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    getSharedPreferences("movement_security", MODE_PRIVATE).edit()
+                        .putBoolean("movement_unlocked", true).apply()
+                    DebugLog.info("Movement feature unlocked by Android biometric/device credential")
+                    if (isGestureServiceEnabled() && GestureAccessibilityService.instance != null) {
+                        showStatus("Movement unlocked", "Authentication succeeded and Android drag permission is enabled. Hold the HOLD button to move.")
+                    } else {
+                        showStatus("One Android permission remains", "Authentication succeeded. Now enable 67_phone drag control in Accessibility settings; Android requires this separate manual approval.")
+                        try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
+                    }
+                    refreshGestureStatus()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    DebugLog.warn("Movement authentication not completed: $errorCode $errString")
+                    showStatus("Movement remains locked", errString.toString())
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    DebugLog.warn("Movement biometric not recognized")
+                    showStatus("Fingerprint not recognized", "Try again or choose your phone screen-lock credential if Android offers it.")
+                }
+            }
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock 67_phone movement")
+            .setSubtitle("Verify with fingerprint or your phone screen lock")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
+    }
+
     private fun refreshGestureStatus() {
         if (!::root.isInitialized) return
         val view = root.findViewWithTag<TextView>("gesture_service_status") ?: return
-        val connected = GestureAccessibilityService.instance != null
-        view.text = if (connected) "● Gesture service connected — HOLD can drag on screen."
-            else "○ Gesture service not connected. If its switch is gray, use the App info instructions above; this app cannot grant the restricted setting for you."
+        val connected = GestureAccessibilityService.instance != null && isGestureServiceEnabled()
+        val unlocked = getSharedPreferences("movement_security", MODE_PRIVATE).getBoolean("movement_unlocked", false)
+        view.text = when {
+            connected && unlocked -> "● Movement unlocked — fingerprint / screen-lock verified; drag service connected."
+            connected -> "● Drag service connected — authenticate to unlock movement."
+            else -> "○ Android Accessibility permission is still off. Enable 67_phone drag control in Settings; this app cannot grant it automatically."
+        }
         view.setTextColor(if (connected) Color.rgb(225, 225, 225) else Color.rgb(96, 96, 96))
     }
 
