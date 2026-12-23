@@ -450,11 +450,6 @@ class DetectionService : Service() {
                     MotionEvent.ACTION_DOWN -> {
                         val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
                         if (mouseInput && !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
-                        if (mouseInput && event.buttonState != 0) {
-                            val requiredButton = if (pointPrefs.getInt("mouse_button", 0) == 1)
-                                MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
-                            if (event.buttonState and requiredButton == 0) return@setOnTouchListener false
-                        }
                         holdDownRawX = event.rawX
                         holdDownRawY = event.rawY
                         holdStartWindowX = holdControlParams?.x ?: dp(14)
