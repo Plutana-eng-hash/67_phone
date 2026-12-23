@@ -10,6 +10,7 @@ on:
       - "models/**"
       - "*.gradle.kts"
       - "gradle.properties"
+      - "README.md"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
     inputs:
