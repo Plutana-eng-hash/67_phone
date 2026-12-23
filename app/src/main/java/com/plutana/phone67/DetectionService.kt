@@ -566,37 +566,6 @@ class DetectionService : Service() {
         refreshOverlaySettings()
     }
 
-    private fun beginHoldDrag() {
-        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        val accessibility = GestureAccessibilityService.instance
-        if (accessibility == null) {
-            holdControl?.text = "SETUP"
-            DebugLog.warn("Accessibility Service is not connected; opening Android Accessibility settings")
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
-            return
-        }
-        if (!prefs.getBoolean("move_valid", false)) {
-            holdControl?.text = "WAIT"
-            DebugLog.warn("Floating HOLD pressed before a target was detected")
-            return
-        }
-        val metrics = android.util.DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val sx = prefs.getFloat("drag_x", .5f) * metrics.widthPixels
-        val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
-        val liveX = smoothedTargetX
-        val liveY = smoothedTargetY
-        // Start the gesture at the same exact normalized coordinate as the MOVE marker.
-        val txNorm = if (liveX.isNaN()) prefs.getFloat("move_x", .5f) else liveX.coerceIn(0f, 1f)
-        val tyNorm = if (liveY.isNaN()) prefs.getFloat("move_y", .5f) else liveY.coerceIn(0f, 1f)
-        val tx = txNorm * metrics.widthPixels
-        val ty = tyNorm * metrics.heightPixels
-        accessibility.startDrag(sx, sy, tx, ty)
-        holdControl?.text = "LIVE"
-        DebugLog.info("Floating HOLD activated; start point is saved DRAG marker and live destination follows MOVE marker")
-    }
 
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
