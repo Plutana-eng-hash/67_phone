@@ -359,7 +359,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 connect(5,7); connect(7,9); connect(6,8); connect(8,10)
                 connect(11,13); connect(13,15); connect(12,14); connect(14,16)
                 // Thin light bones with a subtle dark edge remain visible over bright game scenes.
-                boneOutlinePaint.strokeWidth = 2.8f * density
+                boneOutlinePaint.strokeWidth = linePaint.strokeWidth * 2.8f
                 canvas.drawPath(skeletonPath, boneOutlinePaint)
                 canvas.drawPath(skeletonPath, linePaint)
                 // Mark shoulders, elbows, wrists, hips, knees and ankles.
