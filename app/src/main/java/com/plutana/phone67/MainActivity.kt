@@ -1,6 +1,6 @@
 package com.plutana.phone67
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -33,7 +33,7 @@ import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private val captureRequest = 701
     private val modelRequest = 702
     private lateinit var status: TextView
