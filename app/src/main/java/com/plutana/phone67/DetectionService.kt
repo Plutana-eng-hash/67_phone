@@ -455,13 +455,11 @@ class DetectionService : Service() {
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
-                        // Never activate from a finger. The bubble accepts physical mouse input only.
-                        if (!mouseInput || !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
+                        // The floating control itself is an intentional touch target. Accept a
+                        // finger press or mouse press here; touches elsewhere still pass through
+                        // because the full-screen drawing overlay remains NOT_TOUCHABLE.
+                        if (!pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
                         val editing = pointPrefs.getBoolean("move_hold_button", false)
-                        // RMB is the aim hold; left click is only used to reposition the bubble in edit mode.
-                        if (!editing && event.buttonState and MotionEvent.BUTTON_SECONDARY == 0 &&
-                            event.actionButton != MotionEvent.BUTTON_SECONDARY) return@setOnTouchListener false
                         holdDownRawX = event.rawX
                         holdDownRawY = event.rawY
                         holdStartWindowX = holdControlParams?.x ?: dp(14)
@@ -471,6 +469,7 @@ class DetectionService : Service() {
                         if (!holdEditGesture) {
                             pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
                             holdControl?.text = "AIM"
+                            DebugLog.info("Floating MOUSE control pressed; aim guidance held")
                         } else {
                             holdControl?.text = "MOVE"
                         }
@@ -527,6 +526,7 @@ class DetectionService : Service() {
                         holdMoving = false
                         holdControl?.text = "MOUSE"
                         holdEditGesture = false
+                        DebugLog.info("Floating MOUSE control released; aim guidance stopped")
                         true
                     }
                     else -> true
