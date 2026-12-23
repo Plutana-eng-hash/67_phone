@@ -300,6 +300,30 @@ class MainActivity : Activity() {
                             }
                             true
                         }
+                        MotionEvent.ACTION_BUTTON_PRESS -> {
+                            if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
+                                getSharedPreferences("screen_points", MODE_PRIVATE).getBoolean("mouse_hold_enabled", true)) {
+                                val accessibility = GestureAccessibilityService.instance
+                                if (!isGestureServiceEnabled() || accessibility == null) {
+                                    showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings.")
+                                } else {
+                                    val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                                    if (prefs.getBoolean("move_valid", false)) {
+                                        val metrics = DisplayMetrics()
+                                        @Suppress("DEPRECATION")
+                                        (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+                                        accessibility.startDrag(
+                                            prefs.getFloat("drag_x", .5f) * metrics.widthPixels,
+                                            prefs.getFloat("drag_y", .5f) * metrics.heightPixels,
+                                            prefs.getFloat("move_x", .5f) * metrics.widthPixels,
+                                            prefs.getFloat("move_y", .5f) * metrics.heightPixels
+                                        )
+                                        showStatus("RMB aim active", "Release the right mouse button to stop.")
+                                    }
+                                }
+                            }
+                            true
+                        }
                         MotionEvent.ACTION_BUTTON_RELEASE -> {
                             if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
                                 GestureAccessibilityService.instance?.stopDrag()
