@@ -318,7 +318,7 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Saved layout & settings", "Choose a JSON backup file in Downloads or another folder. Changes update the selected file automatically. Android device backup is also requested when enabled.")
+            addHeading(this, "Saved layout & settings", "Choose a JSON backup file in Downloads or another folder. Changes update it automatically. After reinstall, select the file again if Android backup did not restore your settings.")
             addActionButton(this, "Choose / create backup file", true) {
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
