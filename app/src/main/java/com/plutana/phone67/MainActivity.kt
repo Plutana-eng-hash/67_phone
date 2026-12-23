@@ -693,6 +693,7 @@ class MainActivity : Activity() {
             else prefs.remove("selected_tflite")
             prefs.apply()
             refreshModelStatus()
+            sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
             when (extension) {
                 "pt" -> showStatus("PyTorch file imported", "Saved locally only; this file is not running in the TFLite engine. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
                 "pth" -> showStatus("PyTorch weights imported", "Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
