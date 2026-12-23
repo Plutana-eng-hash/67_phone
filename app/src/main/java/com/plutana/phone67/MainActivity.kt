@@ -229,7 +229,7 @@ class MainActivity : Activity() {
             }
             addActionButton(this, "Import model file", false) { chooseModel() }
             addActionButton(this, "Use built-in model", false) {
-                getSharedPreferences("models", MODE_PRIVATE).edit().remove("selected_tflite").remove("selected_name").apply()
+                getSharedPreferences("models", MODE_PRIVATE).edit().remove("selected_tflite").remove("selected_name").putString("selected_detector", "pose").apply()
                 refreshModelStatus()
             }
         }
