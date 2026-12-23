@@ -496,15 +496,14 @@ class DetectionService : Service() {
                         true
                     }
                     MotionEvent.ACTION_BUTTON_RELEASE -> {
-                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY && holdStarted) {
+                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
                             holdPending = false
                             holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                            GestureAccessibilityService.instance?.stopDrag()
+                            if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
                             holdStarted = false
                             holdMoving = false
                             holdControl?.text = "HOLD"
                             holdEditGesture = false
-                            return@setOnTouchListener true
                         }
                         true
                     }
