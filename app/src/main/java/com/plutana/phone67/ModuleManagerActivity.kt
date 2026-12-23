@@ -517,7 +517,11 @@ class ModuleManagerActivity : Activity() {
             else -> action("↓  DOWNLOAD MODULE", true) { download(module) }
         }
         button.isEnabled = module.id !in busyIds && !(installed && (!module.compatible || isSelected))
-        card.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(11) })
+        card.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(10)
+            leftMargin = dp(1)
+            rightMargin = dp(1)
+        })
         addAnimatedCard(card)
     }
 
@@ -648,13 +652,16 @@ class ModuleManagerActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            setPadding(0, dp(2), 0, dp(2))
         }
         when {
             module?.compatible == true || isYolo -> {
                 row.addView(action(if (isSelected) "✓ ACTIVE" else "SELECT", !isSelected) {
                     if (isYolo) activateYolo(file) else activate(file)
                     renderList()
-                }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
             }
             file.extension.equals("pt", true) || file.extension.equals("pth", true) || file.extension.equals("task", true) -> {
                 row.addView(action("FILE DETAILS", false) {
@@ -670,7 +677,7 @@ class ModuleManagerActivity : Activity() {
             }
         }
         row.addView(action("DELETE", false) { confirmDelete(file) },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(4) })
         card.addView(row)
         addAnimatedCard(card)
     }
@@ -886,6 +893,15 @@ class ModuleManagerActivity : Activity() {
             }
             false
         }
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setPadding(dp(7), dp(4), dp(7), dp(4))
         setOnClickListener { click() }
     }
 
