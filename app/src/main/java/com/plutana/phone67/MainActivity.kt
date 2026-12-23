@@ -130,7 +130,7 @@ class MainActivity : Activity() {
                 text = "Ready to start"
                 textSize = 17f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(29, 29, 29))
+                setTextColor(Color.rgb(238, 238, 238))
                 setPadding(0, dp(13), 0, dp(4))
             }
             addView(status)
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
             text = title
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(54, 54, 54))
+            setTextColor(Color.rgb(238, 238, 238))
         })
         parent.addView(TextView(this).apply {
             text = subtitle
