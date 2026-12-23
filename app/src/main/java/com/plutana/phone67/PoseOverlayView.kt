@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.view.View
 
 data class PosePoint(val x: Float, val y: Float, val confidence: Float)
@@ -30,6 +31,7 @@ class PoseOverlayView(context: Context) : View(context) {
     private val trackedX = Array(6) { FloatArray(17) { Float.NaN } }
     private val trackedY = Array(6) { FloatArray(17) { Float.NaN } }
     private var emptyPoseFrames = 0
+    private val skeletonPath = Path()
 
     private val density = context.resources.displayMetrics.density
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
@@ -119,10 +121,10 @@ class PoseOverlayView(context: Context) : View(context) {
                 val filtered = pose.points.mapIndexed { joint, point ->
                     val oldX = trackedX[slot][joint]
                     val oldY = trackedY[slot][joint]
-                    if (point.confidence < .28f) {
+                    if (point.confidence < .42f) {
                         PosePoint(if (oldX.isNaN()) point.x else oldX,
                             if (oldY.isNaN()) point.y else oldY,
-                            if (oldX.isNaN() || oldY.isNaN()) 0f else .50f)
+                            if (oldX.isNaN() || oldY.isNaN()) 0f else .52f)
                     } else if (oldX.isNaN() || oldY.isNaN()) {
                         trackedX[slot][joint] = point.x
                         trackedY[slot][joint] = point.y
@@ -198,49 +200,42 @@ class PoseOverlayView(context: Context) : View(context) {
             }
 
             if (showSkeleton && points.size >= 17) {
-                val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
-                for (boneIndex in bones.indices) {
-                    val pair = bones[boneIndex]
-                    val a = points[pair[0]]
-                    val b = points[pair[1]]
-                    val dx = a.x - b.x
-                    val dy = a.y - b.y
-                    val segmentPixels = kotlin.math.hypot(dx * w, dy * h)
-                    val segmentNorm = kotlin.math.hypot(dx, dy)
-                    val maxBodyFraction = if (pair[0] == 5 && pair[1] == 6) .58f else .82f
-                    if (a.confidence >= .38f && b.confidence >= .38f &&
-                        segmentPixels > 5f * density && segmentNorm <= bodyHeight * maxBodyFraction) {
-                        canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
+                // One connected body path: head/neck, shoulders, torso, hips,
+                // with arms and legs branching from the same body structure.
+                skeletonPath.reset()
+                fun valid(i: Int) = points[i].confidence >= .32f
+                fun connect(a: Int, b: Int) {
+                    if (!valid(a) || !valid(b)) return
+                    val p = points[a]; val q = points[b]
+                    if (kotlin.math.hypot((p.x-q.x)*w, (p.y-q.y)*h) > 4f*density) {
+                        skeletonPath.moveTo(p.x*w, p.y*h)
+                        skeletonPath.lineTo(q.x*w, q.y*h)
                     }
                 }
-
-                // One thin centerline replaces the two side-by-side torso bones.
+                if (valid(5) && valid(6)) {
+                    val ls = points[5]; val rs = points[6]
+                    val sx = (ls.x + rs.x) * .5f; val sy = (ls.y + rs.y) * .5f
+                    skeletonPath.moveTo(ls.x*w, ls.y*h); skeletonPath.lineTo(rs.x*w, rs.y*h)
+                    if (valid(0)) {
+                        val nose = points[0]
+                        skeletonPath.moveTo(nose.x*w, nose.y*h); skeletonPath.lineTo(sx*w, sy*h)
+                    }
+                    if (valid(11) && valid(12)) {
+                        val lh = points[11]; val rh = points[12]
+                        val hx = (lh.x + rh.x) * .5f; val hy = (lh.y + rh.y) * .5f
+                        skeletonPath.moveTo(sx*w, sy*h); skeletonPath.lineTo(hx*w, hy*h)
+                        skeletonPath.moveTo(lh.x*w, lh.y*h); skeletonPath.lineTo(rh.x*w, rh.y*h)
+                    }
+                }
+                connect(5,7); connect(7,9); connect(6,8); connect(8,10)
+                connect(11,13); connect(13,15); connect(12,14); connect(14,16)
+                canvas.drawPath(skeletonPath, linePaint)
                 val ls = points[5]; val rs = points[6]
                 val lh = points[11]; val rh = points[12]
-                if (ls.confidence >= .42f && rs.confidence >= .42f &&
-                    lh.confidence >= .42f && rh.confidence >= .42f) {
-                    val sx = (ls.x + rs.x) * .5f * w
-                    val sy = (ls.y + rs.y) * .5f * h
-                    val hx = (lh.x + rh.x) * .5f * w
-                    val hy = (lh.y + rh.y) * .5f * h
-                    if (kotlin.math.hypot(sx - hx, sy - hy) > 5f * density) {
-                        canvas.drawLine(sx, sy, hx, hy, linePaint)
-                    }
-                }
-
-                // Only three tiny reference dots: head, shoulder center and hip center.
-                val nose = points[0]
-                if (nose.confidence >= .48f) {
-                    canvas.drawCircle(nose.x * w, nose.y * h, jointRadius, jointPaint)
-                }
-                if (ls.confidence >= .42f && rs.confidence >= .42f) {
-                    canvas.drawCircle((ls.x + rs.x) * .5f * w, (ls.y + rs.y) * .5f * h, jointRadius, jointPaint)
-                }
-                if (lh.confidence >= .42f && rh.confidence >= .42f) {
-                    canvas.drawCircle((lh.x + rh.x) * .5f * w, (lh.y + rh.y) * .5f * h, jointRadius, jointPaint)
-                }
-            }
-        }
+                if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius, jointPaint)
+                if (valid(5) && valid(6)) canvas.drawCircle((ls.x+rs.x)*.5f*w, (ls.y+rs.y)*.5f*h, jointRadius, jointPaint)
+                if (valid(11) && valid(12)) canvas.drawCircle((lh.x+rh.x)*.5f*w, (lh.y+rh.y)*.5f*h, jointRadius, jointPaint)
+            }        }
 
         if (showMarkers) {
             val sx = dragX * w
