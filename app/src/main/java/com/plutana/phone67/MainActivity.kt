@@ -1,6 +1,7 @@
 package com.plutana.phone67
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ClipboardManager
@@ -40,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var pointPreview: ScreenPointPreviewView
     private lateinit var root: LinearLayout
     private var statusReceiverRegistered = false
+    private var globalMouseStatus: TextView? = null
     private val tabPages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, TextView>()
 
@@ -174,14 +176,24 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("MORE")) {
-            addHeading(this, "Mouse input & Android permissions", "67_phone does not request Accessibility gesture control. Android keeps your physical mouse input native to the foreground app.")
+            addHeading(this, "Global mouse RMB detection", "Optional Android Accessibility service for detecting a right-button hold anywhere, including over another app.")
             addView(TextView(this@MainActivity).apply {
-                text = "The MOUSE bubble is a small overlay control. Android only sends mouse events to it while the pointer is over the bubble; a regular app cannot globally read RMB or reposition another app's hardware cursor. Enabling Accessibility mouse-motion capture would consume those mouse events instead of passing them to your game, and injecting input into other apps requires a privileged Android permission. For that reason, this build does not enable mouse-event interception, touchscreen gestures, or remote phone control. Your game's normal mouse movement and clicks remain untouched."
+                text = "When enabled on Android 14 or newer, Android routes physical mouse events to 67_phone globally. This lets the app detect RMB press and release even when a game is in front. IMPORTANT: Android does not forward those captured mouse events to the game while this service is listening, so the game's mouse controls may stop responding. This service requests only SOURCE_MOUSE events. It does not read window text/content, watch touchscreen input, inject clicks, move the cursor, or control phone settings. Turn the service off in Android Accessibility settings to restore normal mouse delivery."
                 textSize = 13f
                 setTextColor(Color.rgb(180, 180, 180))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(Color.rgb(29, 29, 29), dp(14))
             })
+            globalMouseStatus = TextView(this@MainActivity).apply {
+                textSize = 12f
+                setTextColor(Color.rgb(185, 185, 185))
+                setPadding(0, dp(10), 0, dp(8))
+                text = globalMouseServiceStatus()
+            }
+            addView(globalMouseStatus)
+            addActionButton(this, "Open Accessibility settings", true) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
             addActionButton(this, "Open Android overlay permission", false) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
@@ -416,6 +428,20 @@ class MainActivity : Activity() {
             addView(root)
         })
         showStatus("Ready to start", "Tap Start screen detection and approve the Android screen-capture prompt.")
+    }
+
+    private fun globalMouseServiceStatus(): String {
+        if (Build.VERSION.SDK_INT < 34) return "Unavailable on this Android version. Global mouse capture requires Android 14 or newer."
+        val enabledServices = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val component = ComponentName(this, GlobalMouseAccessibilityService::class.java).flattenToString()
+        val enabled = enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
+        return if (enabled) {
+            "STATUS: GLOBAL MOUSE DETECTION ENABLED · RMB events are routed to 67_phone and may not reach your game."
+        } else {
+            "STATUS: OFF · Open Accessibility settings, select 67_phone global mouse detection, and enable it to use global RMB detection."
+        }
     }
 
     private fun selectTab(tab: String) {
@@ -744,6 +770,7 @@ class MainActivity : Activity() {
         super.onResume()
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
+        globalMouseStatus?.text = globalMouseServiceStatus()
         if (::pointPreview.isInitialized) {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
