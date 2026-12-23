@@ -450,6 +450,10 @@ class DetectionService : Service() {
                     MotionEvent.ACTION_DOWN -> {
                         val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
                         if (mouseInput && !pointPrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
+                        // Mouse aiming is deliberately RMB-only: a primary/left click
+                        // must pass through and never start a gesture.
+                        if (mouseInput && event.buttonState and MotionEvent.BUTTON_SECONDARY == 0 &&
+                            event.actionButton != MotionEvent.BUTTON_SECONDARY) return@setOnTouchListener false
                         holdDownRawX = event.rawX
                         holdDownRawY = event.rawY
                         holdStartWindowX = holdControlParams?.x ?: dp(14)
@@ -488,6 +492,19 @@ class DetectionService : Service() {
                                     pointPrefs.edit().putInt("hold_x", lp.x).putInt("hold_y", lp.y).apply()
                                 } catch (e: Exception) { DebugLog.error("Could not move floating HOLD button", e) }
                             }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_BUTTON_RELEASE -> {
+                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY && holdStarted) {
+                            holdPending = false
+                            holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
+                            GestureAccessibilityService.instance?.stopDrag()
+                            holdStarted = false
+                            holdMoving = false
+                            holdControl?.text = "HOLD"
+                            holdEditGesture = false
+                            return@setOnTouchListener true
                         }
                         true
                     }
