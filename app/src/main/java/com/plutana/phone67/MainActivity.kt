@@ -234,6 +234,33 @@ class MainActivity : Activity() {
             }
         }
 
+        addCard(tabPages.getValue("VIS")) {
+            addHeading(this, "Detection display", "Choose which live detection layers appear over the captured screen.")
+            val visOptions = listOf(
+                "DETECTION BOXES" to ("show_boxes" to false),
+                "SKELETON LINES" to ("show_skeleton" to true),
+                "POSE MESH" to ("show_mesh" to false),
+                "JOINT DOTS" to ("draw_show_joints" to true),
+                "PERSON IDS" to ("draw_show_names" to true),
+                "CONFIDENCE" to ("show_confidence" to false),
+                "DETECTED COUNT" to ("show_detection_count" to true),
+                "MODULE LOADED" to ("show_module_status" to true)
+            )
+            visOptions.chunked(2).forEach { pair ->
+                val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                pair.forEachIndexed { index, option ->
+                    row.addView(createMiniToggle(option.first, option.second.first, option.second.second),
+                        LinearLayout.LayoutParams(0, dp(43), 1f).apply { if (index == 0) rightMargin = dp(5) else leftMargin = dp(5) })
+                }
+                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, dp(43), 1f))
+                addView(row)
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = "The mesh is a lightweight 2D surface guide derived from the detected pose landmarks. It adds no model inference and does not replace the AI model."
+                textSize = 11f; setTextColor(Color.rgb(145,145,145)); setPadding(0,dp(9),0,0)
+            })
+        }
+
         addCard(tabPages.getValue("AIM")) {
             addHeading(this, "Hold to drag", "When a person is detected, hold to drag toward the live head / upper-chest target. Release to stop.")
             val hold = Button(this@MainActivity).apply {
@@ -354,7 +381,11 @@ class MainActivity : Activity() {
             val drawRow = LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL }
             drawRow.addView(createCycleSetting("BONE COLOR","draw_color",intArrayOf(0,1,2,3),arrayOf("White","Purple","Mint","Red")),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
             drawRow.addView(createCycleSetting("THICKNESS","draw_thickness",intArrayOf(1,2,3,4),arrayOf("Thin","Normal","Bold","Heavy")),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
-            addView(drawRow)
+            addView(drawRow)            addActionButton(this, "Open custom color picker", false) { showDrawColorPicker() }
+            addActionButton(this, "Reset to preset color", false) {
+                getSharedPreferences("screen_points", MODE_PRIVATE).edit().remove("draw_color_custom").apply()
+                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+            }
             val drawRow2=LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL;setPadding(0,dp(7),0,0) }
             drawRow2.addView(createMiniToggle("JOINT DOTS","draw_show_joints",true),LinearLayout.LayoutParams(0,dp(42),1f).apply { rightMargin=dp(5) })
             drawRow2.addView(createMiniToggle("PERSON LABELS","draw_show_names",true),LinearLayout.LayoutParams(0,dp(42),1f).apply { leftMargin=dp(5) })
@@ -494,11 +525,61 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val current = prefs.getInt(key, defaults[key] ?: values.first())
                 val currentIndex = values.indexOf(current).let { if (it < 0) 0 else it }
-                prefs.edit().putInt(key, values[(currentIndex + 1) % values.size]).apply()
-                render(this)
-                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle(label)
+                    .setItems(labels) { _, which ->
+                        prefs.edit().putInt(key, values[which]).apply()
+                        render(this)
+                        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
         }
+    }
+
+    private fun showDrawColorPicker() {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val initial = prefs.getInt("draw_color_custom", Color.rgb(183, 112, 255))
+        val rgb = intArrayOf(Color.red(initial), Color.green(initial), Color.blue(initial))
+        val labels = arrayOf("RED", "GREEN", "BLUE")
+        val preview = View(this).apply { background = rounded(Color.rgb(rgb[0], rgb[1], rgb[2]), dp(14)) }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(8))
+            addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(12) })
+        }
+        labels.forEachIndexed { channel, name ->
+            panel.addView(TextView(this).apply {
+                text = "$name  ·  ${rgb[channel]}"
+                textSize = 11f
+                setTextColor(Color.rgb(210, 210, 210))
+                setPadding(0, dp(5), 0, dp(2))
+                tag = "color_label_$channel"
+            })
+            panel.addView(android.widget.SeekBar(this).apply {
+                max = 255
+                progress = rgb[channel]
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                        rgb[channel] = value
+                        preview.background = rounded(Color.rgb(rgb[0], rgb[1], rgb[2]), dp(14))
+                        panel.findViewWithTag<TextView>("color_label_$channel")?.text = "$name  ·  $value"
+                    }
+                    override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+                })
+            })
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Custom skeleton color")
+            .setView(panel)
+            .setPositiveButton("Apply") { _, _ ->
+                prefs.edit().putInt("draw_color_custom", Color.rgb(rgb[0], rgb[1], rgb[2])).apply()
+                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun isGestureServiceEnabled(): Boolean {
