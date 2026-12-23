@@ -501,7 +501,10 @@ class DetectionService : Service() {
         val buttonParams = WindowManager.LayoutParams(
             dp(savedSize), dp(savedSize),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -731,7 +734,9 @@ class DetectionService : Service() {
         smoothedTargetX = if (oldX.isNaN()) target.x else oldX * (1f - responsiveness) + target.x * responsiveness
         smoothedTargetY = if (oldY.isNaN()) target.y else oldY * (1f - responsiveness) + target.y * responsiveness
         lastPoseMs = now
-        val targetX = smoothedTargetX.coerceIn(0f, 1f)
+        // Keep the detector's vertical anchor/angle unchanged. A small horizontal
+        // nudge moves only the MOVE point to the right, away from the central aim area.
+        val targetX = (smoothedTargetX + 0.025f).coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         // Keep the live gesture target at full inference rate, but persist UI preferences
         // only on first acquisition and then at 4 Hz instead of scheduling disk writes per frame.
@@ -812,7 +817,8 @@ class DetectionService : Service() {
         smoothedTargetX = if (oldX.isNaN()) best.targetX else oldX * (1f - responsiveness) + best.targetX * responsiveness
         smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
         lastPoseMs = now
-        val targetX = smoothedTargetX.coerceIn(0f, 1f)
+        // Horizontal-only MOVE offset; preserve the detected vertical position.
+        val targetX = (smoothedTargetX + 0.025f).coerceIn(0f, 1f)
         val targetY = smoothedTargetY.coerceIn(0f, 1f)
         if (!persistedMoveValid || now - lastTargetPrefsWriteMs >= 250L) {
             prefs.edit().putFloat("move_x", targetX).putFloat("move_y", targetY).putBoolean("move_valid", true).apply()
