@@ -96,26 +96,12 @@ jobs:
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
 
-      - name: Build debug validation APK
+      - name: Compile and test debug variant (validation only)
         shell: bash
         run: |
           set -euo pipefail
           gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
-          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$DEBUG_APK"
-          mkdir -p dist
-          cp "$DEBUG_APK" dist/67_phone-debug-diagnostics.apk
-          sha256sum dist/67_phone-debug-diagnostics.apk > dist/67_phone-debug-diagnostics.apk.sha256
-
-      - name: Upload debug validation APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: 67_phone-debug-diagnostics-not-for-updates
-          path: |
-            dist/67_phone-debug-diagnostics.apk
-            dist/67_phone-debug-diagnostics.apk.sha256
-          if-no-files-found: error
-          retention-days: 14
+          test -s "app/build/outputs/apk/debug/app-debug.apk"
 
       - name: Build signed release APK
         id: release_build
