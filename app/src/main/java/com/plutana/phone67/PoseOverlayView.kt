@@ -52,6 +52,8 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showModuleStatus = true
     @Volatile private var moduleLabel = "MOVENET"
     @Volatile private var moduleLoaded = false
+
+    private val density = context.resources.displayMetrics.density
     private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(150, 183, 112, 255)
         style = Paint.Style.STROKE
@@ -59,8 +61,6 @@ class PoseOverlayView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-
-    private val density = context.resources.displayMetrics.density
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
         color = Color.rgb(232, 232, 232); style = Paint.Style.STROKE
         strokeWidth = 1.15f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
