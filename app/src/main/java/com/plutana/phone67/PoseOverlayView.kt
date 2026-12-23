@@ -26,6 +26,9 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showFps = true
     @Volatile private var showDragLabel = true
     @Volatile private var showMoveLabel = true
+    @Volatile private var showJointDots = true
+    @Volatile private var showPersonNames = true
+    private val stylePrefs = context.getSharedPreferences("screen_points", Context.MODE_PRIVATE)
     @Volatile private var poses: List<DetectedPose> = emptyList()
     // Short-term history prevents one bad inference from flinging a joint across the screen.
     private val trackedX = Array(6) { FloatArray(17) { Float.NaN } }
@@ -112,6 +115,15 @@ class PoseOverlayView(context: Context) : View(context) {
         showFps = fpsVisible
         showDragLabel = dragLabelVisible
         showMoveLabel = moveLabelVisible
+        showJointDots = stylePrefs.getBoolean("draw_show_joints", true)
+        showPersonNames = stylePrefs.getBoolean("draw_show_names", true)
+        val colors = intArrayOf(Color.rgb(238,238,238), Color.rgb(183,112,255), Color.rgb(83,238,177), Color.rgb(255,104,104))
+        val drawColor = colors[stylePrefs.getInt("draw_color", 0).coerceIn(0, colors.lastIndex)]
+        val thickness = floatArrayOf(.9f, 1.25f, 1.75f, 2.35f)[stylePrefs.getInt("draw_thickness", 1).coerceIn(1, 4) - 1] * density
+        linePaint.color = drawColor
+        linePaint.strokeWidth = thickness
+        jointPaint.color = drawColor
+        boneOutlinePaint.strokeWidth = thickness * 2.8f
         if (fpsValue != null) fps = fpsValue.coerceIn(0f, 120f)
         if (detected.isEmpty()) {
             emptyPoseFrames++
@@ -311,7 +323,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 if (right - left > 8f * density && bottom - top > 8f * density) {
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
-                    canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${if (pose.trackId > 0) pose.trackId else poseIndex + 1}", left + 6f * density,
+                    if (showPersonNames) canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${if (pose.trackId > 0) pose.trackId else poseIndex + 1}", left + 6f * density,
                         (top - 5f * density).coerceAtLeast(14f * density), textPaint)
                 }
             }
@@ -351,13 +363,15 @@ class PoseOverlayView(context: Context) : View(context) {
                 canvas.drawPath(skeletonPath, boneOutlinePaint)
                 canvas.drawPath(skeletonPath, linePaint)
                 // Mark shoulders, elbows, wrists, hips, knees and ankles.
-                for (joint in intArrayOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)) {
-                    if (valid(joint)) {
-                        val point = points[joint]
-                        canvas.drawCircle(point.x * w, point.y * h, jointRadius, jointPaint)
+                if (showJointDots) {
+                    for (joint in intArrayOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)) {
+                        if (valid(joint)) {
+                            val point = points[joint]
+                            canvas.drawCircle(point.x * w, point.y * h, jointRadius, jointPaint)
+                        }
                     }
+                    if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius * 1.25f, jointPaint)
                 }
-                if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius * 1.25f, jointPaint)
             }
         }
 
