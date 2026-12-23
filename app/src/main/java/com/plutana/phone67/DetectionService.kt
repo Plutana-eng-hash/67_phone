@@ -153,6 +153,9 @@ class DetectionService : Service() {
             } else {
                 worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
             }
+            // Keep the overlay label tied to the model that actually passed validation.
+            // If an imported file is incompatible, report the built-in model instead.
+            loadedPoseModuleName = if (selectedFileIsPoseModel) selectedFile?.name ?: MODEL_FILE else MODEL_FILE
 
             // A custom imported .tflite that failed the MoveNet tensor contract may
             // instead be a YOLO detector. Prefer the explicit YOLO selection, then
