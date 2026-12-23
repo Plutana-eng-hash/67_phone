@@ -235,7 +235,8 @@ class PoseOverlayView(context: Context) : View(context) {
                 if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius, jointPaint)
                 if (valid(5) && valid(6)) canvas.drawCircle((ls.x+rs.x)*.5f*w, (ls.y+rs.y)*.5f*h, jointRadius, jointPaint)
                 if (valid(11) && valid(12)) canvas.drawCircle((lh.x+rh.x)*.5f*w, (lh.y+rh.y)*.5f*h, jointRadius, jointPaint)
-            }        }
+            }
+        }
 
         if (showMarkers) {
             val sx = dragX * w
