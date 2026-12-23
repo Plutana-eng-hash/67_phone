@@ -576,6 +576,8 @@ class DetectionService : Service() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
         overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
+        val activeModule = if (yoloEngine != null) "PHI AI V3" else "MOVENET"
+        overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null)
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
         holdControlParams?.let { lp ->
