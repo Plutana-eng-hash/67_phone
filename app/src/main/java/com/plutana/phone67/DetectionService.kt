@@ -98,6 +98,7 @@ class DetectionService : Service() {
     private var gpuDelegate: GpuDelegate? = null
     private var yoloEngine: YoloTfliteEngine? = null
     @Volatile private var yoloTargetMode = false
+    @Volatile private var loadedPoseModuleName = MODEL_FILE
     @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
     @Volatile private var lastMoveNetRunMs = 0L
     @Volatile private var lastYoloRunMs = 0L
@@ -610,8 +611,13 @@ class DetectionService : Service() {
         overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
         // Report the detector that is actually driving the MOVE target, not merely
         // a model runtime that happens to be initialized for skeleton rendering.
-        val activeModule = if (yoloTargetMode && yoloEngine != null) "PHI AI V3" else "MOVENET"
-        overlay?.setModuleStatus(activeModule, interpreter != null)
+        val modelPrefs = getSharedPreferences("models", MODE_PRIVATE)
+        val activeModule = if (yoloTargetMode && yoloEngine != null) {
+            modelPrefs.getString("selected_yolo_tflite", null)?.let { File(it).name } ?: "PHI_AI_V3.tflite"
+        } else {
+            loadedPoseModuleName
+        }
+        overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null)
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
         holdControlParams?.let { lp ->
