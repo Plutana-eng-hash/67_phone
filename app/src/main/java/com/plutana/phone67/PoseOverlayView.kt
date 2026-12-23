@@ -8,7 +8,7 @@ import android.graphics.Path
 import android.view.View
 
 data class PosePoint(val x: Float, val y: Float, val confidence: Float)
-data class DetectedPose(val points: List<PosePoint>, val confidence: Float, val boxTop: Float = 0f, val boxLeft: Float = 0f, val boxBottom: Float = 0f, val boxRight: Float = 0f)
+data class DetectedPose(val points: List<PosePoint>, val confidence: Float, val boxTop: Float = 0f, val boxLeft: Float = 0f, val boxBottom: Float = 0f, val boxRight: Float = 0f, val trackId: Int = 0)
 
 /** Lightweight, non-touchable live pose HUD. Coordinates are normalized to the captured display. */
 class PoseOverlayView(context: Context) : View(context) {
@@ -33,6 +33,12 @@ class PoseOverlayView(context: Context) : View(context) {
     // Keep person identity stable when detector result order changes.
     private val trackCenterX = FloatArray(6) { Float.NaN }
     private val trackCenterY = FloatArray(6) { Float.NaN }
+    private val trackVelocityX = FloatArray(6)
+    private val trackVelocityY = FloatArray(6)
+    private val trackLeft = FloatArray(6) { Float.NaN }
+    private val trackTop = FloatArray(6) { Float.NaN }
+    private val trackRight = FloatArray(6) { Float.NaN }
+    private val trackBottom = FloatArray(6) { Float.NaN }
     private val trackMisses = IntArray(6)
     private var emptyPoseFrames = 0
     private val skeletonPath = Path()
@@ -114,6 +120,12 @@ class PoseOverlayView(context: Context) : View(context) {
                     trackCenterX[slot] = Float.NaN
                     trackCenterY[slot] = Float.NaN
                     trackMisses[slot] = 0
+                    trackVelocityX[slot] = 0f
+                    trackVelocityY[slot] = 0f
+                    trackLeft[slot] = Float.NaN
+                    trackTop[slot] = Float.NaN
+                    trackRight[slot] = Float.NaN
+                    trackBottom[slot] = Float.NaN
                     for (joint in 0 until 17) {
                         trackedX[slot][joint] = Float.NaN
                         trackedY[slot][joint] = Float.NaN
@@ -127,38 +139,83 @@ class PoseOverlayView(context: Context) : View(context) {
             emptyPoseFrames = 0
             for (slot in 0 until 6) trackMisses[slot]++
             val usedSlots = BooleanArray(6)
-            val assigned = detected.take(6).map { pose ->
-                val centerX = if (pose.boxRight > pose.boxLeft) (pose.boxLeft + pose.boxRight) * .5f
+            val poseCenters = detected.take(6).map { pose ->
+                val cx = if (pose.boxRight > pose.boxLeft) (pose.boxLeft + pose.boxRight) * .5f
                     else pose.points.getOrNull(5)?.takeIf { it.confidence > .15f }?.x
                         ?: pose.points.getOrNull(11)?.x ?: .5f
-                val centerY = if (pose.boxBottom > pose.boxTop) (pose.boxTop + pose.boxBottom) * .5f
+                val cy = if (pose.boxBottom > pose.boxTop) (pose.boxTop + pose.boxBottom) * .5f
                     else pose.points.getOrNull(5)?.takeIf { it.confidence > .15f }?.y
                         ?: pose.points.getOrNull(11)?.y ?: .5f
-                var bestSlot = -1
-                var bestDistance = Float.MAX_VALUE
+                cx to cy
+            }
+            // Build all candidate matches first, then assign the globally cheapest pairs.
+            // This avoids the detector's changing row order stealing another person's joints.
+            val candidates = ArrayList<Triple<Float, Int, Int>>(36)
+            for (poseIndex in poseCenters.indices) {
+                val (cx, cy) = poseCenters[poseIndex]
+                val pose = detected[poseIndex]
                 for (slot in 0 until 6) {
-                    if (usedSlots[slot] || trackCenterX[slot].isNaN() || trackMisses[slot] > 8) continue
-                    val distance = kotlin.math.hypot(centerX - trackCenterX[slot], centerY - trackCenterY[slot])
-                    if (distance < bestDistance && distance < .28f) {
-                        bestDistance = distance
-                        bestSlot = slot
+                    if (trackCenterX[slot].isNaN() || trackMisses[slot] > 8) continue
+                    val predictionFrames = (trackMisses[slot] + 1).coerceAtMost(3)
+                    val predictedX = trackCenterX[slot] + trackVelocityX[slot] * predictionFrames
+                    val predictedY = trackCenterY[slot] + trackVelocityY[slot] * predictionFrames
+                    val distance = kotlin.math.hypot(cx - predictedX, cy - predictedY)
+                    val overlap = trackIoU(slot, pose)
+                    val oldArea = ((trackRight[slot] - trackLeft[slot]).coerceAtLeast(.001f) *
+                        (trackBottom[slot] - trackTop[slot]).coerceAtLeast(.001f))
+                    val newArea = ((pose.boxRight - pose.boxLeft).coerceAtLeast(.001f) *
+                        (pose.boxBottom - pose.boxTop).coerceAtLeast(.001f))
+                    val sizeDelta = kotlin.math.abs(kotlin.math.ln(newArea / oldArea))
+                    val gate = .22f + trackMisses[slot] * .018f
+                    if (distance <= gate || overlap > .01f) {
+                        val cost = distance + (1f - overlap) * .12f + sizeDelta * .035f
+                        candidates.add(Triple(cost, poseIndex, slot))
                     }
                 }
-                if (bestSlot < 0) {
-                    bestSlot = (0 until 6).firstOrNull { !usedSlots[it] && (trackCenterX[it].isNaN() || trackMisses[it] > 8) }
-                        ?: (0 until 6).filter { !usedSlots[it] }.minByOrNull { trackMisses[it] } ?: 0
-                    if (!trackCenterX[bestSlot].isNaN() && trackMisses[bestSlot] > 8) {
-                        for (joint in 0 until 17) {
-                            trackedX[bestSlot][joint] = Float.NaN
-                            trackedY[bestSlot][joint] = Float.NaN
-                        }
-                    }
+            }
+            candidates.sortBy { it.first }
+            val poseSlots = IntArray(poseCenters.size) { -1 }
+            for ((cost, poseIndex, slot) in candidates) {
+                if (cost > .48f || poseSlots[poseIndex] >= 0 || usedSlots[slot]) continue
+                poseSlots[poseIndex] = slot
+                usedSlots[slot] = true
+            }
+            for (poseIndex in poseCenters.indices) {
+                if (poseSlots[poseIndex] >= 0) continue
+                val slot = (0 until 6).firstOrNull {
+                    !usedSlots[it] && (trackCenterX[it].isNaN() || trackMisses[it] > 8)
+                } ?: continue
+                // A reused slot starts a new identity: never blend its joints with the old person.
+                for (joint in 0 until 17) {
+                    trackedX[slot][joint] = Float.NaN
+                    trackedY[slot][joint] = Float.NaN
                 }
-                usedSlots[bestSlot] = true
-                trackMisses[bestSlot] = 0
-                trackCenterX[bestSlot] = if (trackCenterX[bestSlot].isNaN()) centerX else trackCenterX[bestSlot] * .35f + centerX * .65f
-                trackCenterY[bestSlot] = if (trackCenterY[bestSlot].isNaN()) centerY else trackCenterY[bestSlot] * .35f + centerY * .65f
-                bestSlot to pose
+                trackVelocityX[slot] = 0f
+                trackVelocityY[slot] = 0f
+                poseSlots[poseIndex] = slot
+                usedSlots[slot] = true
+            }
+            val assigned = detected.take(poseCenters.size).mapIndexedNotNull { poseIndex, pose ->
+                val slot = poseSlots[poseIndex]
+                if (slot < 0) return@mapIndexedNotNull null
+                val (cx, cy) = poseCenters[poseIndex]
+                if (!trackCenterX[slot].isNaN()) {
+                    val deltaX = cx - trackCenterX[slot]
+                    val deltaY = cy - trackCenterY[slot]
+                    trackVelocityX[slot] = trackVelocityX[slot] * .35f + deltaX * .65f
+                    trackVelocityY[slot] = trackVelocityY[slot] * .35f + deltaY * .65f
+                    trackCenterX[slot] = trackCenterX[slot] * .25f + cx * .75f
+                    trackCenterY[slot] = trackCenterY[slot] * .25f + cy * .75f
+                } else {
+                    trackCenterX[slot] = cx
+                    trackCenterY[slot] = cy
+                }
+                trackLeft[slot] = pose.boxLeft
+                trackTop[slot] = pose.boxTop
+                trackRight[slot] = pose.boxRight
+                trackBottom[slot] = pose.boxBottom
+                trackMisses[slot] = 0
+                slot to pose
             }
             poses = assigned.map { (slot, pose) ->
                 val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
@@ -188,10 +245,25 @@ class PoseOverlayView(context: Context) : View(context) {
                         PosePoint(x, y, point.confidence)
                     }
                 }
-                pose.copy(points = filtered)
+                pose.copy(points = filtered, trackId = slot + 1)
             }
         }
         postInvalidateOnAnimation()
+    }
+
+    private fun trackIoU(slot: Int, pose: DetectedPose): Float {
+        val left = trackLeft[slot]
+        val top = trackTop[slot]
+        val right = trackRight[slot]
+        val bottom = trackBottom[slot]
+        if (left.isNaN() || top.isNaN() || right.isNaN() || bottom.isNaN() ||
+            pose.boxRight <= pose.boxLeft || pose.boxBottom <= pose.boxTop) return 0f
+        val iw = (minOf(right, pose.boxRight) - maxOf(left, pose.boxLeft)).coerceAtLeast(0f)
+        val ih = (minOf(bottom, pose.boxBottom) - maxOf(top, pose.boxTop)).coerceAtLeast(0f)
+        val intersection = iw * ih
+        val union = (right - left).coerceAtLeast(0f) * (bottom - top).coerceAtLeast(0f) +
+            (pose.boxRight - pose.boxLeft) * (pose.boxBottom - pose.boxTop) - intersection
+        return if (union > 0f) intersection / union else 0f
     }
 
     fun setFps(value: Float) {
@@ -206,7 +278,6 @@ class PoseOverlayView(context: Context) : View(context) {
         if (w <= 0f || h <= 0f) return
         val currentPoses = poses
         val jointRadius = 1.9f * density
-        val jointOutlineRadius = 0f
         val boxRadius = 7f * density
         val markerLabelGap = 6f * density
 
@@ -239,7 +310,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 if (right - left > 8f * density && bottom - top > 8f * density) {
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
-                    canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${poseIndex + 1}", left + 6f * density,
+                    canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${if (pose.trackId > 0) pose.trackId else poseIndex + 1}", left + 6f * density,
                         (top - 5f * density).coerceAtLeast(14f * density), textPaint)
                 }
             }
