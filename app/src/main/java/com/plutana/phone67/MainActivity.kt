@@ -72,7 +72,7 @@ class MainActivity : Activity() {
                 .putBoolean("center_start_point_v1", true).apply()
             DebugLog.info("Default drag start calibrated to exact screen center")
         }
-        // Clear the legacy biometric gate preference. Android's service toggle and the user's HOLD action authorize movement.
+        // Clear the legacy biometric gate preference; mouse guidance is explicitly user-controlled.
         getSharedPreferences("movement_security", MODE_PRIVATE).edit().clear().apply()
         DebugLog.info("MainActivity created")
         window.statusBarColor = Color.rgb(0, 0, 0)
@@ -261,9 +261,11 @@ class MainActivity : Activity() {
                     val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            if (!event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
+                                event.buttonState and MotionEvent.BUTTON_SECONDARY == 0) return@setOnTouchListener false
                             prefs.edit().putBoolean("mouse_assist_active", true).apply()
                             view.isPressed = true
-                            showStatus("Mouse aim guidance active", "The detected target is shown as a guide. The game receives normal hardware mouse input; no touchscreen gesture is injected.")
+                            showStatus("Mouse aim guidance active", "The detected target is shown as a visual guide. No touchscreen gesture is injected.")
                             true
                         }
                         MotionEvent.ACTION_BUTTON_PRESS -> {
