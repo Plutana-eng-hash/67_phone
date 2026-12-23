@@ -210,7 +210,7 @@ class MainActivity : Activity() {
             frame.addView(pointPreview, LinearLayout.LayoutParams(previewSize, previewSize))
             addView(frame)
             addView(TextView(this@MainActivity).apply {
-                text = "Drag the purple point to set the starting touch location. The green point follows just below the head, or the upper chest if the head is hidden. The markers are guides, not a camera view."
+                text = "Drag the purple point to set the starting touch location. The green point follows the selected AIM target point. The markers are guides, not a camera view."
                 textSize = 12f
                 setTextColor(Color.rgb(160, 160, 160))
             })
@@ -297,7 +297,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("MOUSE")) {
+        addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Touch + controller", "Use both at the same time — touchscreen and physical gamepad stay independent.")
             addView(TextView(this@MainActivity).apply {
                 text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The separate HOLD feature injects a touchscreen drag only while you physically hold that app button; Android may cancel an existing touch gesture when an accessibility-injected drag starts. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
