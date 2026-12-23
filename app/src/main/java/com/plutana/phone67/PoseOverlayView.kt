@@ -469,7 +469,7 @@ class PoseOverlayView(context: Context) : View(context) {
             fpsPaint.color = Color.WHITE
         }
         if (showModuleStatus && moduleLoaded) {
-            drawHudLine("${moduleLabel} LOADED", hudTop, Color.rgb(190, 150, 255))
+            drawHudLine(moduleLabel, hudTop, Color.rgb(190, 150, 255))
             hudTop += 23f * density
         }
         if (showDetectionCount) {
