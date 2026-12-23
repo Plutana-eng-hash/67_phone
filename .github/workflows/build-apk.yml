@@ -101,12 +101,8 @@ jobs:
           mkdir -p "$CHECK_DIR"
           printf '67_phone signing validation\\n' > "$CHECK_DIR/check.txt"
           (cd "$CHECK_DIR" && jar --create --file check.jar check.txt)
-          jarsigner -keystore "$KEYSTORE" \\
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \\
-            -keypass "$ANDROID_KEY_PASSWORD" \\
-            -signedjar "$CHECK_DIR/check-signed.jar" \\
-            "$CHECK_DIR/check.jar" "$ANDROID_KEY_ALIAS" >/dev/null
-          jarsigner -verify "$CHECK_DIR/check-signed.jar" >/dev/null
+          jarsigner -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" "$CHECK_DIR/check.jar" "$ANDROID_KEY_ALIAS" >/dev/null
+          jarsigner -verify "$CHECK_DIR/check.jar" >/dev/null
 
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
 
