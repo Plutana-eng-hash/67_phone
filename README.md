@@ -84,6 +84,8 @@ Create these repository Actions secrets (Settings → Secrets and variables → 
 
 Do not commit the keystore, its Base64 text, or passwords into the repository. Keep an offline backup of the keystore and passwords; losing them prevents future updates signed with that identity.
 
+The generated release certificate SHA-256 fingerprint is `84:65:01:1C:F8:E2:CA:72:1E:42:41:F2:46:EF:88:44:00:A6:3A:84:EA:47:8A:C1:68:06:75:A5:A5:AE:F5:50` (alias `plutana67release`). The keystore was validated with that alias and is valid through May 2054. This fingerprint is public; the keystore and passwords are private.
+
 **First release transition:** the previously generated debug APKs used an ephemeral GitHub runner debug key. They cannot be updated by a newly created release key. If that older debug build is installed, uninstall it once, install the first signed release APK, and then all later APKs built with the saved release key can update it without uninstalling. Export/restore app settings first if you need to keep them.
 
 The workflow intentionally refuses to publish an unsigned release APK. If signing secrets are missing, it will not label a debug build as an update.
