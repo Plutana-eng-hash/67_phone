@@ -246,6 +246,13 @@ class MainActivity : Activity() {
                 setOnTouchListener { view, event ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+                            val mousePrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                            if (mouseInput && !mousePrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
+                            if (mouseInput && event.buttonState != 0) {
+                                val requiredButton = if (mousePrefs.getInt("mouse_button", 0) == 1) MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
+                                if (event.buttonState and requiredButton == 0) return@setOnTouchListener false
+                            }
                             val accessibility = GestureAccessibilityService.instance
                             if (!isGestureServiceEnabled() || accessibility == null) {
                                 showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings. Fingerprint/password approval cannot grant this separate Android permission.")
@@ -492,7 +499,7 @@ class MainActivity : Activity() {
 
     private fun createCycleSetting(label: String, key: String, values: IntArray, labels: Array<String>): TextView {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0)
+        val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0, "aim_point" to 0, "aim_response" to 2, "mouse_button" to 0, "draw_color" to 0, "draw_thickness" to 1)
         fun render(view: TextView) {
             val value = prefs.getInt(key, defaults[key] ?: values.first())
             val index = values.indexOf(value).let { if (it < 0) 0 else it }
