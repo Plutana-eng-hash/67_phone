@@ -285,13 +285,21 @@ class ModuleManagerActivity : Activity() {
                 mainContent.addView(quick)
                 val featured = card()
                 featured.addView(title("Featured models"))
-                featured.addView(label("MoveNet MultiPose Lightning · TFLite · compatible model family"))
-                featured.addView(action(if (files.any { it.name == fileName(modules.first()) }) "OPEN INSTALLED" else "VIEW IN LIBRARY", true) {
-                    if (files.any { it.name == fileName(modules.first()) }) selectTab("installed") else {
-                        selectTab("browse")
-                        search.setText("MoveNet")
-                    }
+                featured.addView(label("MoveNet MultiPose Lightning · TFLite · human pose tracking"))
+                featured.addView(action("VIEW MOVENET IN LIBRARY", false) {
+                    selectTab("browse")
+                    search.setText("MoveNet")
                 }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+                val enemyModule = modules.first { it.id == "phi-ai-v3-enemy-yolo" }
+                featured.addView(label("PHI AI V3 · Enemy Detector · YOLO11s · 320 × 320 · Android-ready TFLite. Downloading this module automatically selects it as the Enemy target."))
+                featured.addView(action(if (files.any { it.name == fileName(enemyModule) }) "OPEN ENEMY DETECTOR IN INSTALLED" else "DOWNLOAD PHI AI V3 ENEMY DETECTOR", true) {
+                    if (files.any { it.name == fileName(enemyModule) }) {
+                        selectTab("installed")
+                        search.setText("phi-ai-v3")
+                    } else {
+                        download(enemyModule)
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
                 mainContent.addView(featured)
                 val note = card()
                 note.addView(title("Compatibility"))
