@@ -84,6 +84,7 @@ class DetectionService : Service() {
     private var overlay: PoseOverlayView? = null
     private var holdControl: TextView? = null
     private var holdControlParams: WindowManager.LayoutParams? = null
+    private val holdHandler = Handler(Looper.getMainLooper())
     private var holdMoving = false
     private var holdEditGesture = false
     private var holdDownRawX = 0f
