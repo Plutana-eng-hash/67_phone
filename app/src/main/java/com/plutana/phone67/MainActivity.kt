@@ -249,11 +249,7 @@ class MainActivity : Activity() {
                             val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
                             val mousePrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                             if (mouseInput && !mousePrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
-                            if (mouseInput && event.buttonState != 0) {
-                                val requiredButton = if (mousePrefs.getInt("mouse_button", 0) == 1) MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_PRIMARY
-                                if (event.buttonState and requiredButton == 0) return@setOnTouchListener false
-                            }
-                            val accessibility = GestureAccessibilityService.instance
+                                            val accessibility = GestureAccessibilityService.instance
                             if (!isGestureServiceEnabled() || accessibility == null) {
                                 showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings. Fingerprint/password approval cannot grant this separate Android permission.")
                                 try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
@@ -318,7 +314,6 @@ class MainActivity : Activity() {
             row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
             addView(row)
             addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
-            addView(createCycleSetting("HOLD BUTTON","mouse_button",intArrayOf(0,1),arrayOf("Left / primary","Right / secondary")),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(48)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
                 text = "The app does not take over the hardware cursor globally or intercept clicks inside other apps. Mouse HOLD works on the 67_phone floating HOLD control."
                 textSize=11f;setTextColor(Color.rgb(135,135,135));setPadding(0,dp(10),0,0)
@@ -482,7 +477,7 @@ class MainActivity : Activity() {
 
     private fun createCycleSetting(label: String, key: String, values: IntArray, labels: Array<String>): TextView {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0, "aim_point" to 0, "aim_response" to 2, "mouse_button" to 0, "draw_color" to 0, "draw_thickness" to 1)
+        val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0, "aim_point" to 0, "aim_response" to 2, "draw_color" to 0, "draw_thickness" to 1)
         fun render(view: TextView) {
             val value = prefs.getInt(key, defaults[key] ?: values.first())
             val index = values.indexOf(value).let { if (it < 0) 0 else it }
