@@ -1,0 +1,890 @@
+It says 09:23:40.365] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[09:23:40.365] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[09:23:40.381] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[09:23:40.382] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[09:23:40.394] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[09:23:40.394] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[09:23:40.423] INFO: Pipeline timing: preprocess=1ms inference=85ms postprocess=0ms fps=0 poses=0
+[09:23:40.425] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[09:23:40.426] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[09:23:40.427] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[09:23:43.490] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[09:23:45.429] INFO: Pipeline timing: preprocess=1ms inference=81ms postprocess=0ms fps=9 poses=3
+[09:23:50.450] INFO: Pipeline timing: preprocess=1ms inference=46ms postprocess=0ms fps=19 poses=4
+[09:23:55.479] INFO: Pipeline timing: preprocess=1ms inference=39ms postprocess=0ms fps=19 poses=3
+[09:23:56.581] INFO: MainActivity resumed
+[09:23:57.491] INFO: Service status: Person detected — Tracking head / upper-chest point at 3%, 19% · 17 FPS
+[09:23:57.491] INFO: UI status: Person detected — Tracking head / upper-chest point at 3%, 19% · 17 FPS
+[09:24:00.479] INFO: Pipeline timing: preprocess=1ms inference=84ms postprocess=0ms fps=13 poses=0
+[09:24:01.433] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[09:24:04.498] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[09:24:05.492] INFO: Pipeline timing: preprocess=1ms inference=42ms postprocess=0ms fps=18 poses=0
+[09:24:07.511] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[09:24:10.536] INFO: Pipeline timing: preprocess=0ms inference=49ms postprocess=0ms fps=18 poses=0
+[09:24:10.537] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[09:24:13.554] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[09:24:15.571] INFO: Pipeline timing: preprocess=1ms inference=42ms postprocess=0ms fps=13 poses=0
+[09:24:16.601] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[09:24:19.630] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[09:24:20.619] INFO: Pipeline timing: preprocess=2ms inference=49ms postprocess=0ms fps=15 poses=0
+[09:24:22.671] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[09:24:25.702] INFO: Pipeline timing: preprocess=2ms inference=80ms postprocess=1ms fps=10 poses=0
+[09:24:25.703] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[09:24:28.808] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=8
+[09:24:30.823] INFO: Pipeline timing: preprocess=2ms inference=112ms postprocess=1ms fps=7 poses=0
+[09:24:31.872] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:24:35.014] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[09:24:36.018] INFO: Pipeline timing: preprocess=1ms inference=250ms postprocess=1ms fps=7 poses=0
+[09:24:38.062] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=8
+[09:24:41.022] INFO: Pipeline timing: preprocess=1ms inference=68ms postprocess=0ms fps=11 poses=0
+[09:24:41.112] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:24:44.172] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[09:24:46.105] INFO: Pipeline timing: preprocess=2ms inference=80ms postprocess=0ms fps=10 poses=0
+[09:24:47.212] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:24:50.285] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:24:51.139] INFO: Pipeline timing: preprocess=2ms inference=73ms postprocess=1ms fps=11 poses=0
+[09:24:53.351] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:24:56.222] INFO: Pipeline timing: preprocess=1ms inference=70ms postprocess=0ms fps=11 poses=0
+[09:24:56.390] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:24:59.422] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:01.226] INFO: Pipeline timing: preprocess=2ms inference=68ms postprocess=0ms fps=11 poses=0
+[09:25:02.512] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:05.583] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:06.278] INFO: Pipeline timing: preprocess=2ms inference=87ms postprocess=1ms fps=10 poses=0
+[09:25:08.651] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:11.342] INFO: Pipeline timing: preprocess=1ms inference=66ms postprocess=0ms fps=11 poses=0
+[09:25:11.673] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:25:14.675] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[09:25:16.420] INFO: Pipeline timing: preprocess=2ms inference=71ms postprocess=0ms fps=12 poses=0
+[09:25:17.734] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:25:20.772] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:21.479] INFO: Pipeline timing: preprocess=2ms inference=60ms postprocess=0ms fps=13 poses=0
+[09:25:23.774] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[09:25:26.520] INFO: Pipeline timing: preprocess=2ms inference=62ms postprocess=0ms fps=14 poses=0
+[09:25:26.804] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:25:29.856] INFO: Pose diagnostics: no accepted person; max instance score=0.002, input=256x256, fps=12
+[09:25:31.586] INFO: Pipeline timing: preprocess=2ms inference=73ms postprocess=0ms fps=13 poses=0
+[09:25:32.877] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[09:25:35.925] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:36.641] INFO: Pipeline timing: preprocess=1ms inference=59ms postprocess=0ms fps=12 poses=0
+[09:25:38.988] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:25:41.690] INFO: Pipeline timing: preprocess=2ms inference=59ms postprocess=0ms fps=13 poses=0
+[09:25:42.042] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:25:45.091] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:25:46.742] INFO: Pipeline timing: preprocess=1ms inference=73ms postprocess=0ms fps=11 poses=0
+[09:25:48.100] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:51.155] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[09:25:51.908] INFO: Pipeline timing: preprocess=1ms inference=184ms postprocess=0ms fps=9 poses=0
+[09:25:54.200] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[09:25:56.976] INFO: Pipeline timing: preprocess=0ms inference=65ms postprocess=0ms fps=10 poses=0
+[09:25:57.202] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[09:26:00.265] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[09:26:02.046] INFO: Pipeline timing: preprocess=2ms inference=79ms postprocess=0ms fps=11 poses=0
+[09:26:03.273] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[09:26:05.436] INFO: MainActivity resumed
+[09:26:06.631] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[09:26:06.655] INFO: DetectionService destroyed; releasing capture resources
+[09:26:06.664] WARN: Android MediaProjection onStop callback received
+[09:26:06.719] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[09:26:06.720] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[09:29:47.208] INFO: Diagnostics initialized; Android 15 (API 35)
+[09:29:47.212] INFO: Settings backup checked; current layout retained
+[09:29:47.246] INFO: Diagnostics initialized; Android 15 (API 35)
+[09:29:47.248] INFO: MainActivity created
+[09:29:47.268] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[09:29:47.270] INFO: MainActivity resumed
+[09:29:49.845] INFO: Start screen detection tapped
+[09:29:49.847] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[09:29:49.872] INFO: MediaProjection consent activity launched
+[09:29:52.334] INFO: Screen-capture result received: resultCode=0, dataPresent=false
+[09:29:52.334] WARN: Screen-capture permission denied or cancelled
+[09:29:52.334] INFO: UI status: Screen capture cancelled — Tap Start screen detection and approve the screen-capture prompt to try again.
+[09:29:52.337] INFO: MainActivity resumed
+[09:30:33.820] INFO: MainActivity resumed
+[09:30:34.484] INFO: Start screen detection tapped
+[09:30:34.485] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[09:30:34.503] INFO: MediaProjection consent activity launched
+[09:30:36.166] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[09:30:36.179] INFO: DetectionService start request submitted
+[09:30:36.180] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[09:30:36.184] INFO: MainActivity resumed
+[09:30:36.199] INFO: DetectionService onCreate
+[09:30:36.206] INFO: Foreground service started with mediaProjection type
+[09:30:36.252] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[09:30:36.307] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[09:30:36.319] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[09:30:36.320] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[09:30:36.320] INFO: Inference backend: XNNPACK CPU, threads=4
+[09:30:36.323] INFO: DetectionService onStartCommand; action=none
+[09:30:36.324] INFO: Requesting MediaProjection token
+[09:30:36.327] INFO: MediaProjection token acquired
+[09:30:36.327] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[09:30:36.328] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[09:30:36.378] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[09:30:36.382] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[09:30:36.430] INFO: Service status: Preparing the human-detection model… — 
+[09:30:36.430] INFO: UI status: Preparing the human-detection model… — 
+[09:30:36.441] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[09:30:36.441] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[09:30:36.450] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[09:30:36.450] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[09:30:36.456] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[09:30:36.456] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[09:30:36.507] INFO: Pipeline timing: preprocess=2ms inference=89ms postprocess=0ms fps=0 poses=0
+[09:30:36.507] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[09:30:36.509] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[09:30:36.509] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[09:30:41.545] INFO: Pipeline timing: preprocess=1ms inference=36ms postprocess=0ms fps=19 poses=1
+[09:30:46.597] INFO: Pipeline timing: preprocess=1ms inference=50ms postprocess=0ms fps=16 poses=0
+[09:30:48.797] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[09:30:51.612] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=1ms fps=18 poses=0
+[09:30:51.810] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[09:30:54.869] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[09:30:56.647] INFO: Pipeline timing: preprocess=1ms inference=55ms postprocess=0ms fps=14 poses=0
+[09:30:57.872] INFO: Pose diagnostics: no accepted person; max instance score=0.010, input=256x256, fps=14
+[09:31:00.873] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:01.710] INFO: Pipeline timing: preprocess=1ms inference=47ms postprocess=0ms fps=15 poses=0
+[09:31:03.906] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[09:31:06.717] INFO: Pipeline timing: preprocess=1ms inference=49ms postprocess=0ms fps=15 poses=0
+[09:31:06.922] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[09:31:09.971] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[09:31:11.769] INFO: Pipeline timing: preprocess=1ms inference=45ms postprocess=0ms fps=15 poses=0
+[09:31:13.001] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:16.009] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:16.836] INFO: Pipeline timing: preprocess=1ms inference=58ms postprocess=0ms fps=15 poses=0
+[09:31:19.067] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:21.847] INFO: Pipeline timing: preprocess=2ms inference=63ms postprocess=0ms fps=13 poses=0
+[09:31:22.119] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:25.149] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:31:26.920] INFO: Pipeline timing: preprocess=2ms inference=65ms postprocess=0ms fps=12 poses=0
+[09:31:28.168] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:31:31.172] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:31:31.969] INFO: Pipeline timing: preprocess=2ms inference=61ms postprocess=0ms fps=11 poses=0
+[09:31:34.205] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[09:31:36.994] INFO: Pipeline timing: preprocess=1ms inference=81ms postprocess=0ms fps=12 poses=0
+[09:31:37.246] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[09:31:37.406] INFO: MainActivity resumed
+[09:31:38.260] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[09:31:38.311] INFO: DetectionService destroyed; releasing capture resources
+[09:31:38.312] WARN: Android MediaProjection onStop callback received
+[09:31:38.319] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[09:31:38.319] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:14:20.815] INFO: Diagnostics initialized; Android 15 (API 35)
+[12:14:20.827] INFO: Settings backup checked; current layout retained
+[12:14:20.848] INFO: Diagnostics initialized; Android 15 (API 35)
+[12:14:20.850] INFO: MainActivity created
+[12:14:20.871] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[12:14:20.872] INFO: MainActivity resumed
+[12:14:31.044] INFO: MainActivity resumed
+[12:14:33.342] INFO: Start screen detection tapped
+[12:14:33.343] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[12:14:33.364] INFO: MediaProjection consent activity launched
+[12:14:35.136] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[12:14:35.145] INFO: DetectionService start request submitted
+[12:14:35.146] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[12:14:35.147] INFO: MainActivity resumed
+[12:14:35.157] INFO: DetectionService onCreate
+[12:14:35.164] INFO: Foreground service started with mediaProjection type
+[12:14:35.195] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[12:14:35.243] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[12:14:35.255] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[12:14:35.256] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[12:14:35.256] INFO: Inference backend: XNNPACK CPU, threads=4
+[12:14:35.259] INFO: DetectionService onStartCommand; action=none
+[12:14:35.260] INFO: Requesting MediaProjection token
+[12:14:35.263] INFO: MediaProjection token acquired
+[12:14:35.263] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[12:14:35.264] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[12:14:35.300] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[12:14:35.302] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[12:14:35.389] INFO: Service status: Preparing the human-detection model… — 
+[12:14:35.389] INFO: UI status: Preparing the human-detection model… — 
+[12:14:35.398] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:14:35.398] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:14:35.407] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:14:35.408] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:14:35.414] INFO: Pipeline timing: preprocess=2ms inference=84ms postprocess=0ms fps=0 poses=0
+[12:14:35.415] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:14:35.415] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[12:14:35.415] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:14:35.425] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:14:35.425] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:14:40.480] INFO: Pipeline timing: preprocess=1ms inference=50ms postprocess=0ms fps=18 poses=1
+[12:14:45.490] INFO: Pipeline timing: preprocess=1ms inference=38ms postprocess=1ms fps=20 poses=2
+[12:14:50.517] INFO: Pipeline timing: preprocess=1ms inference=28ms postprocess=0ms fps=28 poses=2
+[12:14:55.593] INFO: Pipeline timing: preprocess=2ms inference=42ms postprocess=6ms fps=14 poses=2
+[12:14:57.108] INFO: MainActivity resumed
+[12:14:58.219] INFO: Service status: Person detected — Tracking head / upper-chest point at 1%, 54% · 22 FPS
+[12:14:58.219] INFO: UI status: Person detected — Tracking head / upper-chest point at 1%, 54% · 22 FPS
+[12:15:00.608] INFO: Pipeline timing: preprocess=0ms inference=27ms postprocess=0ms fps=29 poses=0
+[12:15:02.274] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[12:15:05.035] WARN: Accessibility Service is not connected; opening Android Accessibility settings
+[12:15:05.279] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[12:15:05.648] INFO: Pipeline timing: preprocess=1ms inference=27ms postprocess=0ms fps=21 poses=0
+[12:15:08.303] INFO: Pose diagnostics: no accepted person; max instance score=0.008, input=256x256, fps=25
+[12:15:10.671] INFO: Pipeline timing: preprocess=1ms inference=28ms postprocess=0ms fps=29 poses=2
+[12:15:13.545] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[12:15:15.792] INFO: Pipeline timing: preprocess=1ms inference=153ms postprocess=0ms fps=10 poses=0
+[12:15:16.570] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:15:19.624] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[12:15:20.814] INFO: Pipeline timing: preprocess=1ms inference=44ms postprocess=0ms fps=16 poses=0
+[12:15:22.708] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:15:25.732] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[12:15:25.834] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=0ms fps=17 poses=0
+[12:15:28.770] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[12:15:30.855] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=0ms fps=17 poses=0
+[12:15:31.773] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[12:15:34.837] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[12:15:35.873] INFO: Pipeline timing: preprocess=1ms inference=39ms postprocess=0ms fps=17 poses=0
+[12:15:37.843] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:15:40.883] INFO: Pipeline timing: preprocess=1ms inference=44ms postprocess=0ms fps=17 poses=0
+[12:15:40.883] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[12:15:43.918] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[12:15:45.902] INFO: Pipeline timing: preprocess=1ms inference=40ms postprocess=1ms fps=17 poses=0
+[12:15:46.947] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[12:15:49.974] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[12:15:50.962] INFO: Pipeline timing: preprocess=1ms inference=63ms postprocess=0ms fps=14 poses=0
+[12:15:52.992] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:15:55.973] INFO: Pipeline timing: preprocess=1ms inference=54ms postprocess=0ms fps=17 poses=0
+[12:15:56.028] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[12:15:59.064] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[12:16:01.027] INFO: Pipeline timing: preprocess=2ms inference=51ms postprocess=1ms fps=18 poses=0
+[12:16:02.081] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[12:16:05.126] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[12:16:06.077] INFO: Pipeline timing: preprocess=1ms inference=65ms postprocess=0ms fps=15 poses=0
+[12:16:08.160] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[12:16:11.079] INFO: Pipeline timing: preprocess=1ms inference=76ms postprocess=0ms fps=16 poses=0
+[12:16:11.169] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[12:16:14.192] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[12:16:16.182] INFO: Pipeline timing: preprocess=3ms inference=172ms postprocess=0ms fps=9 poses=0
+[12:16:17.232] INFO: Pose diagnostics: no accepted person; max instance score=0.099, input=256x256, fps=8
+[12:16:20.487] INFO: MainActivity resumed
+[12:16:21.186] INFO: Pipeline timing: preprocess=1ms inference=27ms postprocess=0ms fps=23 poses=0
+[12:16:21.239] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=22
+[12:16:21.241] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:16:21.241] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:16:22.497] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[12:16:22.553] INFO: DetectionService destroyed; releasing capture resources
+[12:16:22.554] WARN: Android MediaProjection onStop callback received
+[12:16:22.566] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:16:22.567] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:34:23.676] INFO: Diagnostics initialized; Android 15 (API 35)
+[12:34:23.680] INFO: Settings backup checked; current layout retained
+[12:34:23.709] INFO: Diagnostics initialized; Android 15 (API 35)
+[12:34:23.717] INFO: MainActivity created
+[12:34:23.754] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[12:34:23.755] INFO: MainActivity resumed
+[12:35:09.953] INFO: Overlay setting draw_show_joints changed to false
+[12:35:10.916] INFO: Overlay setting draw_show_names changed to false
+[12:35:23.491] INFO: UI status: PyTorch weights imported — Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.
+[12:35:23.492] INFO: MainActivity resumed
+[12:35:25.047] INFO: Start screen detection tapped
+[12:35:25.049] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[12:35:25.071] INFO: MediaProjection consent activity launched
+[12:35:26.877] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[12:35:26.882] INFO: DetectionService start request submitted
+[12:35:26.883] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[12:35:26.885] INFO: MainActivity resumed
+[12:35:26.898] INFO: DetectionService onCreate
+[12:35:26.904] INFO: Foreground service started with mediaProjection type
+[12:35:26.918] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[12:35:26.942] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[12:35:26.952] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[12:35:26.953] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[12:35:26.953] INFO: Inference backend: XNNPACK CPU, threads=4
+[12:35:26.956] INFO: DetectionService onStartCommand; action=none
+[12:35:26.956] INFO: Requesting MediaProjection token
+[12:35:26.964] INFO: MediaProjection token acquired
+[12:35:26.964] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[12:35:26.965] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[12:35:27.011] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[12:35:27.016] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[12:35:27.067] INFO: Service status: Preparing the human-detection model… — 
+[12:35:27.068] INFO: UI status: Preparing the human-detection model… — 
+[12:35:27.076] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:35:27.076] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:35:27.098] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:35:27.098] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:35:27.107] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:35:27.108] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:35:27.126] INFO: Pipeline timing: preprocess=3ms inference=76ms postprocess=0ms fps=0 poses=0
+[12:35:27.127] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[12:35:27.128] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:35:27.128] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:35:30.166] INFO: Pose diagnostics: no accepted person; max instance score=0.019, input=256x256, fps=20
+[12:35:32.129] INFO: Pipeline timing: preprocess=4ms inference=151ms postprocess=0ms fps=8 poses=0
+[12:35:37.140] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=0ms fps=22 poses=3
+[12:35:42.183] INFO: Pipeline timing: preprocess=1ms inference=32ms postprocess=0ms fps=22 poses=2
+[12:35:47.188] INFO: Pipeline timing: preprocess=1ms inference=47ms postprocess=0ms fps=17 poses=2
+[12:35:51.846] WARN: Accessibility Service is not connected; opening Android Accessibility settings
+[12:35:52.220] INFO: Pipeline timing: preprocess=1ms inference=59ms postprocess=0ms fps=12 poses=0
+[12:35:52.656] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[12:35:56.950] INFO: MainActivity resumed
+[12:35:57.224] INFO: Pipeline timing: preprocess=0ms inference=37ms postprocess=0ms fps=18 poses=0
+[12:35:57.773] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[12:35:57.775] WARN: Android MediaProjection onStop callback received
+[12:35:57.810] INFO: DetectionService destroyed; releasing capture resources
+[12:35:57.819] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:35:57.819] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:36:04.527] INFO: Overlay setting show_hold changed to false
+[12:36:07.518] INFO: Overlay setting show_skeleton changed to false
+[12:36:07.784] INFO: Overlay setting show_boxes changed to true
+[12:36:10.800] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[12:36:11.356] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[12:36:11.664] INFO: Start screen detection tapped
+[12:36:11.665] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[12:36:11.688] INFO: MediaProjection consent activity launched
+[12:36:13.819] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[12:36:13.824] INFO: DetectionService start request submitted
+[12:36:13.825] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[12:36:13.826] INFO: MainActivity resumed
+[12:36:13.838] INFO: DetectionService onCreate
+[12:36:13.842] INFO: Foreground service started with mediaProjection type
+[12:36:13.890] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[12:36:13.903] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[12:36:13.912] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[12:36:13.913] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[12:36:13.913] INFO: Inference backend: XNNPACK CPU, threads=4
+[12:36:13.916] INFO: DetectionService onStartCommand; action=none
+[12:36:13.918] INFO: Requesting MediaProjection token
+[12:36:13.920] INFO: MediaProjection token acquired
+[12:36:13.920] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[12:36:13.920] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[12:36:13.952] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[12:36:13.953] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[12:36:14.012] INFO: Service status: Preparing the human-detection model… — 
+[12:36:14.013] INFO: UI status: Preparing the human-detection model… — 
+[12:36:14.022] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:36:14.022] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[12:36:14.034] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:36:14.034] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[12:36:14.043] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:36:14.044] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[12:36:14.053] INFO: Pipeline timing: preprocess=1ms inference=81ms postprocess=0ms fps=0 poses=0
+[12:36:14.053] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[12:36:14.054] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:36:14.055] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:36:17.056] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:36:19.071] INFO: Pipeline timing: preprocess=0ms inference=35ms postprocess=0ms fps=23 poses=0
+[12:36:24.092] INFO: Pipeline timing: preprocess=1ms inference=33ms postprocess=1ms fps=24 poses=2
+[12:36:29.108] INFO: Pipeline timing: preprocess=0ms inference=28ms postprocess=0ms fps=28 poses=3
+[12:36:34.159] INFO: Pipeline timing: preprocess=2ms inference=40ms postprocess=1ms fps=20 poses=1
+[12:36:39.167] INFO: Pipeline timing: preprocess=1ms inference=40ms postprocess=0ms fps=19 poses=0
+[12:36:41.429] INFO: MainActivity resumed
+[12:36:41.624] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[12:36:41.625] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:36:41.626] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[12:36:41.937] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[12:36:41.944] WARN: Android MediaProjection onStop callback received
+[12:36:41.960] INFO: DetectionService destroyed; releasing capture resources
+[12:36:41.968] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[12:36:41.968] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[13:30:46.479] INFO: MainActivity resumed
+[13:36:11.412] INFO: MainActivity resumed
+[13:36:31.149] INFO: MainActivity resumed
+[13:45:55.866] INFO: Diagnostics initialized; Android 15 (API 35)
+[13:45:55.870] INFO: Settings backup checked; current layout retained
+[13:45:55.881] INFO: Diagnostics initialized; Android 15 (API 35)
+[13:45:55.884] INFO: MainActivity created
+[13:45:55.908] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[13:45:55.910] INFO: MainActivity resumed
+[13:46:00.738] INFO: MainActivity resumed
+[13:46:07.371] INFO: Overlay setting show_boxes changed to false
+[13:46:24.923] INFO: Overlay setting show_mesh changed to true
+[13:46:25.876] INFO: Overlay setting show_boxes changed to true
+[13:46:26.793] INFO: Overlay setting show_boxes changed to false
+[13:46:29.731] INFO: Overlay setting show_confidence changed to true
+[13:46:36.490] INFO: UI status: PyTorch weights imported — Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.
+[13:46:36.491] INFO: MainActivity resumed
+[13:46:38.069] INFO: Start screen detection tapped
+[13:46:38.071] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[13:46:38.096] INFO: MediaProjection consent activity launched
+[13:46:39.836] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[13:46:39.841] INFO: DetectionService start request submitted
+[13:46:39.842] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[13:46:39.844] INFO: MainActivity resumed
+[13:46:39.857] INFO: DetectionService onCreate
+[13:46:39.862] INFO: Foreground service started with mediaProjection type
+[13:46:39.882] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[13:46:39.907] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[13:46:39.917] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[13:46:39.917] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[13:46:39.918] INFO: Inference backend: XNNPACK CPU, threads=4
+[13:46:39.921] INFO: DetectionService onStartCommand; action=none
+[13:46:39.921] INFO: Requesting MediaProjection token
+[13:46:39.926] INFO: MediaProjection token acquired
+[13:46:39.927] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[13:46:39.927] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[13:46:39.974] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[13:46:39.978] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[13:46:40.017] INFO: Service status: Preparing the human-detection model… — 
+[13:46:40.017] INFO: UI status: Preparing the human-detection model… — 
+[13:46:40.028] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[13:46:40.028] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[13:46:40.038] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[13:46:40.039] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[13:46:40.045] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[13:46:40.045] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[13:46:40.091] INFO: Pipeline timing: preprocess=2ms inference=68ms postprocess=1ms fps=0 poses=0
+[13:46:40.091] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[13:46:40.092] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:40.092] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:43.103] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=29
+[13:46:43.104] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:43.104] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:45.122] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=0ms fps=17 poses=0
+[13:46:46.486] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=24
+[13:46:49.696] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=20
+[13:46:50.730] INFO: Pipeline timing: preprocess=3ms inference=70ms postprocess=0ms fps=15 poses=0
+[13:46:51.329] INFO: UI status: Model selected — The model will be validated when detection starts.
+[13:46:51.330] INFO: MainActivity resumed
+[13:46:52.701] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=20
+[13:46:52.715] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:52.716] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[13:46:55.752] INFO: Pipeline timing: preprocess=2ms inference=41ms postprocess=0ms fps=13 poses=0
+[13:46:55.753] INFO: Pose diagnostics: no accepted person; max instance score=0.046, input=256x256, fps=13
+[13:46:58.797] INFO: Pose diagnostics: no accepted person; max instance score=0.006, input=256x256, fps=19
+[13:47:00.816] INFO: Pipeline timing: preprocess=1ms inference=55ms postprocess=0ms fps=14 poses=0
+[13:47:01.837] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=22
+[13:47:04.882] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[13:47:05.851] INFO: Pipeline timing: preprocess=1ms inference=36ms postprocess=0ms fps=21 poses=0
+[13:47:07.893] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[13:47:10.877] INFO: Pipeline timing: preprocess=1ms inference=41ms postprocess=0ms fps=19 poses=0
+[13:47:10.921] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=20
+[13:47:13.953] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=20
+[13:47:15.911] INFO: Pipeline timing: preprocess=1ms inference=35ms postprocess=0ms fps=19 poses=0
+[13:47:16.961] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=22
+[13:47:19.963] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=23
+[13:47:20.939] INFO: Pipeline timing: preprocess=0ms inference=42ms postprocess=1ms fps=15 poses=0
+[13:47:23.031] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=11
+[13:47:23.173] INFO: MainActivity resumed
+[13:47:24.120] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[13:47:24.136] INFO: DetectionService destroyed; releasing capture resources
+[13:47:24.139] WARN: Android MediaProjection onStop callback received
+[13:47:24.157] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[13:47:24.158] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[14:50:22.553] INFO: Diagnostics initialized; Android 15 (API 35)
+[14:50:22.559] INFO: Settings backup checked; current layout retained
+[14:50:22.592] INFO: Diagnostics initialized; Android 15 (API 35)
+[14:50:22.594] INFO: MainActivity created
+[14:50:22.617] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[14:50:22.618] INFO: MainActivity resumed
+[14:50:32.774] INFO: UI status: PyTorch weights imported — Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.
+[14:50:32.775] INFO: MainActivity resumed
+[14:50:43.898] INFO: Overlay setting mouse_hold_enabled changed to false
+[14:50:44.995] INFO: Overlay setting mouse_preview_enabled changed to false
+[14:50:56.788] INFO: Start screen detection tapped
+[14:50:56.789] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[14:50:56.810] INFO: MediaProjection consent activity launched
+[14:50:58.825] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[14:50:58.829] INFO: DetectionService start request submitted
+[14:50:58.830] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[14:50:58.832] INFO: MainActivity resumed
+[14:50:58.896] INFO: DetectionService onCreate
+[14:50:58.900] INFO: Foreground service started with mediaProjection type
+[14:50:58.920] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[14:50:58.945] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[14:50:58.954] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[14:50:58.955] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[14:50:58.955] INFO: Inference backend: XNNPACK CPU, threads=4
+[14:50:58.958] INFO: DetectionService onStartCommand; action=none
+[14:50:58.959] INFO: Requesting MediaProjection token
+[14:50:58.963] INFO: MediaProjection token acquired
+[14:50:58.963] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[14:50:58.964] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[14:50:59.008] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[14:50:59.011] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[14:50:59.051] INFO: Service status: Preparing the human-detection model… — 
+[14:50:59.052] INFO: UI status: Preparing the human-detection model… — 
+[14:50:59.054] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[14:50:59.054] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[14:50:59.057] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[14:50:59.057] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[14:50:59.061] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[14:50:59.061] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[14:50:59.170] INFO: Pipeline timing: preprocess=3ms inference=108ms postprocess=1ms fps=0 poses=0
+[14:50:59.170] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[14:50:59.171] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:50:59.172] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:02.243] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:51:02.245] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:02.245] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:04.227] INFO: Pipeline timing: preprocess=1ms inference=37ms postprocess=0ms fps=18 poses=0
+[14:51:05.251] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=23
+[14:51:05.268] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:05.268] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:07.930] INFO: MainActivity resumed
+[14:51:08.262] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=24
+[14:51:08.263] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:08.264] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:09.256] INFO: Pipeline timing: preprocess=2ms inference=35ms postprocess=0ms fps=16 poses=0
+[14:51:11.304] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:51:11.305] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:11.306] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:14.304] INFO: Pipeline timing: preprocess=1ms inference=30ms postprocess=0ms fps=14 poses=0
+[14:51:14.305] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:51:14.309] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:14.310] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:51:17.330] INFO: Pose diagnostics: no accepted person; max instance score=0.035, input=256x256, fps=14
+[14:51:19.314] INFO: Pipeline timing: preprocess=1ms inference=38ms postprocess=0ms fps=16 poses=0
+[14:51:20.402] INFO: Pose diagnostics: no accepted person; max instance score=0.053, input=256x256, fps=19
+[14:51:23.404] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:51:24.376] INFO: Pipeline timing: preprocess=1ms inference=209ms postprocess=1ms fps=11 poses=0
+[14:51:26.422] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[14:51:29.397] INFO: Pipeline timing: preprocess=1ms inference=78ms postprocess=0ms fps=15 poses=0
+[14:51:29.475] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:51:32.487] INFO: Pose diagnostics: no accepted person; max instance score=0.017, input=256x256, fps=13
+[14:51:34.422] INFO: Pipeline timing: preprocess=1ms inference=46ms postprocess=0ms fps=14 poses=0
+[14:51:35.609] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=8
+[14:51:38.672] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:51:39.507] INFO: Pipeline timing: preprocess=2ms inference=91ms postprocess=0ms fps=12 poses=0
+[14:51:41.686] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:51:44.535] INFO: Pipeline timing: preprocess=2ms inference=62ms postprocess=0ms fps=9 poses=0
+[14:51:44.748] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[14:51:47.937] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=7
+[14:51:52.380] INFO: Pipeline timing: preprocess=1ms inference=248ms postprocess=0ms fps=8 poses=0
+[14:51:52.381] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=8
+[14:51:55.397] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[14:51:57.413] INFO: Pipeline timing: preprocess=1ms inference=48ms postprocess=1ms fps=14 poses=0
+[14:51:58.453] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:52:01.502] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:52:02.483] INFO: Pipeline timing: preprocess=2ms inference=61ms postprocess=0ms fps=14 poses=0
+[14:52:04.530] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:52:07.523] INFO: Pipeline timing: preprocess=1ms inference=66ms postprocess=0ms fps=14 poses=0
+[14:52:07.600] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:52:10.641] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:52:12.573] INFO: Pipeline timing: preprocess=1ms inference=59ms postprocess=0ms fps=14 poses=0
+[14:52:13.706] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:52:16.793] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:52:17.597] INFO: Pipeline timing: preprocess=1ms inference=61ms postprocess=0ms fps=13 poses=0
+[14:52:19.849] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:52:22.604] INFO: Pipeline timing: preprocess=2ms inference=57ms postprocess=1ms fps=11 poses=0
+[14:52:22.898] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[14:52:25.955] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[14:52:27.623] INFO: Pipeline timing: preprocess=2ms inference=54ms postprocess=0ms fps=10 poses=0
+[14:52:28.990] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:52:32.028] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[14:52:32.068] INFO: MainActivity resumed
+[14:52:32.649] INFO: Pipeline timing: preprocess=1ms inference=34ms postprocess=0ms fps=22 poses=0
+[14:52:33.837] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[14:52:33.898] INFO: DetectionService destroyed; releasing capture resources
+[14:52:33.899] WARN: Android MediaProjection onStop callback received
+[14:52:33.918] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[14:52:33.918] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[14:56:52.769] INFO: Diagnostics initialized; Android 15 (API 35)
+[14:56:52.774] INFO: Settings backup checked; current layout retained
+[14:56:52.792] INFO: Diagnostics initialized; Android 15 (API 35)
+[14:56:52.797] INFO: MainActivity created
+[14:56:52.831] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[14:56:52.832] INFO: MainActivity resumed
+[14:56:55.774] INFO: Start screen detection tapped
+[14:56:55.776] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[14:56:55.795] INFO: MediaProjection consent activity launched
+[14:56:57.429] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[14:56:57.434] INFO: DetectionService start request submitted
+[14:56:57.435] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[14:56:57.437] INFO: MainActivity resumed
+[14:56:57.441] INFO: DetectionService onCreate
+[14:56:57.447] INFO: Foreground service started with mediaProjection type
+[14:56:57.461] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[14:56:57.478] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[14:56:57.489] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[14:56:57.492] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[14:56:57.492] INFO: Inference backend: XNNPACK CPU, threads=4
+[14:56:57.496] INFO: DetectionService onStartCommand; action=none
+[14:56:57.497] INFO: Requesting MediaProjection token
+[14:56:57.502] INFO: MediaProjection token acquired
+[14:56:57.503] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[14:56:57.503] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[14:56:57.542] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[14:56:57.545] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[14:56:57.665] INFO: Service status: Preparing the human-detection model… — 
+[14:56:57.666] INFO: UI status: Preparing the human-detection model… — 
+[14:56:57.667] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[14:56:57.668] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[14:56:57.676] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[14:56:57.676] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[14:56:57.679] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[14:56:57.679] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[14:56:57.707] INFO: Pipeline timing: preprocess=2ms inference=119ms postprocess=0ms fps=0 poses=0
+[14:56:57.707] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[14:56:57.728] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:56:57.728] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:57:00.809] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:57:02.082] INFO: UI status: PyTorch weights imported — Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.
+[14:57:02.083] INFO: MainActivity resumed
+[14:57:02.729] INFO: Pipeline timing: preprocess=1ms inference=30ms postprocess=1ms fps=22 poses=0
+[14:57:03.857] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[14:57:03.858] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:57:03.858] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:57:06.892] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[14:57:07.768] INFO: Pipeline timing: preprocess=1ms inference=110ms postprocess=0ms fps=12 poses=0
+[14:57:09.902] INFO: Pose diagnostics: no accepted person; max instance score=0.008, input=256x256, fps=18
+[14:57:12.790] INFO: Pipeline timing: preprocess=1ms inference=29ms postprocess=0ms fps=15 poses=0
+[14:57:12.940] INFO: Pose diagnostics: no accepted person; max instance score=0.008, input=256x256, fps=14
+[14:57:15.983] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[14:57:17.804] INFO: Pipeline timing: preprocess=0ms inference=43ms postprocess=0ms fps=20 poses=0
+[14:57:19.001] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:57:22.003] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[14:57:22.865] INFO: Pipeline timing: preprocess=1ms inference=49ms postprocess=0ms fps=16 poses=0
+[14:57:25.049] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:57:27.888] INFO: Pipeline timing: preprocess=1ms inference=85ms postprocess=0ms fps=13 poses=0
+[14:57:28.126] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:57:31.166] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=19
+[14:57:32.952] INFO: Pipeline timing: preprocess=0ms inference=60ms postprocess=0ms fps=13 poses=0
+[14:57:34.210] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[14:57:37.266] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:57:37.980] INFO: Pipeline timing: preprocess=1ms inference=99ms postprocess=0ms fps=13 poses=0
+[14:57:40.271] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:57:43.036] INFO: Pipeline timing: preprocess=2ms inference=50ms postprocess=0ms fps=15 poses=0
+[14:57:43.334] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:57:46.360] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[14:57:48.070] INFO: Pipeline timing: preprocess=1ms inference=53ms postprocess=0ms fps=12 poses=0
+[14:57:49.388] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:57:51.496] INFO: MainActivity resumed
+[14:57:52.458] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[14:57:52.460] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:57:52.460] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:57:53.122] INFO: Pipeline timing: preprocess=1ms inference=202ms postprocess=0ms fps=11 poses=0
+[14:57:55.889] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=5
+[14:57:58.146] INFO: Pipeline timing: preprocess=1ms inference=38ms postprocess=0ms fps=16 poses=0
+[14:58:03.150] INFO: Pipeline timing: preprocess=3ms inference=48ms postprocess=0ms fps=14 poses=5
+[14:58:08.187] INFO: Pipeline timing: preprocess=1ms inference=35ms postprocess=1ms fps=19 poses=4
+[14:58:13.206] INFO: Pipeline timing: preprocess=0ms inference=31ms postprocess=0ms fps=22 poses=5
+[14:58:18.262] INFO: Pipeline timing: preprocess=2ms inference=44ms postprocess=0ms fps=12 poses=4
+[14:58:23.308] INFO: Pipeline timing: preprocess=1ms inference=57ms postprocess=0ms fps=13 poses=2
+[14:58:26.616] INFO: MainActivity resumed
+[14:58:26.880] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[14:58:26.881] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:58:26.882] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[14:58:28.078] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[14:58:28.128] INFO: DetectionService destroyed; releasing capture resources
+[14:58:28.134] WARN: Android MediaProjection onStop callback received
+[14:58:28.144] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[14:58:28.144] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[15:00:19.614] INFO: MainActivity resumed
+[15:00:55.132] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:00:55.139] INFO: Settings backup checked; current layout retained
+[15:00:55.187] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:00:55.189] INFO: MainActivity created
+[15:00:55.214] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[15:00:55.216] INFO: MainActivity resumed
+[15:00:57.280] INFO: Start screen detection tapped
+[15:00:57.281] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[15:00:57.293] INFO: MediaProjection consent activity launched
+[15:00:58.883] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[15:00:58.888] INFO: DetectionService start request submitted
+[15:00:58.889] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[15:00:58.891] INFO: MainActivity resumed
+[15:00:58.897] INFO: DetectionService onCreate
+[15:00:58.903] INFO: Foreground service started with mediaProjection type
+[15:00:58.929] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[15:00:58.960] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[15:00:58.972] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[15:00:58.976] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[15:00:58.977] INFO: Inference backend: XNNPACK CPU, threads=4
+[15:00:58.980] INFO: DetectionService onStartCommand; action=none
+[15:00:58.980] INFO: Requesting MediaProjection token
+[15:00:58.986] INFO: MediaProjection token acquired
+[15:00:58.987] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[15:00:58.987] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[15:00:59.028] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[15:00:59.030] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[15:00:59.160] INFO: Service status: Preparing the human-detection model… — 
+[15:00:59.160] INFO: UI status: Preparing the human-detection model… — 
+[15:00:59.164] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:00:59.165] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:00:59.169] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:00:59.170] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:00:59.172] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:00:59.172] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:00:59.183] INFO: Pipeline timing: preprocess=2ms inference=124ms postprocess=0ms fps=0 poses=0
+[15:00:59.183] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[15:00:59.216] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:00:59.216] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:01:02.187] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=25
+[15:01:02.188] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:01:02.188] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:01:04.227] INFO: Pipeline timing: preprocess=1ms inference=31ms postprocess=1ms fps=21 poses=0
+[15:01:05.219] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[15:01:05.226] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:01:05.226] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:01:05.455] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[15:01:05.468] INFO: DetectionService destroyed; releasing capture resources
+[15:01:05.471] WARN: Android MediaProjection onStop callback received
+[15:01:05.490] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[15:01:05.491] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[15:11:10.509] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:11:10.516] INFO: Settings backup checked; current layout retained
+[15:11:10.527] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:11:10.529] INFO: MainActivity created
+[15:11:10.555] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[15:11:10.556] INFO: MainActivity resumed
+[15:11:16.346] INFO: Overlay setting mouse_hold_enabled changed to true
+[15:11:17.208] INFO: Overlay setting mouse_hold_enabled changed to false
+[15:11:17.939] INFO: Overlay setting mouse_preview_enabled changed to true
+[15:11:22.422] INFO: Start screen detection tapped
+[15:11:22.423] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[15:11:22.441] INFO: MediaProjection consent activity launched
+[15:11:24.286] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[15:11:24.293] INFO: DetectionService start request submitted
+[15:11:24.293] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[15:11:24.295] INFO: MainActivity resumed
+[15:11:24.300] INFO: DetectionService onCreate
+[15:11:24.305] INFO: Foreground service started with mediaProjection type
+[15:11:24.326] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[15:11:24.355] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[15:11:24.365] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[15:11:24.366] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[15:11:24.366] INFO: Inference backend: XNNPACK CPU, threads=4
+[15:11:24.369] INFO: DetectionService onStartCommand; action=none
+[15:11:24.370] INFO: Requesting MediaProjection token
+[15:11:24.374] INFO: MediaProjection token acquired
+[15:11:24.374] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[15:11:24.374] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[15:11:24.413] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[15:11:24.417] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[15:11:24.506] INFO: Service status: Preparing the human-detection model… — 
+[15:11:24.506] INFO: UI status: Preparing the human-detection model… — 
+[15:11:24.508] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:11:24.509] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:11:24.518] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:11:24.518] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:11:24.521] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:11:24.521] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:11:24.565] INFO: Pipeline timing: preprocess=2ms inference=95ms postprocess=0ms fps=0 poses=0
+[15:11:24.565] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[15:11:24.567] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:24.567] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:27.609] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=14
+[15:11:27.611] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:27.612] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:29.599] INFO: Pipeline timing: preprocess=1ms inference=27ms postprocess=0ms fps=16 poses=0
+[15:11:30.633] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=26
+[15:11:30.636] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:30.636] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:33.691] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[15:11:33.692] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:33.692] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:34.601] INFO: Pipeline timing: preprocess=1ms inference=109ms postprocess=0ms fps=18 poses=0
+[15:11:36.746] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=10
+[15:11:36.759] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:36.760] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:39.658] INFO: Pipeline timing: preprocess=1ms inference=40ms postprocess=0ms fps=14 poses=0
+[15:11:39.805] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=13
+[15:11:39.806] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:39.807] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:42.874] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=20
+[15:11:42.875] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:42.875] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:11:44.720] INFO: Pipeline timing: preprocess=1ms inference=48ms postprocess=0ms fps=19 poses=0
+[15:11:45.897] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=23
+[15:11:48.948] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[15:11:49.907] INFO: Pipeline timing: preprocess=1ms inference=178ms postprocess=0ms fps=14 poses=0
+[15:11:51.949] INFO: Pose diagnostics: no accepted person; max instance score=0.019, input=256x256, fps=17
+[15:11:54.933] INFO: Pipeline timing: preprocess=1ms inference=37ms postprocess=0ms fps=26 poses=0
+[15:11:54.977] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=25
+[15:11:58.092] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[15:11:59.968] INFO: Pipeline timing: preprocess=1ms inference=89ms postprocess=0ms fps=16 poses=0
+[15:12:02.523] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[15:12:02.939] INFO: MainActivity resumed
+[15:12:04.995] INFO: Pipeline timing: preprocess=1ms inference=39ms postprocess=0ms fps=19 poses=0
+[15:12:05.543] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=16
+[15:12:06.237] INFO: MainActivity resumed
+[15:12:08.579] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=21
+[15:12:08.586] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:08.586] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:10.032] INFO: Pipeline timing: preprocess=2ms inference=39ms postprocess=0ms fps=14 poses=0
+[15:12:11.645] INFO: Pose diagnostics: no accepted person; max instance score=0.025, input=256x256, fps=15
+[15:12:11.648] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:11.648] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:11.860] INFO: Overlay setting show_move_label changed to true
+[15:12:12.469] INFO: Overlay setting show_move_label changed to false
+[15:12:14.212] INFO: Overlay setting show_hold changed to true
+[15:12:14.718] INFO: Pose diagnostics: no accepted person; max instance score=0.006, input=256x256, fps=13
+[15:12:14.720] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:14.720] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:15.053] INFO: Pipeline timing: preprocess=2ms inference=36ms postprocess=0ms fps=14 poses=0
+[15:12:17.776] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[15:12:20.057] INFO: Pipeline timing: preprocess=1ms inference=35ms postprocess=0ms fps=18 poses=0
+[15:12:20.806] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=12
+[15:12:23.860] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=9
+[15:12:25.128] INFO: Pipeline timing: preprocess=1ms inference=167ms postprocess=0ms fps=7 poses=0
+[15:12:26.919] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=22
+[15:12:29.939] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=21
+[15:12:30.179] INFO: Pipeline timing: preprocess=1ms inference=51ms postprocess=0ms fps=20 poses=0
+[15:12:35.201] INFO: Pipeline timing: preprocess=1ms inference=63ms postprocess=0ms fps=13 poses=0
+[15:12:38.427] INFO: MainActivity resumed
+[15:12:40.228] INFO: Pipeline timing: preprocess=1ms inference=39ms postprocess=0ms fps=17 poses=0
+[15:12:40.229] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=17
+[15:12:40.230] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:40.230] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:43.241] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=18
+[15:12:43.242] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:43.243] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:12:44.074] INFO: UI status: Debug log copied — Paste the copied diagnostic output into your chat.
+[15:12:45.277] INFO: Pipeline timing: preprocess=1ms inference=45ms postprocess=0ms fps=15 poses=0
+[15:12:45.623] INFO: UI status: Detection stopped — Screen capture has been stopped.
+[15:12:45.696] INFO: DetectionService destroyed; releasing capture resources
+[15:12:45.697] WARN: Android MediaProjection onStop callback received
+[15:12:45.708] INFO: Service status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[15:12:45.708] INFO: UI status: Screen capture ended — Android stopped the capture session. Tap Start screen detection to request a new one.
+[15:42:54.909] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:42:54.916] INFO: Settings backup checked; current layout retained
+[15:42:55.107] INFO: Diagnostics initialized; Android 15 (API 35)
+[15:42:55.111] INFO: MainActivity created
+[15:42:55.135] INFO: UI status: Ready to start — Tap Start screen detection and approve the Android screen-capture prompt.
+[15:42:55.137] INFO: MainActivity resumed
+[15:42:57.144] INFO: Start screen detection tapped
+[15:42:57.148] INFO: UI status: Waiting for screen permission — Choose the full screen and tap Start now. Android will return you to 67_phone; detection should continue in the notification.
+[15:42:57.164] INFO: MediaProjection consent activity launched
+[15:42:58.714] INFO: Screen-capture result received: resultCode=-1, dataPresent=true
+[15:42:58.722] INFO: DetectionService start request submitted
+[15:42:58.722] INFO: UI status: Starting detection… — Screen permission was granted. Waiting for the model and first detected frame.
+[15:42:58.723] INFO: MainActivity resumed
+[15:42:58.730] INFO: DetectionService onCreate
+[15:42:58.736] INFO: Foreground service started with mediaProjection type
+[15:42:58.759] INFO: Creating TensorFlow Lite interpreter; model bytes=9585276
+[15:42:58.789] WARN: GPU initialization failed; falling back to XNNPACK CPU: IllegalArgumentException: Internal error: Error applying delegate: 
+[15:42:58.805] INFO: MoveNet input shape=[1, 1, 1, 3], type=UINT8
+[15:42:58.806] INFO: MoveNet allocated tensors: input=[1, 256, 256, 3] UINT8, output=[1, 6, 56] FLOAT32
+[15:42:58.806] INFO: Inference backend: XNNPACK CPU, threads=4
+[15:42:58.810] INFO: DetectionService onStartCommand; action=none
+[15:42:58.812] INFO: Requesting MediaProjection token
+[15:42:58.817] INFO: MediaProjection token acquired
+[15:42:58.817] INFO: Creating orientation-aware ImageReader and virtual display at 1080x2340, densityDpi=480
+[15:42:58.818] INFO: MoveNet input fixed at [1, 256, 256, 3]; display=1080x2340, aspect-preserving letterbox enabled
+[15:42:58.873] INFO: Virtual display created; rotation listener registered. Overlay drawing uses Android postInvalidateOnAnimation (VSYNC-paced).
+[15:42:58.884] INFO: Overlay requested display refresh preference: 60.000004Hz; Android/Samsung may select a different active mode
+[15:42:58.979] INFO: Service status: Preparing the human-detection model… — 
+[15:42:58.979] INFO: UI status: Preparing the human-detection model… — 
+[15:42:58.982] INFO: Service status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:42:58.984] INFO: UI status: Model ready — MoveNet is loaded and waiting for screen capture permission.
+[15:42:58.988] INFO: Service status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:42:58.989] INFO: UI status: Detection running — Screen frames are analyzed locally as fast as inference completes; stale frames are dropped to keep latency low.
+[15:42:58.991] INFO: Service status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:42:58.992] INFO: UI status: Detection running — Screen capture started. Looking for a person and wrist keypoints.
+[15:42:59.058] INFO: Pipeline timing: preprocess=2ms inference=125ms postprocess=0ms fps=0 poses=0
+[15:42:59.059] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=0
+[15:42:59.060] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:42:59.061] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:02.095] INFO: Pose diagnostics: no accepted person; max instance score=0.111, input=256x256, fps=17
+[15:43:02.097] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:02.097] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:05.219] INFO: Pipeline timing: preprocess=1ms inference=61ms postprocess=0ms fps=15 poses=0
+[15:43:05.220] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[15:43:08.296] INFO: MainActivity resumed
+[15:43:08.401] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=15
+[15:43:08.402] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:08.403] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:10.254] INFO: Pipeline timing: preprocess=1ms inference=52ms postprocess=0ms fps=14 poses=0
+[15:43:11.457] INFO: Pose diagnostics: no accepted person; max instance score=0.012, input=256x256, fps=13
+[15:43:15.312] INFO: Pipeline timing: preprocess=1ms inference=106ms postprocess=0ms fps=15 poses=2
+[15:43:20.360] INFO: Pipeline timing: preprocess=1ms inference=33ms postprocess=0ms fps=13 poses=2
+[15:43:21.534] INFO: MainActivity resumed
+[15:43:23.443] INFO: Pose diagnostics: no accepted person; max instance score=0.000, input=256x256, fps=21
+[15:43:23.445] INFO: Service status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:23.445] INFO: UI status: Scanning screen — MoveNet detects human bodies, not custom game Enemy classes. For Enemy tracking, install PHI AI V3 · Enemy Detector from Module Center; its TFLite build is selected separately from the .pt/.pth checkpoint.
+[15:43:25.366] INFO: Pipeline timing: preprocess=1ms inference=35ms postprocess=0ms fps=18 poses=0
+
+ And dosent do anything when I hold/press the floting button
