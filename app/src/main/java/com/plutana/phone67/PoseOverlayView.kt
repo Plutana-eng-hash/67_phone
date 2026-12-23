@@ -30,6 +30,10 @@ class PoseOverlayView(context: Context) : View(context) {
     // Short-term history prevents one bad inference from flinging a joint across the screen.
     private val trackedX = Array(6) { FloatArray(17) { Float.NaN } }
     private val trackedY = Array(6) { FloatArray(17) { Float.NaN } }
+    // Keep person identity stable when detector result order changes.
+    private val trackCenterX = FloatArray(6) { Float.NaN }
+    private val trackCenterY = FloatArray(6) { Float.NaN }
+    private val trackMisses = IntArray(6)
     private var emptyPoseFrames = 0
     private val skeletonPath = Path()
 
@@ -106,9 +110,14 @@ class PoseOverlayView(context: Context) : View(context) {
         if (detected.isEmpty()) {
             emptyPoseFrames++
             if (emptyPoseFrames >= 5) {
-                for (slot in 0 until 6) for (joint in 0 until 17) {
-                    trackedX[slot][joint] = Float.NaN
-                    trackedY[slot][joint] = Float.NaN
+                for (slot in 0 until 6) {
+                    trackCenterX[slot] = Float.NaN
+                    trackCenterY[slot] = Float.NaN
+                    trackMisses[slot] = 0
+                    for (joint in 0 until 17) {
+                        trackedX[slot][joint] = Float.NaN
+                        trackedY[slot][joint] = Float.NaN
+                    }
                 }
                 poses = emptyList()
             }
@@ -116,7 +125,42 @@ class PoseOverlayView(context: Context) : View(context) {
             // Clearing it immediately makes the lines visibly blink at low frame rates.
         } else {
             emptyPoseFrames = 0
-            poses = detected.take(6).mapIndexed { slot, pose ->
+            for (slot in 0 until 6) trackMisses[slot]++
+            val usedSlots = BooleanArray(6)
+            val assigned = detected.take(6).map { pose ->
+                val centerX = if (pose.boxRight > pose.boxLeft) (pose.boxLeft + pose.boxRight) * .5f
+                    else pose.points.getOrNull(5)?.takeIf { it.confidence > .15f }?.x
+                        ?: pose.points.getOrNull(11)?.x ?: .5f
+                val centerY = if (pose.boxBottom > pose.boxTop) (pose.boxTop + pose.boxBottom) * .5f
+                    else pose.points.getOrNull(5)?.takeIf { it.confidence > .15f }?.y
+                        ?: pose.points.getOrNull(11)?.y ?: .5f
+                var bestSlot = -1
+                var bestDistance = Float.MAX_VALUE
+                for (slot in 0 until 6) {
+                    if (usedSlots[slot] || trackCenterX[slot].isNaN() || trackMisses[slot] > 8) continue
+                    val distance = kotlin.math.hypot(centerX - trackCenterX[slot], centerY - trackCenterY[slot])
+                    if (distance < bestDistance && distance < .28f) {
+                        bestDistance = distance
+                        bestSlot = slot
+                    }
+                }
+                if (bestSlot < 0) {
+                    bestSlot = (0 until 6).firstOrNull { !usedSlots[it] && (trackCenterX[it].isNaN() || trackMisses[it] > 8) }
+                        ?: (0 until 6).filter { !usedSlots[it] }.minByOrNull { trackMisses[it] } ?: 0
+                    if (!trackCenterX[bestSlot].isNaN() && trackMisses[bestSlot] > 8) {
+                        for (joint in 0 until 17) {
+                            trackedX[bestSlot][joint] = Float.NaN
+                            trackedY[bestSlot][joint] = Float.NaN
+                        }
+                    }
+                }
+                usedSlots[bestSlot] = true
+                trackMisses[bestSlot] = 0
+                trackCenterX[bestSlot] = if (trackCenterX[bestSlot].isNaN()) centerX else trackCenterX[bestSlot] * .35f + centerX * .65f
+                trackCenterY[bestSlot] = if (trackCenterY[bestSlot].isNaN()) centerY else trackCenterY[bestSlot] * .35f + centerY * .65f
+                bestSlot to pose
+            }
+            poses = assigned.map { (slot, pose) ->
                 val bodyHeight = (pose.boxBottom - pose.boxTop).coerceIn(.10f, 1f)
                 val filtered = pose.points.mapIndexed { joint, point ->
                     val oldX = trackedX[slot][joint]
@@ -131,16 +175,17 @@ class PoseOverlayView(context: Context) : View(context) {
                         point
                     } else {
                         val jump = kotlin.math.hypot(point.x - oldX, point.y - oldY)
-                        if (jump > maxOf(.10f, bodyHeight * .42f)) {
-                            PosePoint(oldX, oldY, 0f)
-                        } else {
-                            val alpha = if (jump > bodyHeight * .12f) .62f else .38f
-                            val x = oldX + (point.x - oldX) * alpha
-                            val y = oldY + (point.y - oldY) * alpha
-                            trackedX[slot][joint] = x
-                            trackedY[slot][joint] = y
-                            PosePoint(x, y, point.confidence)
+                        // Adaptive smoothing follows fast movement instead of freezing a joint.
+                        val alpha = when {
+                            jump > maxOf(.18f, bodyHeight * .72f) -> .82f
+                            jump > bodyHeight * .12f -> .66f
+                            else -> .42f
                         }
+                        val x = oldX + (point.x - oldX) * alpha
+                        val y = oldY + (point.y - oldY) * alpha
+                        trackedX[slot][joint] = x
+                        trackedY[slot][joint] = y
+                        PosePoint(x, y, point.confidence)
                     }
                 }
                 pose.copy(points = filtered)
@@ -229,12 +274,18 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
                 connect(5,7); connect(7,9); connect(6,8); connect(8,10)
                 connect(11,13); connect(13,15); connect(12,14); connect(14,16)
+                // Thin light bones with a subtle dark edge remain visible over bright game scenes.
+                boneOutlinePaint.strokeWidth = 2.8f * density
+                canvas.drawPath(skeletonPath, boneOutlinePaint)
                 canvas.drawPath(skeletonPath, linePaint)
-                val ls = points[5]; val rs = points[6]
-                val lh = points[11]; val rh = points[12]
-                if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius, jointPaint)
-                if (valid(5) && valid(6)) canvas.drawCircle((ls.x+rs.x)*.5f*w, (ls.y+rs.y)*.5f*h, jointRadius, jointPaint)
-                if (valid(11) && valid(12)) canvas.drawCircle((lh.x+rh.x)*.5f*w, (lh.y+rh.y)*.5f*h, jointRadius, jointPaint)
+                // Mark shoulders, elbows, wrists, hips, knees and ankles.
+                for (joint in intArrayOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)) {
+                    if (valid(joint)) {
+                        val point = points[joint]
+                        canvas.drawCircle(point.x * w, point.y * h, jointRadius, jointPaint)
+                    }
+                }
+                if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius * 1.25f, jointPaint)
             }
         }
 
