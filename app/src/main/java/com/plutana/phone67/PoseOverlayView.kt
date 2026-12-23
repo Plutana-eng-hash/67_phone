@@ -71,13 +71,12 @@ class PoseOverlayView(context: Context) : View(context) {
 
     // MoveNet keypoint index pairs.
     private val bones = arrayOf(
-        // Minimal high-value skeleton: shoulder bar, torso, arms and legs.
+        // Clean, simplified stick figure: shoulder bar, upper arms, and legs.
+        // Forearms and duplicate torso-side lines are intentionally omitted.
         intArrayOf(5,6),
-        intArrayOf(5,7), intArrayOf(7,9),
-        intArrayOf(6,8), intArrayOf(8,10),
-        intArrayOf(5,11), intArrayOf(6,12), intArrayOf(11,12),
-        intArrayOf(11,13), intArrayOf(13,15),
-        intArrayOf(12,14), intArrayOf(14,16)
+        intArrayOf(5,7), intArrayOf(6,8),
+        intArrayOf(11,13), intArrayOf(12,14),
+        intArrayOf(13,15), intArrayOf(14,16)
     )
 
     fun setPoints(startX: Float, startY: Float, targetX: Float, targetY: Float) {
@@ -155,8 +154,8 @@ class PoseOverlayView(context: Context) : View(context) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val currentPoses = poses
-        val jointRadius = 2.6f * density
-        val jointOutlineRadius = 4.2f * density
+        val jointRadius = 1.9f * density
+        val jointOutlineRadius = 0f
         val boxRadius = 7f * density
         val markerLabelGap = 6f * density
 
@@ -204,30 +203,37 @@ class PoseOverlayView(context: Context) : View(context) {
                     val dy = a.y - b.y
                     val segmentPixels = kotlin.math.hypot(dx * w, dy * h)
                     val segmentNorm = kotlin.math.hypot(dx, dy)
-                    val maxBodyFraction = when {
-                        pair[0] == 5 && pair[1] == 6 -> .58f
-                        pair[0] == 5 || pair[0] == 6 -> .78f
-                        pair[0] == 7 || pair[0] == 8 || pair[0] == 13 || pair[0] == 14 -> .72f
-                        else -> .78f
-                    }
-                    if (a.confidence >= .34f && b.confidence >= .34f &&
-                        segmentPixels > 3f * density && segmentNorm <= bodyHeight * maxBodyFraction) {
-                        val ax = a.x * w
-                        val ay = a.y * h
-                        val bx = b.x * w
-                        val by = b.y * h
-                        canvas.drawLine(ax, ay, bx, by, boneOutlinePaint)
-                        canvas.drawLine(ax, ay, bx, by, linePaint)
+                    val maxBodyFraction = if (pair[0] == 5 && pair[1] == 6) .58f else .72f
+                    if (a.confidence >= .38f && b.confidence >= .38f &&
+                        segmentPixels > 5f * density && segmentNorm <= bodyHeight * maxBodyFraction) {
+                        canvas.drawLine(a.x * w, a.y * h, b.x * w, b.y * h, linePaint)
                     }
                 }
-                for (pointIndex in points.indices) {
-                    val point = points[pointIndex]
-                    if (point.confidence >= .34f) {
-                        val px = point.x * w
-                        val py = point.y * h
-                        canvas.drawCircle(px, py, jointOutlineRadius, jointOutlinePaint)
-                        canvas.drawCircle(px, py, jointRadius, jointPaint)
+
+                // One thin centerline replaces the two side-by-side torso bones.
+                val ls = points[5]; val rs = points[6]
+                val lh = points[11]; val rh = points[12]
+                if (ls.confidence >= .42f && rs.confidence >= .42f &&
+                    lh.confidence >= .42f && rh.confidence >= .42f) {
+                    val sx = (ls.x + rs.x) * .5f * w
+                    val sy = (ls.y + rs.y) * .5f * h
+                    val hx = (lh.x + rh.x) * .5f * w
+                    val hy = (lh.y + rh.y) * .5f * h
+                    if (kotlin.math.hypot(sx - hx, sy - hy) > 5f * density) {
+                        canvas.drawLine(sx, sy, hx, hy, linePaint)
                     }
+                }
+
+                // Only three tiny reference dots: head, shoulder center and hip center.
+                val nose = points[0]
+                if (nose.confidence >= .48f) {
+                    canvas.drawCircle(nose.x * w, nose.y * h, jointRadius, jointPaint)
+                }
+                if (ls.confidence >= .42f && rs.confidence >= .42f) {
+                    canvas.drawCircle((ls.x + rs.x) * .5f * w, (ls.y + rs.y) * .5f * h, jointRadius, jointPaint)
+                }
+                if (lh.confidence >= .42f && rh.confidence >= .42f) {
+                    canvas.drawCircle((lh.x + rh.x) * .5f * w, (lh.y + rh.y) * .5f * h, jointRadius, jointPaint)
                 }
             }
         }
