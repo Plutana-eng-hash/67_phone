@@ -849,12 +849,14 @@ class DetectionService : Service() {
         val oldY = smoothedTargetY
         val movement = if (oldX.isNaN() || oldY.isNaN()) 1f else hypot(best.targetX - oldX, best.targetY - oldY)
         // Smooth bounding-box vibration without making the target feel detached.
-        val responsiveness = when {
+        val baseResponse = when {
             movement > .060f -> .92f
             movement > .015f -> .82f
             movement > .004f -> .68f
             else -> .54f
         }
+        val responseScale = floatArrayOf(.62f, .82f, 1.0f, 1.35f)[prefs.getInt("aim_response", 2).coerceIn(0, 3)]
+        val responsiveness = (baseResponse * responseScale).coerceIn(.20f, .98f)
         smoothedTargetX = if (oldX.isNaN()) best.targetX else oldX * (1f - responsiveness) + best.targetX * responsiveness
         smoothedTargetY = if (oldY.isNaN()) best.targetY else oldY * (1f - responsiveness) + best.targetY * responsiveness
         lastPoseMs = now
