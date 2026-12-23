@@ -541,8 +541,14 @@ class DetectionService : Service() {
         val sy = prefs.getFloat("drag_y", .5f) * metrics.heightPixels
         val liveX = smoothedTargetX
         val liveY = smoothedTargetY
-        val tx = (if (liveX.isNaN()) prefs.getFloat("move_x", .5f) else liveX) * metrics.widthPixels
-        val ty = (if (liveY.isNaN()) prefs.getFloat("move_y", .5f) else liveY) * metrics.heightPixels
+        // Match the exact MOVE marker offset used by the per-frame target updates.
+        // This prevents the first gesture segment from starting at a slightly
+        // different horizontal point than the live marker.
+        val txNorm = if (liveX.isNaN()) prefs.getFloat("move_x", .5f)
+            else (liveX + .025f).coerceIn(0f, 1f)
+        val tyNorm = if (liveY.isNaN()) prefs.getFloat("move_y", .5f) else liveY.coerceIn(0f, 1f)
+        val tx = txNorm * metrics.widthPixels
+        val ty = tyNorm * metrics.heightPixels
         accessibility.startDrag(sx, sy, tx, ty)
         holdControl?.text = "LIVE"
         DebugLog.info("Floating HOLD activated; start point is saved DRAG marker and live destination follows MOVE marker")
