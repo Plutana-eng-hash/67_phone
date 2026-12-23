@@ -3,7 +3,10 @@ package com.plutana.phone67
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -13,6 +16,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ImageView
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -90,6 +95,8 @@ class ModuleManagerActivity : Activity() {
     private var selectedSource = "Built-in catalog"
     private var selectedTab = "main"
     private var busyIds = mutableSetOf<String>()
+    private val downloadProgress = mutableMapOf<String, Int>()
+    private val progressViews = mutableMapOf<String, Pair<ProgressBar, TextView>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -253,6 +260,7 @@ class ModuleManagerActivity : Activity() {
     private fun renderList() {
         if (!::mainContent.isInitialized) return
         mainContent.removeAllViews()
+        progressViews.clear()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
         searchPanel.visibility = if (selectedTab == "browse" || selectedTab == "installed") View.VISIBLE else View.GONE
         sourcePicker.visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
@@ -311,7 +319,7 @@ class ModuleManagerActivity : Activity() {
                 val shown = modules.filter {
                     query.isBlank() || listOf(it.name, it.category, it.description, it.format).any { value -> value.lowercase(Locale.ROOT).contains(query) }
                 }
-                summary.text = if (selectedSource == "Built-in catalog") "${shown.size} built-in models · ${installed.size} installed" else "Search ${selectedSource} and inspect available models"
+                summary.text = if (selectedSource == "Built-in catalog") "${shown.size} of ${modules.size} catalog modules · ${installed.size} installed" else "Search ${selectedSource} and inspect available models"
                 if (selectedSource == "Built-in catalog") {
                     if (shown.isEmpty()) emptyState("No modules match your search.")
                     shown.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
@@ -381,23 +389,86 @@ class ModuleManagerActivity : Activity() {
 
     private fun addModuleCard(module: Module, installed: Boolean) {
         val card = card()
-        card.addView(title(module.name))
-        card.addView(label("${module.category}  ·  ${module.version}  ·  ${module.sizeLabel}"))
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(86), dp(86)).apply { rightMargin = dp(12) })
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(title(module.name))
+        details.addView(label(module.category))
+        details.addView(label("${module.version}  ·  ${module.sizeLabel}"))
+        header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(header)
         card.addView(label(module.description))
-        card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "READY FOR YOLO TARGET · Downloads as a TFLite model and selects the Enemy detector." else if (module.compatible) "Runtime: compatible TFLite model family; validated again when loaded." else "Runtime: stored only. Requires a separate Android runtime/adapter before it can run.").apply {
+        card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "READY FOR YOLO TARGET · Android TFLite download automatically selects the Enemy detector." else if (module.compatible) "Runtime: compatible TFLite model family; validated again when loaded." else "Runtime: stored only. Requires a matching Android runtime/adapter before it can run.").apply {
             setTextColor(if (module.compatible) Color.rgb(170, 205, 180) else Color.rgb(220, 180, 135))
         })
+        if (module.id in busyIds) {
+            val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = downloadProgress[module.id] ?: 0
+                isIndeterminate = (downloadProgress[module.id] ?: -1) < 0
+            }
+            val progressText = label(if ((downloadProgress[module.id] ?: -1) < 0) "Connecting…" else "Downloading · ${downloadProgress[module.id]}%")
+            progressViews[module.id] = progress to progressText
+            card.addView(progress, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(8) })
+            card.addView(progressText)
+        }
         val button = action(
             when {
                 module.id in busyIds -> "DOWNLOADING…"
                 installed -> "INSTALLED"
-                else -> "DOWNLOAD"
+                else -> "DOWNLOAD MODULE"
             },
             !installed && module.id !in busyIds
         ) { download(module) }
         button.isEnabled = !installed && module.id !in busyIds
         card.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         content.addView(card)
+    }
+
+    private fun moduleArtwork(module: Module): ImageView {
+        val size = dp(96)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val base = when (module.id) {
+            "phi-ai-v3-enemy-yolo" -> Color.rgb(55, 30, 82)
+            "movenet-multipose-lightning" -> Color.rgb(28, 48, 70)
+            else -> Color.rgb(53, 38, 65)
+        }
+        paint.color = base
+        canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), dp(18).toFloat(), dp(18).toFloat(), paint)
+        paint.color = Color.rgb(190, 150, 255)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(3).toFloat()
+        val cx = size / 2f
+        val cy = size / 2f
+        if (module.id == "phi-ai-v3-enemy-yolo") {
+            canvas.drawCircle(cx, cy, size * .27f, paint)
+            canvas.drawCircle(cx, cy, size * .12f, paint)
+            canvas.drawLine(cx, size * .12f, cx, size * .31f, paint)
+            canvas.drawLine(cx, size * .69f, cx, size * .88f, paint)
+            canvas.drawLine(size * .12f, cy, size * .31f, cy, paint)
+            canvas.drawLine(size * .69f, cy, size * .88f, cy, paint)
+        } else {
+            canvas.drawCircle(cx, size * .23f, size * .085f, paint)
+            canvas.drawLine(cx, size * .32f, cx, size * .62f, paint)
+            canvas.drawLine(cx, size * .42f, size * .27f, size * .55f, paint)
+            canvas.drawLine(cx, size * .42f, size * .73f, size * .55f, paint)
+            canvas.drawLine(cx, size * .62f, size * .34f, size * .82f, paint)
+            canvas.drawLine(cx, size * .62f, size * .66f, size * .82f, paint)
+            if (module.id != "movenet-multipose-lightning") {
+                canvas.drawCircle(size * .22f, size * .22f, size * .06f, paint)
+                canvas.drawCircle(size * .78f, size * .78f, size * .06f, paint)
+            }
+        }
+        return ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "${module.name} model illustration"
+        }
     }
 
     private fun addInstalledCard(file: File) {
@@ -441,6 +512,7 @@ class ModuleManagerActivity : Activity() {
 
     private fun download(module: Module) {
         if (!busyIds.add(module.id)) return
+        downloadProgress[module.id] = -1
         renderList()
         Thread {
             var temp: File? = null
@@ -459,6 +531,13 @@ class ModuleManagerActivity : Activity() {
                     if (connection.responseCode !in 200..299) error("Download server returned HTTP ${connection.responseCode}")
                     val expected = connection.contentLengthLong
                     if (expected > 500L * 1024L * 1024L) error("File exceeds the 500 MB safety limit")
+                    runOnUiThread {
+                        progressViews[module.id]?.let { (bar, text) ->
+                            bar.isIndeterminate = expected <= 0L
+                            text.text = if (expected > 0L) "Downloading · 0%" else "Downloading · size not reported"
+                        }
+                    }
+                    var lastProgressUi = 0L
                     connection.inputStream.use { input ->
                         temp.outputStream().buffered().use { output ->
                             val buffer = ByteArray(64 * 1024)
@@ -469,6 +548,24 @@ class ModuleManagerActivity : Activity() {
                                 total += count
                                 if (total > 500L * 1024L * 1024L) error("File exceeds the 500 MB safety limit")
                                 output.write(buffer, 0, count)
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (expected > 0L && (now - lastProgressUi >= 250L || total >= expected)) {
+                                    lastProgressUi = now
+                                    val percent = ((total * 100L) / expected).toInt().coerceIn(0, 99)
+                                    runOnUiThread {
+                                        downloadProgress[module.id] = percent
+                                        progressViews[module.id]?.let { (bar, text) ->
+                                            bar.isIndeterminate = false
+                                            bar.progress = percent
+                                            text.text = "Downloading · $percent% · ${formatSize(total)} / ${formatSize(expected)}"
+                                        }
+                                    }
+                                } else if (expected <= 0L && now - lastProgressUi >= 1000L) {
+                                    lastProgressUi = now
+                                    runOnUiThread {
+                                        progressViews[module.id]?.second?.text = "Downloading · ${formatSize(total)}"
+                                    }
+                                }
                             }
                         }
                     }
@@ -491,6 +588,8 @@ class ModuleManagerActivity : Activity() {
                     }
                     runOnUiThread {
                         busyIds.remove(module.id)
+                        downloadProgress.remove(module.id)
+                        progressViews.remove(module.id)
                         renderList()
                         android.widget.Toast.makeText(this, "${module.name} installed and verified", android.widget.Toast.LENGTH_LONG).show()
                     }
@@ -499,6 +598,8 @@ class ModuleManagerActivity : Activity() {
                 temp?.delete()
                 runOnUiThread {
                     busyIds.remove(module.id)
+                    downloadProgress.remove(module.id)
+                    progressViews.remove(module.id)
                     renderList()
                     AlertDialog.Builder(this).setTitle("Download failed")
                         .setMessage(e.message ?: e.javaClass.simpleName)
