@@ -414,7 +414,8 @@ class MainActivity : Activity() {
             val drawRow = LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL }
             drawRow.addView(createCycleSetting("BONE COLOR","draw_color",intArrayOf(0,1,2,3),arrayOf("White","Purple","Mint","Red")),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
             drawRow.addView(createCycleSetting("THICKNESS","draw_thickness",intArrayOf(1,2,3,4),arrayOf("Thin","Normal","Bold","Heavy")),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
-            addView(drawRow)            addActionButton(this, "Open custom color picker", false) { showDrawColorPicker() }
+            addView(drawRow)
+            addActionButton(this, "Open custom color picker", false) { showDrawColorPicker() }
             addActionButton(this, "Reset to preset color", false) {
                 getSharedPreferences("screen_points", MODE_PRIVATE).edit().remove("draw_color_custom").apply()
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
