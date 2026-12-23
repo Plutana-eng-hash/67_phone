@@ -33,6 +33,8 @@ import java.io.FileOutputStream
 class MainActivity : Activity() {
     private val captureRequest = 701
     private val modelRequest = 702
+    private val settingsBackupCreateRequest = 703
+    private val settingsBackupRestoreRequest = 704
     private lateinit var status: TextView
     private lateinit var statusDetail: TextView
     private lateinit var modelStatus: TextView
@@ -316,18 +318,27 @@ class MainActivity : Activity() {
         }
 
         addCard(root) {
-            addHeading(this, "Saved layout & settings", "Your layout and display preferences are copied automatically to Downloads/67_phone/67_phone_settings.json whenever they change. Android backup is also enabled when your phone supports it.")
-            addActionButton(this, "Save settings backup now", true) {
-                val saved = SettingsBackup.save(this@MainActivity)
-                showStatus(if (saved) "Settings backup saved" else "Could not save backup", if (saved) "Your current layout and settings are in the shared Downloads folder." else "Android 10 or newer is required for automatic shared-folder backup.")
-            }
-            addActionButton(this, "Check for newer saved settings", false) {
-                if (SettingsBackup.restoreIfNewer(this@MainActivity)) {
-                    showStatus("Settings restored", "The saved layout and preferences were applied. Refreshing the screen.")
-                    recreate()
-                } else {
-                    showStatus("Settings are current", "No newer 67_phone settings file was found in Downloads/67_phone.")
+            addHeading(this, "Saved layout & settings", "Choose a JSON backup file in Downloads or another folder. Changes update the selected file automatically. Android device backup is also requested when enabled.")
+            addActionButton(this, "Choose / create backup file", true) {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "67_phone_settings.json")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
+                startActivityForResult(intent, settingsBackupCreateRequest)
+            }
+            addActionButton(this, "Restore from existing backup file", false) {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, settingsBackupRestoreRequest)
+            }
+            addActionButton(this, "Save backup now", false) {
+                val saved = SettingsBackup.save(this@MainActivity)
+                showStatus(if (saved) "Settings backup saved" else "Choose a backup file first", if (saved) "Your current layout and preferences were written to the selected file." else "Tap Choose / create backup file and select Downloads to set up automatic saving.")
             }
         }
 
@@ -576,6 +587,21 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated by platform; retained for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == settingsBackupCreateRequest && resultCode == RESULT_OK && data?.data != null) {
+            val saved = SettingsBackup.attachBackupUri(this, data.data!!, data.flags)
+            showStatus(if (saved) "Settings backup connected" else "Could not save settings backup", if (saved) "This file will update automatically when your layout or settings change." else "The selected location did not allow a persistent read/write grant.")
+            return
+        }
+        if (requestCode == settingsBackupRestoreRequest && resultCode == RESULT_OK && data?.data != null) {
+            val restored = SettingsBackup.restoreFromUri(this, data.data!!, data.flags)
+            if (restored) {
+                showStatus("Settings restored", "The selected layout and preferences were applied. Refreshing the screen.")
+                recreate()
+            } else {
+                showStatus("Could not restore settings", "Choose a valid 67_phone_settings.json backup file.")
+            }
+            return
+        }
         if (requestCode == modelRequest && resultCode == RESULT_OK && data?.data != null) {
             importModel(data.data!!)
             return
