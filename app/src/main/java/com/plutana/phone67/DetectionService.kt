@@ -440,10 +440,10 @@ class DetectionService : Service() {
         DebugLog.info("Overlay requested display refresh preference: ${maxRefreshRate}Hz; Android/Samsung may select a different active mode")
         wm.addView(overlay, params)
 
-        // Circular translucent HOLD bubble. Drag it to reposition; a stationary press activates drag.
+        // Floating MOUSE control. Holding it enables aim guidance only; it never injects touchscreen gestures.
         val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 92)
         holdControl = TextView(this).apply {
-            text = "HOLD"
+            text = "MOUSE"
             gravity = Gravity.CENTER
             textSize = 11f
             letterSpacing = .08f
@@ -474,13 +474,8 @@ class DetectionService : Service() {
                         holdPending = !holdEditGesture
                         holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                         if (!holdEditGesture) {
-                            holdStartRunnable = Runnable {
-                                if (holdPending && !holdMoving) {
-                                    beginHoldDrag()
-                                    holdStarted = true
-                                }
-                            }
-                            holdHandler.postDelayed(holdStartRunnable!!, if (mouseInput) 16L else 150L)
+                            pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
+                            holdControl?.text = "AIM"
                         } else {
                             holdControl?.text = "MOVE"
                         }
@@ -499,13 +494,8 @@ class DetectionService : Service() {
                             holdPending = !holdEditGesture
                             holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
                             if (!holdEditGesture) {
-                                holdStartRunnable = Runnable {
-                                    if (holdPending && !holdMoving) {
-                                        beginHoldDrag()
-                                        holdStarted = true
-                                    }
-                                }
-                                holdHandler.postDelayed(holdStartRunnable!!, 16L)
+                                pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
+                                holdControl?.text = "AIM"
                             } else {
                                 holdControl?.text = "MOVE"
                             }
@@ -535,10 +525,10 @@ class DetectionService : Service() {
                         if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
                             holdPending = false
                             holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                            if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
+                            pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
                             holdStarted = false
                             holdMoving = false
-                            holdControl?.text = "HOLD"
+                            holdControl?.text = "MOUSE"
                             holdEditGesture = false
                         }
                         true
@@ -546,10 +536,10 @@ class DetectionService : Service() {
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         holdPending = false
                         holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
-                        if (holdStarted) GestureAccessibilityService.instance?.stopDrag()
+                        pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
                         holdStarted = false
                         holdMoving = false
-                        holdControl?.text = "HOLD"
+                        holdControl?.text = "MOUSE"
                         holdEditGesture = false
                         true
                     }
