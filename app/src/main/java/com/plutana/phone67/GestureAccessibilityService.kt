@@ -22,6 +22,7 @@ class GestureAccessibilityService : AccessibilityService() {
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val segmentDuration = 40L
     @Volatile private var holding = false
     @Volatile private var dispatching = false
     @Volatile private var stroke: GestureDescription.StrokeDescription? = null
