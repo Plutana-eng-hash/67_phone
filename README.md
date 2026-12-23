@@ -60,14 +60,33 @@ There is no universal loader that can correctly run every arbitrary model file. 
 
 Screen analysis stays on-device. Android shows its screen-capture indicator. The overlay is non-touchable so taps reach the app underneath. Android 12+ imposes touch pass-through limits on overlays; device/vendor behavior can still vary.
 
-## Build
+## Build, signing and updates
 
-Open Actions → **Build 67_phone APK** → Run workflow. Download:
-- `67_phone-debug-apk` for the installable debug APK.
-- `67_phone-rtmpose-tiny-pth` for the researched checkpoint.
+Open **Actions → Build and Release 67_phone**.
 
-Some protected/DRM or secure app surfaces may appear black by Android design. First implementation targets Android API 26+. A release APK needs a signing key configured as repository secrets.
+- A push to `main` runs compile/unit-test validation and creates a diagnostic debug APK. It is explicitly **not** an update package.
+- A signed release APK is built only when the four persistent signing secrets below are configured.
+- To publish a GitHub Release, run the workflow manually with **publish_release** enabled, or push a version tag such as `v1.0.180`. The release contains `67_phone-release.apk` and its SHA-256 file.
+- The workflow checks the APK signature, package ID and ZIP alignment before publishing. CI version codes increase with the workflow run number.
 
+### One-time signing setup
+
+Android accepts an in-place update only when the package ID matches, the signing certificate matches (or has a valid key-rotation proof), and the incoming version code is not lower than the installed one. Keep the release keystore safe and reuse it for every future build.
+
+Create these repository Actions secrets (Settings → Secrets and variables → Actions → New repository secret):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Entire contents of the provided `ANDROID_KEYSTORE_BASE64.txt` file |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password supplied with the signing key |
+| `ANDROID_KEY_ALIAS` | `plutana67release` |
+| `ANDROID_KEY_PASSWORD` | Same password as the keystore password |
+
+Do not commit the keystore, its Base64 text, or passwords into the repository. Keep an offline backup of the keystore and passwords; losing them prevents future updates signed with that identity.
+
+**First release transition:** the previously generated debug APKs used an ephemeral GitHub runner debug key. They cannot be updated by a newly created release key. If that older debug build is installed, uninstall it once, install the first signed release APK, and then all later APKs built with the saved release key can update it without uninstalling. Export/restore app settings first if you need to keep them.
+
+The workflow intentionally refuses to publish an unsigned release APK. If signing secrets are missing, it will not label a debug build as an update.
 ## References
 
 - MoveNet: https://www.tensorflow.org/hub/tutorials/movenet
