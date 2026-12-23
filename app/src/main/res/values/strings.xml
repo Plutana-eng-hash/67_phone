@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">67_phone</string>
-    <string name="gesture_accessibility_description">67_phone uses gesture control only when you press and hold its Hold button. It does not retrieve or read window contents. Screen capture is separately requested by you and processed locally for pose tracking.</string>
+    <string name="global_mouse_accessibility_label">67_phone global mouse detection</string>
+    <string name="global_mouse_accessibility_description">Detects only the physical mouse secondary button (right button) on Android 14 and newer. Android routes those mouse events to this service instead of foreground apps while enabled. It does not read window content, observe touch input, inject clicks, or move the cursor.</string>
 </resources>
