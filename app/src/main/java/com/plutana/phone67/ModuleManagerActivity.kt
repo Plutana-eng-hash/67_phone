@@ -721,7 +721,7 @@ class ModuleManagerActivity : Activity() {
                                         downloadProgress[module.id] = percent
                                         progressViews[module.id]?.let { (bar, text) ->
                                             bar.isIndeterminate = false
-                                            bar.progress = percent
+                                            bar.setProgress(percent, true)
                                             text.text = "Downloading · $percent% · ${formatSize(total)} / ${formatSize(expected)}"
                                         }
                                     }
@@ -875,6 +875,17 @@ class ModuleManagerActivity : Activity() {
         isAllCaps = false
         setTextColor(if (primary) Color.BLACK else Color.WHITE)
         background = rounded(if (primary) Color.rgb(235, 235, 235) else Color.rgb(48, 48, 48))
+        setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> view.animate()
+                    .scaleX(.985f).scaleY(.985f).setDuration(85L).start()
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> view.animate()
+                    .scaleX(1f).scaleY(1f).setDuration(135L)
+                    .setInterpolator(DecelerateInterpolator()).start()
+            }
+            false
+        }
         setOnClickListener { click() }
     }
 
