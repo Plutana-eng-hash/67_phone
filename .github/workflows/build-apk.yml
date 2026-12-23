@@ -1,18 +1,30 @@
-name: Build 67_phone APK
+name: Build and Release 67_phone
 
 on:
-  workflow_dispatch:
   push:
     branches: [main]
+    tags:
+      - "v*"
     paths:
       - "app/**"
       - "models/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Build a signed APK and publish a GitHub Release"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: 67-phone-android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -23,71 +35,145 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Download built-in MoveNet MultiPose Lightning
+      - name: Download and verify built-in MoveNet model
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p app/src/main/assets
-          curl --fail --location --retry 3 "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite" --output app/src/main/assets/movenet_multipose.tflite
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite" \
+            --output app/src/main/assets/movenet_multipose.tflite
           test -s app/src/main/assets/movenet_multipose.tflite
           echo "d4489f89e6bd6777a8b9a1a16189832131f84ff90d82fae729e670b84d7948dd  app/src/main/assets/movenet_multipose.tflite" | sha256sum --check
 
-      - name: Fetch researched RTMPose Tiny PyTorch checkpoint
+      - name: Decide whether this run must publish a release
+        id: release_request
+        shell: bash
         run: |
-          mkdir -p models/checkpoints
-          curl --fail --location --retry 3 "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-tiny_simcc-aic-coco_pt-aic-coco_420e-256x192-cfc8f33d_20230126.pth" --output models/checkpoints/rtmpose-tiny-aic-coco.pth
-          test -s models/checkpoints/rtmpose-tiny-aic-coco.pth
-          echo "e84eb5b9ee9432259bdd19d6a01156604ba27139ca6373ddb4ee7aa290d528e9  models/checkpoints/rtmpose-tiny-aic-coco.pth" | sha256sum --check
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]] || [[ "${GITHUB_EVENT_NAME}" == workflow_dispatch && "${{ inputs.publish_release }}" == true ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build debug APK (first install only)
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Validate persistent release-signing secrets
+        if: steps.release_request.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$ANDROID_KEYSTORE_BASE64" ]] || missing+=("ANDROID_KEYSTORE_BASE64")
+          [[ -n "$ANDROID_KEYSTORE_PASSWORD" ]] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -n "$ANDROID_KEY_ALIAS" ]] || missing+=("ANDROID_KEY_ALIAS")
+          [[ -n "$ANDROID_KEY_PASSWORD" ]] || missing+=("ANDROID_KEY_PASSWORD")
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Release requested but missing repository secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
 
-      - name: Upload debug APK (first install only)
+      - name: Decode and validate persistent signing key
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/67-phone-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+
+      - name: Build debug validation APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$DEBUG_APK"
+          mkdir -p dist
+          cp "$DEBUG_APK" dist/67_phone-debug-diagnostics.apk
+          sha256sum dist/67_phone-debug-diagnostics.apk > dist/67_phone-debug-diagnostics.apk.sha256
+
+      - name: Upload debug validation APK
         uses: actions/upload-artifact@v4
         with:
-          name: 67_phone-debug-first-install-only
-          path: app/build/outputs/apk/debug/*.apk
+          name: 67_phone-debug-diagnostics-not-for-updates
+          path: |
+            dist/67_phone-debug-diagnostics.apk
+            dist/67_phone-debug-diagnostics.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
-      - name: Prepare persistent release signing key
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+      - name: Build signed release APK
+        id: release_build
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        shell: bash
         run: |
           set -euo pipefail
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/67-phone-release.jks"
-          test -s "$RUNNER_TEMP/67-phone-release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/67-phone-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/67-phone-release.jks" >> "$GITHUB_ENV"
+          gradle --no-daemon --stacktrace :app:clean :app:assembleRelease
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -s "$APK" ]]; then
+            echo "::error::Expected signed release APK was not produced at $APK"
+            find app/build/outputs/apk -maxdepth 3 -type f -print || true
+            exit 1
+          fi
 
-      - name: Build and verify update APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
-        run: |
-          set -euo pipefail
-          gradle --no-daemon :app:assembleRelease
-          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)"
-          test -n "$APK"
-          apksigner verify --verbose --print-certs "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/zipalign"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee dist-release-signature.txt
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.plutana.phone67'"
           mkdir -p dist
-          cp "$APK" dist/67_phone-update.apk
-          echo "Persistent release APK signature verified."
+          cp "$APK" dist/67_phone-release.apk
+          sha256sum dist/67_phone-release.apk > dist/67_phone-release.apk.sha256
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload signed update APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+      - name: Upload signed release APK
+        if: steps.release_build.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: 67_phone-update-apk
-          path: dist/67_phone-update.apk
+          name: 67_phone-signed-release-apk
+          path: |
+            dist/67_phone-release.apk
+            dist/67_phone-release.apk.sha256
+            dist-release-signature.txt
           if-no-files-found: error
           retention-days: 90
 
-      - name: Explain missing persistent signing setup
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
+      - name: Publish GitHub Release
+        if: steps.release_request.outputs.publish == 'true' && steps.release_build.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          target_commitish: main
+          name: 67_phone ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          files: |
+            dist/67_phone-release.apk
+            dist/67_phone-release.apk.sha256
+
+      - name: Report release signing status
+        if: always()
+        shell: bash
         run: |
-          echo "::warning::No update APK was produced. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD repository secrets. Debug APK is first-install-only."
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "Persistent release signing key was available to this workflow."
+          else
+            echo "::warning::No signed release APK was produced. Configure the four ANDROID_KEYSTORE_* / ANDROID_KEY_* repository secrets. The debug validation APK cannot update a release-signed or differently signed installation."
+          fi
