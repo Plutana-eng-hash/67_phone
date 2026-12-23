@@ -276,7 +276,9 @@ class MainActivity : Activity() {
                             val mouseInput = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
                             val mousePrefs = getSharedPreferences("screen_points", MODE_PRIVATE)
                             if (mouseInput && !mousePrefs.getBoolean("mouse_hold_enabled", true)) return@setOnTouchListener false
-                                            val accessibility = GestureAccessibilityService.instance
+                            // Physical mouse aiming is RMB-only; let left-clicks reach the UI normally.
+                            if (mouseInput && (event.buttonState and MotionEvent.BUTTON_SECONDARY) == 0) return@setOnTouchListener false
+                            val accessibility = GestureAccessibilityService.instance
                             if (!isGestureServiceEnabled() || accessibility == null) {
                                 showStatus("Touch permission needed", "Enable 67_phone drag control in Android Accessibility settings. Fingerprint/password approval cannot grant this separate Android permission.")
                                 try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { DebugLog.error("Could not open Accessibility settings", e) }
@@ -295,6 +297,13 @@ class MainActivity : Activity() {
                                     accessibility.startDrag(sx, sy, tx, ty)
                                     showStatus("Hold is active", "Release the button to end the drag.")
                                 }
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_BUTTON_RELEASE -> {
+                            if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
+                                GestureAccessibilityService.instance?.stopDrag()
+                                view.isPressed = false
                             }
                             true
                         }
