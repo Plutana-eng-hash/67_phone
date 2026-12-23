@@ -84,7 +84,6 @@ class DetectionService : Service() {
     private var overlay: PoseOverlayView? = null
     private var holdControl: TextView? = null
     private var holdControlParams: WindowManager.LayoutParams? = null
-    private val holdHandler = Handler(Looper.getMainLooper())
     private var holdMoving = false
     private var holdEditGesture = false
     private var holdDownRawX = 0f
@@ -951,8 +950,6 @@ class DetectionService : Service() {
         try { unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
         try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
         displayManager = null
-        holdPending = false
-        holdStartRunnable?.let { holdHandler.removeCallbacks(it) }
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
