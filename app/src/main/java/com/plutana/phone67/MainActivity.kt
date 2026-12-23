@@ -244,7 +244,7 @@ class MainActivity : Activity() {
                 "PERSON IDS" to ("draw_show_names" to true),
                 "CONFIDENCE" to ("show_confidence" to false),
                 "DETECTED COUNT" to ("show_detection_count" to true),
-                "MODULE LOADED" to ("show_module_status" to true)
+                "MODULE NAME" to ("show_module_status" to true)
             )
             visOptions.chunked(2).forEach { pair ->
                 val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
