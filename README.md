@@ -64,7 +64,7 @@ Screen analysis stays on-device. Android shows its screen-capture indicator. The
 
 Open **Actions → Build and Release 67_phone**.
 
-- A push to `main` runs compile/unit-test validation and creates a diagnostic debug APK. It is explicitly **not** an update package.
+- A push to `main` runs compile/unit-test validation only; it does not publish a debug APK.
 - A signed release APK is built only when the four persistent signing secrets below are configured.
 - To publish a GitHub Release, run the workflow manually with **publish_release** enabled, or push a version tag such as `v1.0.180`. The release contains `67_phone-release.apk` and its SHA-256 file.
 - The workflow checks the APK signature, package ID and ZIP alignment before publishing. CI version codes increase with the workflow run number.
