@@ -32,8 +32,9 @@ The app includes a searchable **Module library** under Detection model. Discover
 
 The current in-app built-in catalog contains all bundled entries (including PHI AI V3 Enemy Detector, MoveNet MultiPose Lightning, and RTMPose-Tiny AIC-COCO). Library cards show a distinct model illustration, exact model name, format/compatibility details, and a live download progress bar while a file is transferring. The Installed tab remains the place to manage completed local files.
 
-The initial catalog contains:
-- **MoveNet MultiPose Lightning (TFLite):** supported model family for the current Android inference engine; model tensor compatibility is checked again when detection starts.
+The current built-in catalog contains:
+- **PHI AI V3 · Enemy Detector (TFLite):** the exported 320×320 YOLO Enemy detector. It runs through the separate YOLO TFLite engine; it does not replace MoveNet's human skeleton pipeline.
+- **MoveNet MultiPose Lightning (TFLite):** the built-in multi-person human pose model used for skeleton/keypoint detection.
 - **RTMPose-Tiny AIC-COCO (.pth):** official checkpoint retained locally for conversion/research; it is not executable in the current TFLite engine and is clearly marked as such.
 
 The catalog deliberately does not label arbitrary ONNX, ExecuTorch, or PyTorch files as runnable. A matching runtime and model-specific adapter are required.
