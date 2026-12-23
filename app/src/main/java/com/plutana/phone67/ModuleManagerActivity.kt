@@ -48,6 +48,30 @@ class ModuleManagerActivity : Activity() {
 
     private val modules = listOf(
         Module(
+            "mediapipe-pose-landmarker-lite",
+            "MediaPipe Pose Landmarker · Lite",
+            "33-point pose · research module",
+            "Official LiteRT community MediaPipe bundle with a detector and 33-landmark model. Download and store only: the current 67_phone pose runtime expects MoveNet's 17-point output, so this .task bundle is not activated until its dedicated MediaPipe adapter is added.",
+            "BlazePose GHUM · FP16 · 33 landmarks",
+            "task",
+            "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task",
+            "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+            false,
+            "5.8 MB"
+        ),
+        Module(
+            "mediapipe-pose-landmarker-full",
+            "MediaPipe Pose Landmarker · Full",
+            "33-point pose · research module",
+            "Higher-capacity 33-landmark MediaPipe bundle. Stored for research only; it requires the MediaPipe Tasks runtime and coordinate adapter before activation.",
+            "BlazePose GHUM · FP16 · 33 landmarks",
+            "task",
+            "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full/resolve/main/pose_landmarker_full.task",
+            "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+            false,
+            "9.4 MB"
+        ),
+        Module(
             "phi-ai-v3-enemy-yolo",
             "PHI AI V3 · Enemy Detector",
             "Object detection · YOLO11s",
@@ -157,7 +181,7 @@ class ModuleManagerActivity : Activity() {
         sourcePicker = Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
                 "Built-in catalog", "Hugging Face", "MossyModels", "TensorFlow Hub",
-                "ONNX Model Zoo", "ExecuTorch", "OpenMMLab"
+                "ONNX Model Zoo", "ExecuTorch", "OpenMMLab", "Roboflow Universe", "GitHub", "Kaggle", "Ultralytics"
             ))
             setSelection(0)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -184,6 +208,27 @@ class ModuleManagerActivity : Activity() {
             })
         }
         searchPanel.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+        val keywordScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(5), 0, dp(2))
+        }
+        val keywordRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Fortnite", "Pose", "YOLO", "Object Detection", "Tracking", "Person").forEach { keyword ->
+            keywordRow.addView(action(keyword.uppercase(Locale.ROOT), false) {
+                search.setText(keyword)
+                if (keyword.equals("Fortnite", true)) {
+                    val idx = (0 until sourcePicker.count).firstOrNull {
+                        sourcePicker.getItemAtPosition(it).toString() == "Roboflow Universe"
+                    } ?: 0
+                    sourcePicker.setSelection(idx)
+                    selectedSource = "Roboflow Universe"
+                    updateSourceHint()
+                }
+            }, LinearLayout.LayoutParams(-2, dp(34)).apply { rightMargin = dp(5) })
+        }
+        keywordScroll.addView(keywordRow)
+        searchPanel.addView(keywordScroll)
         searchPanel.addView(action("SEARCH / OPEN WEBSITE", true) { openSelectedSource() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
         searchPanel.addView(label("Choose a source, enter a search, and open its results in your browser. Download there, then import the file into Installed; only compatible models can be activated."),
@@ -208,6 +253,10 @@ class ModuleManagerActivity : Activity() {
             "ONNX Model Zoo" -> "Search ONNX model catalog"
             "ExecuTorch" -> "Search ExecuTorch models"
             "OpenMMLab" -> "Search OpenMMLab pose models"
+            "Roboflow Universe" -> "Search datasets and models (e.g. Fortnite, person, object)"
+            "GitHub" -> "Search open-source projects (e.g. pose tracking, Fortnite CV)"
+            "Kaggle" -> "Search datasets and models"
+            "Ultralytics" -> "Search Ultralytics YOLO models"
             else -> "Search modules by name or category"
         }
     }
@@ -229,6 +278,14 @@ class ModuleManagerActivity : Activity() {
                 else "https://github.com/search?q=executorch+$encoded&type=repositories"
             "OpenMMLab" -> if (query.isBlank()) "https://github.com/open-mmlab"
                 else "https://github.com/search?q=org%3Aopen-mmlab+$encoded&type=repositories"
+            "Roboflow Universe" -> if (query.isBlank()) "https://universe.roboflow.com/"
+                else "https://universe.roboflow.com/search?q=$encoded"
+            "GitHub" -> if (query.isBlank()) "https://github.com/explore"
+                else "https://github.com/search?q=$encoded&type=repositories"
+            "Kaggle" -> if (query.isBlank()) "https://www.kaggle.com/models"
+                else "https://www.kaggle.com/search?q=$encoded"
+            "Ultralytics" -> if (query.isBlank()) "https://docs.ultralytics.com/"
+                else "https://github.com/ultralytics/ultralytics/search?q=$encoded"
             else -> null
         }
         if (target == null) {
@@ -266,6 +323,7 @@ class ModuleManagerActivity : Activity() {
         sourcePicker.visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
         if (searchPanel.childCount > 2) searchPanel.getChildAt(2).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
         if (searchPanel.childCount > 3) searchPanel.getChildAt(3).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
+        if (searchPanel.childCount > 4) searchPanel.getChildAt(4).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
 
         when (selectedTab) {
             "main" -> {
@@ -342,7 +400,11 @@ class ModuleManagerActivity : Activity() {
                     Triple("TensorFlow Hub", "TensorFlow and Lite model catalog.", "Open TensorFlow Hub"),
                     Triple("ONNX Model Zoo", "Browse current ONNX models on the official Hugging Face collection; the original ONNX Zoo is archived.", "Search ONNX models"),
                     Triple("ExecuTorch", "PyTorch edge-runtime model resources.", "Open ExecuTorch"),
-                    Triple("OpenMMLab", "Computer-vision model projects and checkpoints.", "Open OpenMMLab")
+                    Triple("OpenMMLab", "Computer-vision model projects and checkpoints.", "Open OpenMMLab"),
+                    Triple("Roboflow Universe", "Community datasets and model projects. Check class labels and license before importing.", "Search Roboflow Universe"),
+                    Triple("GitHub", "Search open-source implementations, model adapters, and Android examples.", "Search GitHub"),
+                    Triple("Kaggle", "Browse datasets and model artifacts for experiments and validation.", "Search Kaggle"),
+                    Triple("Ultralytics", "YOLO model documentation and export references. Verify tensor layout and class labels before use.", "Search Ultralytics")
                 )
                 sources.forEach { (name, description, buttonText) ->
                     val c = card()
@@ -436,6 +498,8 @@ class ModuleManagerActivity : Activity() {
         val base = when (module.id) {
             "phi-ai-v3-enemy-yolo" -> Color.rgb(55, 30, 82)
             "movenet-multipose-lightning" -> Color.rgb(28, 48, 70)
+            "mediapipe-pose-landmarker-lite" -> Color.rgb(38, 66, 60)
+            "mediapipe-pose-landmarker-full" -> Color.rgb(48, 58, 82)
             else -> Color.rgb(53, 38, 65)
         }
         paint.color = base
@@ -481,6 +545,7 @@ class ModuleManagerActivity : Activity() {
             module?.compatible == true -> "Can be selected by the built-in TFLite engine."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. TorchScript needs a compatible Android runtime and model adapter; training checkpoints need their original architecture and export."
             file.extension.equals("pth", true) -> "PyTorch weights/checkpoint stored locally. Requires the exact model architecture and an Android-compatible export."
+            file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires MediaPipe Tasks PoseLandmarker runtime; it is not compatible with the current MoveNet TFLite adapter."
             else -> "Imported/downloaded file only; no compatible runtime is currently registered."
         }
         card.addView(label(runtimeNote))
@@ -492,13 +557,15 @@ class ModuleManagerActivity : Activity() {
                 row.addView(action("USE POSE", true) { activate(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
                 row.addView(action("USE YOLO TARGET", false) { activateYolo(file) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
             }
-        } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true)) {
+        } else if (file.extension.equals("pt", true) || file.extension.equals("pth", true) || file.extension.equals("task", true)) {
             row.addView(action("FILE INFO", true) {
                 AlertDialog.Builder(this)
-                    .setTitle("PyTorch model file")
-                    .setMessage(if (file.extension.equals("pt", true))
-                        "This .pt file is safely stored on this device. TorchScript archives need a compatible Android runtime and model input/output adapter. Training checkpoints need their original model code and export. It is not loaded as TFLite."
-                        else "This .pth file is a PyTorch checkpoint/weights file. Android needs the matching model architecture and an exported mobile runtime model before it can run.")
+                    .setTitle(if (file.extension.equals("task", true)) "MediaPipe task bundle" else "PyTorch model file")
+                    .setMessage(when (file.extension.lowercase(Locale.ROOT)) {
+                        "task" -> "This MediaPipe .task bundle is stored safely on this device. It contains a detector/landmark pipeline and 33-point outputs. The current app runtime expects MoveNet's 17-point TFLite output, so this file is not activated until a MediaPipe Tasks adapter is integrated."
+                        "pt" -> "This .pt file is safely stored on this device. TorchScript archives need a compatible Android runtime and model input/output adapter. Training checkpoints need their original model code and export. It is not loaded as TFLite."
+                        else -> "This .pth file is a PyTorch checkpoint/weights file. Android needs the matching model architecture and an exported mobile runtime model before it can run."
+                    })
                     .setPositiveButton("OK", null).show()
             }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
         }
