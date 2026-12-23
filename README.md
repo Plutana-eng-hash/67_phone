@@ -30,6 +30,8 @@ This is a genuine pretrained human-pose `.pth` checkpoint. It is not the APK's l
 
 The app includes a searchable **Module library** under Detection model. Discover and Installed tabs separate available downloads from files stored on the phone. Catalog downloads are fetched over HTTPS, limited to 500 MB, and checked against the catalog SHA-256 before they are moved into private app storage. Installed files can be selected (for supported TFLite models) or deleted individually. Imported model files are also listed in Installed.
 
+The current in-app built-in catalog contains all bundled entries (including PHI AI V3 Enemy Detector, MoveNet MultiPose Lightning, and RTMPose-Tiny AIC-COCO). Library cards show a distinct model illustration, exact model name, format/compatibility details, and a live download progress bar while a file is transferring. The Installed tab remains the place to manage completed local files.
+
 The initial catalog contains:
 - **MoveNet MultiPose Lightning (TFLite):** supported model family for the current Android inference engine; model tensor compatibility is checked again when detection starts.
 - **RTMPose-Tiny AIC-COCO (.pth):** official checkpoint retained locally for conversion/research; it is not executable in the current TFLite engine and is clearly marked as such.
