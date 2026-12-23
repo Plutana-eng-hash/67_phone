@@ -45,6 +45,20 @@ class PoseOverlayView(context: Context) : View(context) {
     private val trackMisses = IntArray(6)
     private var emptyPoseFrames = 0
     private val skeletonPath = Path()
+    private val meshPath = Path()
+    @Volatile private var showMesh = false
+    @Volatile private var showConfidence = false
+    @Volatile private var showDetectionCount = true
+    @Volatile private var showModuleStatus = true
+    @Volatile private var moduleLabel = "MOVENET"
+    @Volatile private var moduleLoaded = false
+    private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(150, 183, 112, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = 1.05f * density
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
 
     private val density = context.resources.displayMetrics.density
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
@@ -95,6 +109,12 @@ class PoseOverlayView(context: Context) : View(context) {
         intArrayOf(12, 14), intArrayOf(14, 16)
     )
 
+    fun setModuleStatus(label: String, loaded: Boolean) {
+        moduleLabel = label.take(24).uppercase()
+        moduleLoaded = loaded
+        postInvalidateOnAnimation()
+    }
+
     fun setPoints(startX: Float, startY: Float, targetX: Float, targetY: Float) {
         dragX = startX.coerceIn(0f, 1f)
         dragY = startY.coerceIn(0f, 1f)
@@ -117,8 +137,13 @@ class PoseOverlayView(context: Context) : View(context) {
         showMoveLabel = moveLabelVisible
         showJointDots = stylePrefs.getBoolean("draw_show_joints", true)
         showPersonNames = stylePrefs.getBoolean("draw_show_names", true)
+        showMesh = stylePrefs.getBoolean("show_mesh", false)
+        showConfidence = stylePrefs.getBoolean("show_confidence", false)
+        showDetectionCount = stylePrefs.getBoolean("show_detection_count", true)
+        showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
         val colors = intArrayOf(Color.rgb(238,238,238), Color.rgb(183,112,255), Color.rgb(83,238,177), Color.rgb(255,104,104))
-        val drawColor = colors[stylePrefs.getInt("draw_color", 0).coerceIn(0, colors.lastIndex)]
+        val drawColor = if (stylePrefs.contains("draw_color_custom")) stylePrefs.getInt("draw_color_custom", Color.WHITE)
+            else colors[stylePrefs.getInt("draw_color", 0).coerceIn(0, colors.lastIndex)]
         val thickness = floatArrayOf(.9f, 1.25f, 1.75f, 2.35f)[stylePrefs.getInt("draw_thickness", 1).coerceIn(1, 4) - 1] * density
         linePaint.color = drawColor
         linePaint.strokeWidth = thickness
@@ -328,6 +353,12 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
             }
 
+            if (showConfidence && hasModelBox) {
+                val confidenceLabel = "${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
+                canvas.drawText(confidenceLabel, (pose.boxLeft * w).coerceIn(2f, w - 2f),
+                    ((pose.boxTop * h) - 7f * density).coerceAtLeast(14f * density), textPaint)
+            }
+
             if (showSkeleton && points.size >= 17) {
                 // One connected body path: head/neck, shoulders, torso, hips,
                 // with arms and legs branching from the same body structure.
@@ -358,6 +389,25 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
                 connect(5,7); connect(7,9); connect(6,8); connect(8,10)
                 connect(11,13); connect(13,15); connect(12,14); connect(14,16)
+                if (showMesh) {
+                    meshPath.reset()
+                    fun triangle(a: Int, b: Int, c: Int) {
+                        if (!valid(a) || !valid(b) || !valid(c)) return
+                        val p = points[a]; val q = points[b]; val r = points[c]
+                        meshPath.moveTo(p.x * w, p.y * h)
+                        meshPath.lineTo(q.x * w, q.y * h)
+                        meshPath.lineTo(r.x * w, r.y * h)
+                        meshPath.close()
+                    }
+                    // Fast landmark mesh derived from the existing pose output.
+                    triangle(5, 6, 11); triangle(6, 12, 11)
+                    triangle(5, 7, 6); triangle(7, 8, 6)
+                    triangle(7, 9, 8); triangle(8, 10, 9)
+                    triangle(11, 13, 12); triangle(13, 14, 12)
+                    triangle(13, 15, 14); triangle(14, 16, 15)
+                    meshPaint.color = Color.argb(155, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                    canvas.drawPath(meshPath, meshPaint)
+                }
                 // Thin light bones with a subtle dark edge remain visible over bright game scenes.
                 boneOutlinePaint.strokeWidth = linePaint.strokeWidth * 2.8f
                 canvas.drawPath(skeletonPath, boneOutlinePaint)
@@ -406,11 +456,31 @@ class PoseOverlayView(context: Context) : View(context) {
             if (showMoveLabel) canvas.drawText("MOVE", tx + moveRadius + markerLabelGap, ty - moveRadius, textPaint)
         }
 
+        var hudTop = 6f * density
+        fun drawHudLine(label: String, top: Float, tint: Int = Color.WHITE) {
+            val width = fpsPaint.measureText(label)
+            val left = 6f * density
+            val right = left + width + 10f * density
+            val bottom = top + 20f * density
+            hudPaint.color = Color.argb(190, 18, 18, 18)
+            canvas.drawRoundRect(left, top, right, bottom, 6f * density, 6f * density, hudPaint)
+            fpsPaint.color = tint
+            canvas.drawText(label, left + 4f * density, top + 14f * density, fpsPaint)
+            fpsPaint.color = Color.WHITE
+        }
+        if (showModuleStatus && moduleLoaded) {
+            drawHudLine("${moduleLabel} LOADED", hudTop, Color.rgb(190, 150, 255))
+            hudTop += 23f * density
+        }
+        if (showDetectionCount) {
+            drawHudLine("DETECTED  ${currentPoses.size}", hudTop)
+            hudTop += 23f * density
+        }
         if (showFps) {
             val label = " ${fps.toInt()} FPS "
             val labelWidth = fpsPaint.measureText(label)
             val left = 6f * density
-            val top = 6f * density
+            val top = hudTop
             val right = left + labelWidth + 10f * density
             val bottom = top + 22f * density
             canvas.drawRoundRect(left, top, right, bottom, 8f * density, 8f * density, hudPaint)
