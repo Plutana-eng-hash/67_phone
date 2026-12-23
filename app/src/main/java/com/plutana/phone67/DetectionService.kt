@@ -868,7 +868,6 @@ class DetectionService : Service() {
             lastTargetPrefsWriteMs = now
             persistedMoveValid = true
         }
-        GestureAccessibilityService.instance?.updateTarget(targetX * image.width, targetY * image.height, image.width, image.height)
         overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
