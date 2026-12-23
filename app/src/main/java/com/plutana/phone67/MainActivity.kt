@@ -317,6 +317,7 @@ class MainActivity : Activity() {
             row.addView(createMiniToggle("MOUSE HOLD","mouse_hold_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { rightMargin=dp(5) })
             row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
             addView(row)
+            addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(createCycleSetting("HOLD BUTTON","mouse_button",intArrayOf(0,1),arrayOf("Left / primary","Right / secondary")),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(48)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
                 text = "The app does not take over the hardware cursor globally or intercept clicks inside other apps. Mouse HOLD works on the 67_phone floating HOLD control."
@@ -342,16 +343,6 @@ class MainActivity : Activity() {
             trackingRow.addView(createMiniToggle("TRACK PERSON", "track_person", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             trackingRow.addView(createMiniToggle("FPS HUD", "show_fps", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(trackingRow)
-            val moveRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            moveRow.addView(createMiniToggle("MOVE BUTTON", "move_hold_button", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
-            moveRow.addView(TextView(this@MainActivity).apply {
-                text = "Enable edit mode to reposition HOLD"
-                textSize = 9f
-                letterSpacing = .025f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(150, 150, 150))
-            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
-            addView(moveRow)
             addView(TextView(this@MainActivity).apply {
                 text = "HOLD button appearance"
                 textSize = 12f
@@ -422,14 +413,6 @@ class MainActivity : Activity() {
             button.setTextColor(if(selected) Color.WHITE else Color.rgb(145,145,145))
             button.background=rounded(if(selected) Color.rgb(73,42,105) else Color.rgb(24,24,24),dp(14))
         }
-    }
-
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) &&
-            (event.actionMasked==MotionEvent.ACTION_HOVER_MOVE || event.actionMasked==MotionEvent.ACTION_HOVER_ENTER) &&
-            getSharedPreferences("screen_points",MODE_PRIVATE).getBoolean("mouse_preview_enabled",true) &&
-            ::pointPreview.isInitialized) pointPreview.updateMousePointer(event.x,event.y)
-        return super.onGenericMotionEvent(event)
     }
 
     private fun addCard(parent: LinearLayout, build: LinearLayout.() -> Unit) {
