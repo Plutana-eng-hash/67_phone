@@ -108,8 +108,10 @@ class PoseOverlayView(context: Context) : View(context) {
                     trackedX[slot][joint] = Float.NaN
                     trackedY[slot][joint] = Float.NaN
                 }
+                poses = emptyList()
             }
-            poses = emptyList()
+            // Keep the last stable skeleton briefly during a dropped inference frame.
+            // Clearing it immediately makes the lines visibly blink at low frame rates.
         } else {
             emptyPoseFrames = 0
             poses = detected.take(6).mapIndexed { slot, pose ->
@@ -119,7 +121,8 @@ class PoseOverlayView(context: Context) : View(context) {
                     val oldY = trackedY[slot][joint]
                     if (point.confidence < .28f) {
                         PosePoint(if (oldX.isNaN()) point.x else oldX,
-                            if (oldY.isNaN()) point.y else oldY, 0f)
+                            if (oldY.isNaN()) point.y else oldY,
+                            if (oldX.isNaN() || oldY.isNaN()) 0f else .50f)
                     } else if (oldX.isNaN() || oldY.isNaN()) {
                         trackedX[slot][joint] = point.x
                         trackedY[slot][joint] = point.y
