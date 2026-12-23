@@ -94,6 +94,20 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+
+          # Prove both the keystore password and private-key password work
+          # before spending time on the Android release build.
+          CHECK_DIR="$RUNNER_TEMP/signing-check"
+          mkdir -p "$CHECK_DIR"
+          printf '67_phone signing validation\\n' > "$CHECK_DIR/check.txt"
+          (cd "$CHECK_DIR" && jar --create --file check.jar check.txt)
+          jarsigner -keystore "$KEYSTORE" \\
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \\
+            -keypass "$ANDROID_KEY_PASSWORD" \\
+            -signedjar "$CHECK_DIR/check-signed.jar" \\
+            "$CHECK_DIR/check.jar" "$ANDROID_KEY_ALIAS" >/dev/null
+          jarsigner -verify "$CHECK_DIR/check-signed.jar" >/dev/null
+
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
 
       - name: Compile and test debug variant (validation only)
