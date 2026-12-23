@@ -99,14 +99,6 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         }
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(TextView(this).apply {
-            text = "LIVE TRACKING"
-            textSize = 10f
-            letterSpacing = .12f
-            setTextColor(Color.rgb(185, 185, 185))
-            background = pill(Color.rgb(35, 35, 35), Color.rgb(185, 185, 185))
-            setPadding(dp(11), dp(7), dp(11), dp(7))
-        })
         root.addView(header)
 
         addCard(root) {
