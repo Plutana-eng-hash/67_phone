@@ -75,7 +75,7 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
             require(input.dataType() == DataType.FLOAT32) { "This YOLO adapter currently requires a float32 TFLite input" }
             inputHeight = shape[1]
             inputWidth = shape[2]
-            require(inputWidth in 160..640 && inputHeight in 160..640) { "Unsupported YOLO input size ${inputWidth}x$inputHeight" }
+            require(inputWidth in 160..640 && inputHeight in 160..640) { "Unsupported YOLO input size ${inputWidth}x${inputHeight}" }
             val output = interpreter.getOutputTensor(0)
             outputShape = output.shape()
             require(output.dataType() == DataType.FLOAT32 && outputShape.size == 3 && outputShape[0] == 1) {
@@ -115,6 +115,9 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
         inputBuffer.clear()
         // Clear the letterbox in one bulk write instead of 307k individual FloatBuffer puts.
         inputBuffer.put(zeroInput)
+        // ByteBuffer.put advances to its limit. Rewind before creating the float view,
+        // otherwise asFloatBuffer() starts at the end and has zero writable capacity.
+        inputBuffer.rewind()
         val inputFloats = inputBuffer.asFloatBuffer()
         // Capture dimensions are stable; reuse the source sampling maps between frames.
         if (mappedWidth != scaledWidth || mappedHeight != scaledHeight) {
