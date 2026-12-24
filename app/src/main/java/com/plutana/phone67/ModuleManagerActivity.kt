@@ -399,6 +399,8 @@ class ModuleManagerActivity : Activity() {
                 }
             }
             "installed" -> {
+                mainContent.addView(action("IMPORT MODULE ZIP / PACKAGE", true) { chooseModuleBundle() },
+                    LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(9) })
                 val files = installedFiles().filter { query.isBlank() || it.name.lowercase(Locale.ROOT).contains(query) }
                 summary.text = "${files.size} installed file(s) · stored privately on this phone"
                 if (files.isEmpty()) emptyState(if (query.isBlank()) "No downloaded modules yet. Open Library to discover models." else "No installed modules match your search.")
@@ -630,14 +632,18 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun addInstalledCard(file: File) {
+        val isBundle = file.isDirectory && File(file, "module.json").isFile
+        val manifest = if (isBundle) try { org.json.JSONObject(File(file, "module.json").readText()) } catch (_: Exception) { null } else null
+        val modelFile = if (manifest != null) File(file, manifest.optString("model_file")) else file
+        val adapter = manifest?.optString("android_adapter", "none")?.lowercase(Locale.ROOT)
         val module = modules.firstOrNull { file.name == fileName(it) }
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
-        val isYolo = file.name == "phi-ai-v3-enemy-yolo.tflite"
+        val isYolo = if (isBundle) adapter == "yolo_tflite" else file.name == "phi-ai-v3-enemy-yolo.tflite"
         val isSelected = if (isYolo) {
-            prefs.getString("selected_yolo_tflite", null) == file.absolutePath &&
+            prefs.getString("selected_yolo_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "yolo"
         } else {
-            prefs.getString("selected_tflite", null) == file.absolutePath &&
+            prefs.getString("selected_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "pose"
         }
         val card = card().apply {
@@ -652,7 +658,7 @@ class ModuleManagerActivity : Activity() {
             header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
         } else {
             val icon = TextView(this).apply {
-                text = file.extension.uppercase(Locale.ROOT).take(4)
+                text = if (isBundle) "ZIP" else file.extension.uppercase(Locale.ROOT).take(4)
                 textSize = 13f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
@@ -662,8 +668,10 @@ class ModuleManagerActivity : Activity() {
             header.addView(icon, LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
         }
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        details.addView(title(module?.name ?: file.name))
-        details.addView(label("${file.extension.uppercase(Locale.ROOT)}  ·  ${formatSize(file.length())}"))
+        details.addView(title(manifest?.optString("name")?.takeIf { it.isNotBlank() } ?: module?.name ?: file.name))
+        val displayFormat = manifest?.optString("format")?.takeIf { it.isNotBlank() } ?: file.extension.ifBlank { "bundle" }
+        val displaySize = if (file.isDirectory) folderSize(file) else file.length()
+        details.addView(label("${displayFormat.uppercase(Locale.ROOT)}  ·  ${formatSize(displaySize)}"))
         details.addView(label(if (isSelected) "ACTIVE MODEL" else "SAVED ON THIS DEVICE").apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -672,7 +680,15 @@ class ModuleManagerActivity : Activity() {
         header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(header)
 
-        val runtimeNote = when {
+        val runtimeNote = if (isBundle) {
+            val description = manifest?.optString("description")?.takeIf { it.isNotBlank() } ?: "Multi-file module with model and supporting assets."
+            val status = when (adapter) {
+                "movenet_tflite" -> "MoveNet TFLite adapter available; exact tensor contract is checked on load."
+                "yolo_tflite" -> "YOLO TFLite adapter available; exact tensor contract is checked on load."
+                else -> "Package stored with all files; Android runtime adapter is not available yet."
+            }
+            "$description $status"
+        } else when {
             isYolo -> "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
             module?.compatible == true -> "Compatible with the built-in TFLite pose engine. Select to apply it to active detection."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
@@ -689,7 +705,7 @@ class ModuleManagerActivity : Activity() {
             clipToPadding = false
             setPadding(0, dp(2), 0, dp(2))
         }
-        val canActivate = module?.compatible == true || isYolo
+        val canActivate = if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
         row.addView(action(
             when {
                 isSelected -> "✓ ACTIVE"
@@ -699,7 +715,7 @@ class ModuleManagerActivity : Activity() {
             canActivate && !isSelected
         ) {
             if (canActivate) {
-                if (isYolo) activateYolo(file) else activate(file)
+                if (isYolo) activateYolo(modelFile) else activate(modelFile)
                 renderList()
             } else {
                 android.widget.Toast.makeText(
@@ -852,7 +868,8 @@ class ModuleManagerActivity : Activity() {
                 if (prefs.getString("selected_yolo_tflite", null) == file.absolutePath) {
                     prefs.edit().remove("selected_yolo_tflite").apply()
                 }
-                if (file.delete()) {
+                val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+                if (deleted) {
                     android.widget.Toast.makeText(this, "Module deleted", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     android.widget.Toast.makeText(this, "Could not delete module", android.widget.Toast.LENGTH_LONG).show()
@@ -862,7 +879,43 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun installedFiles(): List<File> =
-        File(filesDir, "models").listFiles()?.filter { it.isFile && !it.name.endsWith(".download") }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+        File(filesDir, "models").listFiles()?.filter {
+            (it.isFile && !it.name.endsWith(".download") && !it.name.endsWith(".importing")) ||
+                (it.isDirectory && File(it, "module.json").isFile)
+        }?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
+
+    private fun folderSize(directory: File): Long =
+        directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+    private fun chooseModuleBundle() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        }
+        startActivityForResult(intent, 904)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 904 || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val imported = ModelBundleImporter.import(this, data.data!!, "imported-module.zip")
+            val name = imported.manifest.optString("name", imported.directory.name)
+            val prefs = getSharedPreferences("models", MODE_PRIVATE).edit().putString("selected_name", name)
+            when (imported.adapter) {
+                "movenet_tflite" -> prefs.putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
+                "yolo_tflite" -> prefs.putString("selected_yolo_tflite", imported.modelFile.absolutePath).putString("selected_detector", "yolo")
+                else -> Unit
+            }
+            prefs.apply()
+            sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+            renderList()
+            android.widget.Toast.makeText(this, if (imported.adapter == "none") "$name installed; runtime adapter required." else "$name imported; checking its Android adapter.", android.widget.Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            AlertDialog.Builder(this).setTitle("Module import failed").setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show()
+        }
+    }
 
     private fun fileName(module: Module): String = "${module.id}.${module.format}"
 
