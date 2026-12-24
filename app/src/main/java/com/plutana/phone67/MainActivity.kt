@@ -404,6 +404,15 @@ class MainActivity : Activity() {
             rowTwo.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
             addView(rowTwo)
+            val detectionTuneRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+            detectionTuneRow.addView(createMiniToggle("POSE MESH", "show_mesh", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+            detectionTuneRow.addView(createMiniToggle("CONFIDENCE %", "show_confidence", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
+            addView(detectionTuneRow)
+            val predictionRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
+            predictionRow.addView(createNumberSetting("PREDICTION MIN", "prediction_confidence_percent", 10, 95, 25, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
+            predictionRow.addView(createNumberSetting("MESH JOINT MIN", "mesh_confidence_percent", 10, 95, 28, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
+            addView(predictionRow)
+            addView(createNumberSetting("DETECTION BOX SIZE", "detection_box_scale_percent", 50, 180, 100, "%"), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(7) })
             val labelRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
             labelRow.addView(createMiniToggle("DRAG LABEL", "show_drag_label", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
             labelRow.addView(createMiniToggle("MOVE LABEL", "show_move_label", true), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) })
