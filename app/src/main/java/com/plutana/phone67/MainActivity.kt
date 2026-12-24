@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("MORE")) {
-            addHeading(this, "Error report", "Only warnings and errors are shown here. Copy this report and paste it into chat.")
+            addHeading(this, "Module & error diagnostics", "Tracks module downloads, validation, activation, live model changes, inference/backend status, and failures. Reproduce a problem, refresh, then copy the report.")
             val terminal = TextView(this@MainActivity).apply {
                 tag = "debug_terminal"
                 text = DebugLog.readErrors()
