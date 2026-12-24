@@ -42,6 +42,17 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private var statusReceiverRegistered = false
     private var globalMouseStatus: TextView? = null
+    private var mouseTestIndicator: TextView? = null
+    private var mouseTestReceiverRegistered = false
+    private val mouseTestReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val held = intent?.getBooleanExtra(DetectionService.EXTRA_MOUSE_HELD, false) ?: false
+            mouseTestIndicator?.apply {
+                text = if (held) "●  MOUSE TEST · RMB HELD" else "●  MOUSE TEST · RELEASED"
+                setTextColor(if (held) Color.rgb(83, 238, 177) else Color.rgb(255, 85, 85))
+            }
+        }
+    }
     private var showingFullDebugLog = false
     private val tabPages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, TextView>()
@@ -365,6 +376,16 @@ class MainActivity : Activity() {
             row.addView(createMiniToggle("MOUSE HOLD","mouse_hold_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { rightMargin=dp(5) })
             row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
             addView(row)
+            mouseTestIndicator = TextView(this@MainActivity).apply {
+                text = "●  MOUSE TEST · RELEASED"
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(255, 85, 85))
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(Color.rgb(28, 28, 28), dp(12))
+            }
+            addView(mouseTestIndicator, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(8) })
+            addView(createMiniToggle("SHOW MOUSE → TARGET LINE", "mouse_line_enabled", true),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(createMiniToggle("GLOBAL MOUSE AIM · CAPTURES GAME INPUT","global_rmb_capture",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
@@ -408,6 +429,14 @@ class MainActivity : Activity() {
             drawRow.addView(createCycleSetting("BONE COLOR","draw_color",intArrayOf(0,1,2,3),arrayOf("White","Purple","Mint","Red")),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
             drawRow.addView(createCycleSetting("THICKNESS","draw_thickness",intArrayOf(1,2,3,4),arrayOf("Thin","Normal","Bold","Heavy")),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
             addView(drawRow)
+            val markerSizeRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
+            markerSizeRow.addView(createNumberSetting("MOVE DOT SIZE", "move_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
+            markerSizeRow.addView(createNumberSetting("DRAG DOT SIZE", "drag_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
+            addView(markerSizeRow)
+            val centerRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
+            centerRow.addView(createMiniToggle("CENTER MARKER", "show_center_marker", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            centerRow.addView(createNumberSetting("CENTER SIZE", "center_marker_size_dp", 4, 80, 18, " dp"), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+            addView(centerRow)
             addActionButton(this, "Open custom color picker", false) { showDrawColorPicker() }
             addActionButton(this, "Reset to preset color", false) {
                 getSharedPreferences("screen_points", MODE_PRIVATE).edit().remove("draw_color_custom").apply()
@@ -852,6 +881,11 @@ class MainActivity : Activity() {
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
         globalMouseStatus?.text = globalMouseServiceStatus()
+        if (!mouseTestReceiverRegistered) {
+            val mouseFilter = IntentFilter(DetectionService.ACTION_MOUSE_HOLD_STATE)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(mouseTestReceiver, mouseFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(mouseTestReceiver, mouseFilter)
+            mouseTestReceiverRegistered = true
+        }
         if (::pointPreview.isInitialized) {
             val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
             pointPreview.updateDetectedPoint(prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
@@ -867,6 +901,10 @@ class MainActivity : Activity() {
         if (statusReceiverRegistered) {
             unregisterReceiver(statusReceiver)
             statusReceiverRegistered = false
+        }
+        if (mouseTestReceiverRegistered) {
+            unregisterReceiver(mouseTestReceiver)
+            mouseTestReceiverRegistered = false
         }
         super.onPause()
     }
