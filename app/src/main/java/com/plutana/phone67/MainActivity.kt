@@ -358,7 +358,7 @@ class MainActivity : Activity() {
         addCard(tabPages.getValue("MOUSE")) {
             addHeading(this, "Physical mouse", "Use a USB or Bluetooth mouse with the phone.")
             addView(TextView(this@MainActivity).apply {
-                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. The floating MOUSE bubble works with a finger press or a mouse press on the bubble. Global RMB capture is optional: when enabled, Android diverts physical mouse events to this app and the foreground game will not receive them. Keep it OFF to preserve normal game mouse input."
+                text = "With GLOBAL MOUSE AIM enabled, 67_phone tracks your real USB/Bluetooth cursor anywhere and draws a live crosshair. Hold physical RMB to turn it green and activate aim; release RMB to stop. Android routes captured mouse events to Accessibility instead of the foreground game, so the game will not receive mouse movement or clicks while this mode is on. Turn it OFF to restore normal game mouse input; then mouse input is only available to controls inside 67_phone."
                 textSize = 12f; setTextColor(Color.rgb(165,165,165))
             })
             val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0,dp(10),0,0) }
@@ -366,9 +366,9 @@ class MainActivity : Activity() {
             row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
             addView(row)
             addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
-            addView(createMiniToggle("GLOBAL RMB CAPTURE · DIVERTS GAME INPUT","global_rmb_capture",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
+            addView(createMiniToggle("GLOBAL MOUSE AIM · CAPTURES GAME INPUT","global_rmb_capture",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
-                text = "Recommended: leave GLOBAL RMB CAPTURE OFF. The floating bubble and on-screen MOUSE hold still work. Enabling global capture lets 67_phone see RMB anywhere, but Android stops delivering the requested mouse events to the game. No touch injection or system-cursor movement is used."
+                text = "Enable this only when you want 67_phone to own the physical mouse and show the live crosshair/RMB aim state over other apps. Turn it OFF whenever you need the game to receive the mouse normally. The app never injects touchscreen gestures or moves the system cursor."
                 textSize=11f;setTextColor(Color.rgb(165,145,185));setPadding(0,dp(10),0,0)
             })
         }
