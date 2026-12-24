@@ -333,7 +333,7 @@ class ModuleManagerActivity : Activity() {
                 val files = installedFiles()
                 val activeName = getSharedPreferences("models", MODE_PRIVATE).getString("selected_name", null)
                 val activeFile = files.firstOrNull { it.name == activeName }
-                val storage = files.sumOf { it.length() }
+                val storage = files.sumOf { if (it.isDirectory) folderSize(it) else it.length() }
                 summary.text = "YOUR MODEL WORKSPACE"
                 val hero = card()
                 hero.addView(title("Model workspace"))
@@ -696,6 +696,10 @@ class ModuleManagerActivity : Activity() {
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
             file.extension.equals("pth", true) -> "PyTorch checkpoint. Use the Python conversion workflow with the matching architecture/config; a raw .pth is not an Android inference model."
             file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
+            file.extension.equals("onnx", true) -> "ONNX graph saved locally. Requires ONNX Runtime and a task-specific input/output adapter before activation."
+            file.extension.equals("pte", true) -> "ExecuTorch program saved locally. Requires the ExecuTorch Android runtime and compatible backend."
+            file.extension.equals("safetensors", true) -> "SafeTensors weights saved locally. Requires matching architecture/configuration to build an executable model."
+            file.extension.equals("param", true) || file.extension.equals("bin", true) -> "NCNN model files must be installed as a matching .param + .bin ZIP bundle."
             else -> "Stored locally. No compatible runtime is registered for this file yet."
         }
         card.addView(label(runtimeNote).apply { setPadding(0, dp(9), 0, dp(8)) })
