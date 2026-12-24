@@ -376,7 +376,7 @@ class DetectionService : Service() {
                     // In Enemy mode, prioritize the target detector on each eligible
                     // capture frame. A shorter 85 ms cadence raises the screen scan ceiling
                     // to about 11-12 updates/sec when the device can keep up.
-                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 85L) {
+                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 50L) {
                         lastYoloRunMs = frameTime
                         runYolo(image)
                     }
