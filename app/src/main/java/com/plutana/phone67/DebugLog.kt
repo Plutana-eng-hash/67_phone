@@ -43,7 +43,7 @@ object DebugLog {
     fun readErrors(): String {
         val lines = read().lines()
         val report = ArrayList<String>()
-        val diagnosticInfo = Regex("(?i)(mouse|aim|button|rmb|overlay|capture|permission|move|target|detection|accessibility)")
+        val diagnosticInfo = Regex("(?i)(mouse|aim|button|rmb|overlay|capture|permission|move|target|detection|accessibility|module|model|tflite|yolo|movenet|interpreter|tensor|inference|backend|adapter|bundle|download|validation|frame|pipeline)")
         var includeContinuation = false
         for (line in lines) {
             if (line.matches(Regex("^\\[\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\].*"))) {
