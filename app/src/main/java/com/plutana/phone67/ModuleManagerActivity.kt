@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -862,11 +863,16 @@ class ModuleManagerActivity : Activity() {
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("DELETE") { _, _ ->
                 val prefs = getSharedPreferences("models", MODE_PRIVATE)
-                if (prefs.getString("selected_tflite", null) == file.absolutePath) {
+                val bundleModelPath = if (file.isDirectory && File(file, "module.json").isFile) {
+                    try {
+                        File(file, org.json.JSONObject(File(file, "module.json").readText()).optString("model_file")).absolutePath
+                    } catch (_: Exception) { file.absolutePath }
+                } else file.absolutePath
+                if (prefs.getString("selected_tflite", null) == bundleModelPath) {
                     prefs.edit().remove("selected_tflite").remove("selected_name").apply()
                 }
-                if (prefs.getString("selected_yolo_tflite", null) == file.absolutePath) {
-                    prefs.edit().remove("selected_yolo_tflite").apply()
+                if (prefs.getString("selected_yolo_tflite", null) == bundleModelPath) {
+                    prefs.edit().remove("selected_yolo_tflite").remove("selected_name").apply()
                 }
                 val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
                 if (deleted) {
@@ -887,6 +893,14 @@ class ModuleManagerActivity : Activity() {
     private fun folderSize(directory: File): Long =
         directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
+    private fun displayName(uri: Uri): String {
+        var result = "module.zip"
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) result = cursor.getString(0) ?: result
+        }
+        return result
+    }
+
     private fun chooseModuleBundle() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -900,7 +914,7 @@ class ModuleManagerActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 904 || resultCode != RESULT_OK || data?.data == null) return
         try {
-            val imported = ModelBundleImporter.import(this, data.data!!, "imported-module.zip")
+            val imported = ModelBundleImporter.import(this, data.data!!, displayName(data.data!!))
             val name = imported.manifest.optString("name", imported.directory.name)
             val prefs = getSharedPreferences("models", MODE_PRIVATE).edit().putString("selected_name", name)
             when (imported.adapter) {
