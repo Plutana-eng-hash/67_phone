@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("MORE")) {
-            addHeading(this, "Module & error diagnostics", "Tracks module downloads, validation, activation, live model changes, inference/backend status, and failures. Reproduce a problem, refresh, then copy the report.")
+            addHeading(this, "Main errors & module diagnostics", "Shows all recorded events, not just errors: active module names, model changes, downloads, validation, runtime status, warnings, and full failures.")
             val terminal = TextView(this@MainActivity).apply {
                 tag = "debug_terminal"
                 text = DebugLog.readErrors()
@@ -175,16 +175,16 @@ class MainActivity : Activity() {
                 setTextIsSelectable(true)
             }
             addView(terminal)
-            addActionButton(this, "COPY ERRORS", true) {
+            addActionButton(this, "COPY MAIN LOG", true) {
                 val report = DebugLog.readErrors()
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("67_phone error report", report))
                 showStatus("Errors copied", "Paste the copied report into chat.")
             }
-            addActionButton(this, "REFRESH ERRORS", false) { refreshDebugOutput() }
-            addActionButton(this, "SHOW FULL LOG", false) {
+            addActionButton(this, "REFRESH LOG", false) { refreshDebugOutput() }
+            addActionButton(this, "SHOW MAIN ERRORS ONLY", false) {
                 showingFullDebugLog = !showingFullDebugLog
-                terminal.text = if (showingFullDebugLog) DebugLog.read().takeLast(16000) else DebugLog.readErrors()
+                terminal.text = if (showingFullDebugLog) DebugLog.readErrors() else DebugLog.read().takeLast(24000)
             }
             addActionButton(this, "CLEAR LOG", false) {
                 DebugLog.clear()
@@ -777,6 +777,7 @@ class MainActivity : Activity() {
     }
 
     private fun importModel(uri: Uri) {
+        DebugLog.info("MODULE IMPORT_BEGIN: uri=$uri")
         try {
             val name = displayName(uri)
             val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -859,8 +860,10 @@ class MainActivity : Activity() {
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
                 else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
+            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite"}")
             showStatus("Model file imported", "$safeName · ${copied / 1024} KB. $detail")
         } catch (e: Exception) {
+            DebugLog.error("MODULE IMPORT_FAILED", e)
             modelStatus.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
             showStatus("Model import failed", e.message ?: e.javaClass.simpleName)
         }
