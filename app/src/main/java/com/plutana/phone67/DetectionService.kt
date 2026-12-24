@@ -37,6 +37,8 @@ class DetectionService : Service() {
         const val ACTION_TOGGLE = "com.plutana.phone67.TOGGLE"
         const val ACTION_REFRESH_OVERLAY = "com.plutana.phone67.REFRESH_OVERLAY"
         const val ACTION_STATUS = "com.plutana.phone67.STATUS"
+        const val ACTION_MOUSE_HOLD_STATE = "com.plutana.phone67.MOUSE_HOLD_STATE"
+        const val EXTRA_MOUSE_HELD = "mouse_held"
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETAIL = "detail"
         private const val CHANNEL = "67_phone_detection"
@@ -111,6 +113,12 @@ class DetectionService : Service() {
             holdControl?.visibility = if (overlayVisible && getSharedPreferences("screen_points", MODE_PRIVATE).getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         }
     }
+    private val mouseHoldReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val held = intent?.getBooleanExtra(EXTRA_MOUSE_HELD, false) ?: false
+            setHoldButtonVisual(held)
+        }
+    }
     private val refreshReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { refreshOverlaySettings(); reloadSelectedModelsIfChanged() }
     }
@@ -120,6 +128,8 @@ class DetectionService : Service() {
         createNotificationChannel()
         val filter = IntentFilter(ACTION_TOGGLE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
+        val mouseHoldFilter = IntentFilter(ACTION_MOUSE_HOLD_STATE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mouseHoldReceiver, mouseHoldFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(mouseHoldReceiver, mouseHoldFilter)
         val refreshFilter = IntentFilter(ACTION_REFRESH_OVERLAY)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, refreshFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(refreshReceiver, refreshFilter)
         try {
@@ -471,10 +481,10 @@ class DetectionService : Service() {
                         holdMoving = false
                         if (!holdEditGesture) {
                             pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
-                            holdControl?.text = "AIM"
+                            setHoldButtonVisual(true)
                             DebugLog.info("Floating MOUSE control pressed; aim guidance held")
                         } else {
-                            holdControl?.text = "MOVE"
+                            setHoldButtonVisual(false, editing = true)
                         }
                         true
                     }
@@ -489,9 +499,9 @@ class DetectionService : Service() {
                             holdMoving = false
                             if (!holdEditGesture) {
                                 pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
-                                holdControl?.text = "AIM"
+                                setHoldButtonVisual(true)
                             } else {
-                                holdControl?.text = "MOVE"
+                                setHoldButtonVisual(false, editing = true)
                             }
                         }
                         true
@@ -519,7 +529,7 @@ class DetectionService : Service() {
                         if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
                             pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
                             holdMoving = false
-                            holdControl?.text = "MOUSE"
+                            setHoldButtonVisual(false)
                             holdEditGesture = false
                         }
                         true
@@ -527,7 +537,7 @@ class DetectionService : Service() {
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
                         holdMoving = false
-                        holdControl?.text = "MOUSE"
+                        setHoldButtonVisual(false)
                         holdEditGesture = false
                         DebugLog.info("Floating MOUSE control released; aim guidance stopped")
                         true
@@ -555,6 +565,27 @@ class DetectionService : Service() {
         refreshOverlaySettings()
     }
 
+
+    private fun setHoldButtonVisual(held: Boolean, editing: Boolean = false) {
+        val button = holdControl ?: return
+        val active = held && !editing
+        button.text = when {
+            editing -> "MOVE"
+            active -> "AIM"
+            else -> "MOUSE"
+        }
+        button.isPressed = active || editing
+        button.contentDescription = when {
+            editing -> "Move floating MOUSE button"
+            active -> "Aim guidance active while pressed"
+            else -> "Hold to activate aim guidance"
+        }
+        (button.background as? GradientDrawable)?.apply {
+            setColor(if (active) Color.argb(235, 28, 116, 78) else if (editing) Color.argb(225, 82, 82, 82) else Color.argb(205, 80, 80, 80))
+            setStroke(dp(if (active) 2 else 1), if (active) Color.rgb(142, 255, 194) else Color.argb(210, 222, 222, 222))
+        }
+        button.invalidate()
+    }
 
     private fun currentModelSelectionKey(): String {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
@@ -996,6 +1027,7 @@ class DetectionService : Service() {
     override fun onDestroy() {
         try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(mouseHoldReceiver) } catch (_: Exception) {}
         try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
         displayManager = null
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
