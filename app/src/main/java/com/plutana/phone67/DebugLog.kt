@@ -40,24 +40,14 @@ object DebugLog {
         if (!file.exists()) "No diagnostic entries yet." else runCatching { file.readText() }.getOrElse { "Could not read diagnostic log: ${it.message}" }
     }
 
+    /** Main diagnostics view includes every event, not just WARN/ERROR.
+     * INFO entries reveal the selected model, backend, lifecycle, and configuration changes. */
     fun readErrors(): String {
-        val lines = read().lines()
-        val report = ArrayList<String>()
-        val diagnosticInfo = Regex("(?i)(mouse|aim|button|rmb|overlay|capture|permission|move|target|detection|accessibility|module|model|tflite|yolo|movenet|interpreter|tensor|inference|backend|adapter|bundle|download|validation|frame|pipeline)")
-        var includeContinuation = false
-        for (line in lines) {
-            if (line.matches(Regex("^\\[\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\].*"))) {
-                val isProblem = line.contains(": WARN:") || line.contains(": ERROR:")
-                val isRelevantInfo = line.contains(": INFO:") && diagnosticInfo.containsMatchIn(line)
-                includeContinuation = isProblem
-                if (isProblem || isRelevantInfo) report.add(line)
-            } else if (includeContinuation && line.isNotBlank()) {
-                report.add(line)
-            }
+        val contents = read()
+        if (contents == "No diagnostic entries yet." || contents.startsWith("Diagnostics are not initialized")) {
+            return "No diagnostic events have been recorded yet. Start detection or reproduce the module issue, then tap REFRESH LOG."
         }
-        if (report.isEmpty()) return "No warnings, errors, or recorded input events yet. Reproduce the issue, then tap REFRESH ERRORS."
-        return "67_PHONE DIAGNOSTICS (warnings/errors + relevant input events)\n" +
-            report.joinToString("\n").takeLast(18000)
+        return "67_PHONE MAIN DIAGNOSTICS — ALL EVENTS (INFO / WARN / ERROR)\n" + contents.takeLast(24000)
     }
 
     fun clear() = synchronized(lock) { logFile()?.delete() }
