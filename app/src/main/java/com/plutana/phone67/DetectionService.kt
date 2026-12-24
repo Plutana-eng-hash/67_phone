@@ -723,9 +723,10 @@ class DetectionService : Service() {
         val poses = ArrayList<DetectedPose>(6)
         // Map model coordinates through the exact letterbox transform; do not apply a device-specific offset.
         fun screenX(value: Float): Float = value.coerceIn(0f, 1f)
+        val minPredictionConfidence = prefsConfidenceThreshold()
         for (row in outputBuffer[0]) {
             val score = row[55]
-            if (score < .15f) continue
+            if (score < minPredictionConfidence) continue
             val points = ArrayList<PosePoint>(17)
             for (k in 0 until 17) {
                 val modelY = row[k * 3] * inputHeight
@@ -886,10 +887,16 @@ class DetectionService : Service() {
         logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
     }
 
+    private fun prefsConfidenceThreshold(): Float =
+        getSharedPreferences("screen_points", MODE_PRIVATE)
+            .getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f
+
     private fun runYolo(image: Image) {
         val engine = yoloEngine ?: return
         val started = SystemClock.elapsedRealtime()
-        val boxes = engine.detect(image)
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val minPredictionConfidence = prefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f
+        val boxes = engine.detect(image, minPredictionConfidence)
         val now = SystemClock.elapsedRealtime()
         val previousYolo = previousYoloInferenceMs
         if (previousYolo > 0L) {
