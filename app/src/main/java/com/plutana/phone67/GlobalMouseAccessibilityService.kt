@@ -87,9 +87,11 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
                 pointerAction == MotionEvent.ACTION_BUTTON_RELEASE
             if (isExit || isButtonEdge || now - lastPointerBroadcastMs >= 16L) {
                 lastPointerBroadcastMs = now
-                val metrics = resources.displayMetrics
-                val x = (event.rawX / metrics.widthPixels.coerceAtLeast(1)).coerceIn(0f, 1f)
-                val y = (event.rawY / metrics.heightPixels.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val display = android.graphics.Point()
+                @Suppress("DEPRECATION")
+                (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealSize(display)
+                val x = (event.rawX / display.x.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val y = (event.rawY / display.y.coerceAtLeast(1)).coerceIn(0f, 1f)
                 sendBroadcast(android.content.Intent(DetectionService.ACTION_MOUSE_POINTER)
                     .setPackage(packageName)
                     .putExtra(DetectionService.EXTRA_MOUSE_X, x)
@@ -103,12 +105,11 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
     private fun setAimHeld(held: Boolean, reason: String) {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         val previous = prefs.getBoolean("mouse_assist_active", false)
-        if (previous == held) return
-        prefs.edit().putBoolean("mouse_assist_active", held).apply()
+        if (previous != held) prefs.edit().putBoolean("mouse_assist_active", held).apply()
         sendBroadcast(android.content.Intent(DetectionService.ACTION_MOUSE_HOLD_STATE)
             .setPackage(packageName)
             .putExtra(DetectionService.EXTRA_MOUSE_HELD, held))
-        DebugLog.info("Global mouse aim ${if (held) "ACTIVE" else "RELEASED"} ($reason)")
+        if (previous != held) DebugLog.info("Global mouse aim ${if (held) "ACTIVE" else "RELEASED"} ($reason)")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
