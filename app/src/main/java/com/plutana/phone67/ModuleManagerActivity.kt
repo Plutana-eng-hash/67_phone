@@ -380,8 +380,20 @@ class ModuleManagerActivity : Activity() {
                 }
                 summary.text = if (selectedSource == "Built-in catalog") "${shown.size} of ${modules.size} catalog modules · ${installed.size} installed" else "Search ${selectedSource} and inspect available models"
                 if (selectedSource == "Built-in catalog") {
-                    if (shown.isEmpty()) emptyState("No modules match your search.")
-                    shown.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
+                    if (shown.isEmpty()) {
+                        emptyState("No modules match your search.")
+                    } else {
+                        val ready = shown.filter { it.compatible }.sortedBy { it.name }
+                        val research = shown.filterNot { it.compatible }.sortedBy { it.name }
+                        if (ready.isNotEmpty()) {
+                            mainContent.addView(sectionHeading("READY FOR ANDROID", "Validated model contracts supported by the current app runtime."))
+                            ready.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
+                        }
+                        if (research.isNotEmpty()) {
+                            mainContent.addView(sectionHeading("REQUIRES A RUNTIME ADAPTER", "These files can be stored, but are not selectable until their model-specific inference pipeline is implemented."))
+                            research.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
+                        }
+                    }
                 } else {
                     emptyState("Tap SEARCH / OPEN WEBSITE to search ${selectedSource} in your browser. Download a model there, then import its file into Installed.")
                 }
@@ -448,6 +460,25 @@ class ModuleManagerActivity : Activity() {
             }
             else -> selectTab("main")
         }
+    }
+
+    private fun sectionHeading(heading: String, detail: String): LinearLayout {
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(3), dp(12), dp(3), dp(5))
+        }
+        section.addView(TextView(this).apply {
+            text = heading
+            textSize = 11f
+            letterSpacing = .10f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(190, 165, 255))
+        })
+        section.addView(label(detail).apply {
+            textSize = 11f
+            setPadding(0, dp(3), 0, dp(2))
+        })
+        return section
     }
 
     private fun addModuleCard(module: Module, installed: Boolean) {
