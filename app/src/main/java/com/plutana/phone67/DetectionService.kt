@@ -161,10 +161,35 @@ class DetectionService : Service() {
         publishStatus("Preparing the human-detection model…")
         try {
             val prefs = getSharedPreferences("models", MODE_PRIVATE)
-            val selectedDetector = prefs.getString("selected_detector", "pose") ?: "pose"
-            val selectedPosePath = prefs.getString("selected_tflite", null)
+            var selectedDetector = prefs.getString("selected_detector", "pose") ?: "pose"
+            var selectedPosePath = prefs.getString("selected_tflite", null)
+            var selectedYoloPath = prefs.getString("selected_yolo_tflite", null)
+
+            // Migrate older installs: the official Enemy model release is named
+            // PHI_AI_V3.tflite, not phi-ai-v3-enemy-yolo.tflite. Older UI builds
+            // accidentally saved it as a pose selection, sending YOLO through MoveNet.
+            val selectedPoseName = selectedPosePath?.let { File(it).name }
+            val posePathIsActuallyYolo = selectedDetector == "pose" &&
+                (selectedPoseName.equals("PHI_AI_V3.tflite", true) ||
+                 selectedPoseName.equals("phi-ai-v3-enemy-yolo.tflite", true))
+            if (posePathIsActuallyYolo && !selectedPosePath.isNullOrBlank()) {
+                val migratedFile = File(selectedPosePath!!)
+                if (migratedFile.isFile && migratedFile.length() > 0L) {
+                    prefs.edit()
+                        .putString("selected_yolo_tflite", migratedFile.absolutePath)
+                        .putString("selected_detector", "yolo")
+                        .putString("selected_name", migratedFile.name)
+                        .remove("selected_tflite")
+                        .apply()
+                    DebugLog.warn("MODULE AUTO_MIGRATED_SELECTION: ${migratedFile.name} was incorrectly stored as Pose; moved exact local file to YOLO selection")
+                    selectedDetector = "yolo"
+                    selectedYoloPath = migratedFile.absolutePath
+                    selectedPosePath = null
+                } else {
+                    DebugLog.error("MODULE MIGRATION_FAILED: selected PHI AI V3 file is missing or empty: $selectedPosePath")
+                }
+            }
             val selectedPoseFile = selectedPosePath?.let { File(it) }
-            val selectedYoloPath = prefs.getString("selected_yolo_tflite", null)
             val selectedYoloFile = selectedYoloPath?.let { File(it) }
             DebugLog.info("MODULE STARTUP_SELECTION: detector=$selectedDetector posePath=${selectedPosePath ?: "<built-in>"} yoloPath=${selectedYoloPath ?: "<none>"}")
             val builtInBytes = assets.open(MODEL_FILE).use { it.readBytes() }
@@ -348,7 +373,7 @@ class DetectionService : Service() {
         }
         if (interpreter == null) {
             DebugLog.error("Service cannot start because model interpreter is null")
-            publishStatus("Detection model unavailable", "The built-in model did not load. Rebuild or reinstall the app, then try again.")
+            publishStatus("Detection model unavailable", "Selected module failed to initialize: ${e.message ?: e.javaClass.simpleName}. Open MORE → diagnostics for the full stack trace.")
             stopSelf()
             return START_NOT_STICKY
         }
