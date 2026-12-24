@@ -753,7 +753,7 @@ class DetectionService : Service() {
         // a model runtime that happens to be initialized for skeleton rendering.
         val modelPrefs = getSharedPreferences("models", MODE_PRIVATE)
         val activeModule = if (yoloTargetMode && yoloEngine != null) {
-            modelPrefs.getString("selected_yolo_tflite", null)?.let { File(it).name } ?: "PHI_AI_V3.tflite"
+            modelPrefs.getString("selected_yolo_tflite", null)?.let { File(it).name } ?: "Selected YOLO module"
         } else {
             loadedPoseModuleName
         }
