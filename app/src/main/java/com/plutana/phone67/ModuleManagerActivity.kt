@@ -640,7 +640,13 @@ class ModuleManagerActivity : Activity() {
         val adapter = manifest?.optString("android_adapter", "none")?.lowercase(Locale.ROOT)
         val module = modules.firstOrNull { file.name == fileName(it) }
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
-        val isYolo = if (isBundle) adapter == "yolo_tflite" else file.name == "phi-ai-v3-enemy-yolo.tflite"
+        // The official release artifact is named PHI_AI_V3.tflite. Older installs
+        // may also contain the descriptive filename. Both are the same YOLO module.
+        val isKnownEnemyModel = file.name.equals("PHI_AI_V3.tflite", true) ||
+            file.name.equals("phi-ai-v3-enemy-yolo.tflite", true) ||
+            modelFile.name.equals("PHI_AI_V3.tflite", true) ||
+            modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
+        val isYolo = if (isBundle) adapter == "yolo_tflite" else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo"
         val isSelected = if (isYolo) {
             prefs.getString("selected_yolo_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "yolo"
