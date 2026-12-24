@@ -737,11 +737,9 @@ class MainActivity : Activity() {
     private fun chooseModel() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            // Leave the picker open to all files: ONNX, MediaPipe, ExecuTorch,
+            // SafeTensors and NCNN providers report different MIME types.
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                "application/octet-stream", "application/x-tflite",
-                "application/zip", "application/x-pytorch"
-            ))
         }
         startActivityForResult(intent, modelRequest)
     }
