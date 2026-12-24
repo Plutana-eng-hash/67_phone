@@ -17,6 +17,8 @@ import android.view.accessibility.AccessibilityEvent
  */
 class GlobalMouseAccessibilityService : AccessibilityService() {
 
+    private var lastPointerBroadcastMs = 0L
+
     private val capturePrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "global_rmb_capture") applyMouseCaptureMode()
     }
@@ -57,23 +59,45 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < 34 || !event.isFromSource(InputDevice.SOURCE_MOUSE)) return
 
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        if (!prefs.getBoolean("mouse_hold_enabled", true)) {
-            setAimHeld(false, "disabled in app settings")
-            return
-        }
-
-        val held = when (event.actionMasked) {
+        val mouseHoldEnabled = prefs.getBoolean("mouse_hold_enabled", true)
+        val secondaryHeld = when (event.actionMasked) {
             MotionEvent.ACTION_BUTTON_PRESS ->
                 if (event.actionButton == MotionEvent.BUTTON_SECONDARY) true
                 else event.buttonState and MotionEvent.BUTTON_SECONDARY != 0
-
             MotionEvent.ACTION_BUTTON_RELEASE ->
                 if (event.actionButton == MotionEvent.BUTTON_SECONDARY) false
                 else event.buttonState and MotionEvent.BUTTON_SECONDARY != 0
-
             else -> event.buttonState and MotionEvent.BUTTON_SECONDARY != 0
         }
-        setAimHeld(held, if (held) "global RMB down" else "global RMB up")
+        val aimHeld = mouseHoldEnabled && secondaryHeld
+        setAimHeld(aimHeld, if (aimHeld) "global RMB down" else "global RMB up")
+
+        // Track the real USB/Bluetooth pointer in display coordinates. The overlay
+        // uses this for a live crosshair; no cursor warping or touch injection occurs.
+        val pointerAction = event.actionMasked
+        if (pointerAction == MotionEvent.ACTION_HOVER_MOVE ||
+            pointerAction == MotionEvent.ACTION_HOVER_ENTER ||
+            pointerAction == MotionEvent.ACTION_MOVE ||
+            pointerAction == MotionEvent.ACTION_BUTTON_PRESS ||
+            pointerAction == MotionEvent.ACTION_BUTTON_RELEASE ||
+            pointerAction == MotionEvent.ACTION_HOVER_EXIT) {
+            val now = android.os.SystemClock.uptimeMillis()
+            val isExit = pointerAction == MotionEvent.ACTION_HOVER_EXIT
+            val isButtonEdge = pointerAction == MotionEvent.ACTION_BUTTON_PRESS ||
+                pointerAction == MotionEvent.ACTION_BUTTON_RELEASE
+            if (isExit || isButtonEdge || now - lastPointerBroadcastMs >= 16L) {
+                lastPointerBroadcastMs = now
+                val metrics = resources.displayMetrics
+                val x = (event.rawX / metrics.widthPixels.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val y = (event.rawY / metrics.heightPixels.coerceAtLeast(1)).coerceIn(0f, 1f)
+                sendBroadcast(android.content.Intent(DetectionService.ACTION_MOUSE_POINTER)
+                    .setPackage(packageName)
+                    .putExtra(DetectionService.EXTRA_MOUSE_X, x)
+                    .putExtra(DetectionService.EXTRA_MOUSE_Y, y)
+                    .putExtra(DetectionService.EXTRA_MOUSE_VISIBLE, !isExit)
+                    .putExtra(DetectionService.EXTRA_MOUSE_HELD, aimHeld))
+            }
+        }
     }
 
     private fun setAimHeld(held: Boolean, reason: String) {
