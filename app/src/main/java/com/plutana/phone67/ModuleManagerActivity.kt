@@ -917,11 +917,11 @@ class ModuleManagerActivity : Activity() {
         try {
             val imported = ModelBundleImporter.import(this, data.data!!, displayName(data.data!!))
             val name = imported.manifest.optString("name", imported.directory.name)
-            val prefs = getSharedPreferences("models", MODE_PRIVATE).edit().putString("selected_name", name)
+            val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
             when (imported.adapter) {
-                "movenet_tflite" -> prefs.putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
-                "yolo_tflite" -> prefs.putString("selected_yolo_tflite", imported.modelFile.absolutePath).putString("selected_detector", "yolo")
-                else -> Unit
+                "movenet_tflite" -> prefs.putString("selected_name", name).putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
+                "yolo_tflite" -> prefs.putString("selected_name", name).putString("selected_yolo_tflite", imported.modelFile.absolutePath).putString("selected_detector", "yolo")
+                else -> prefs.putString("last_imported_module", name)
             }
             prefs.apply()
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
