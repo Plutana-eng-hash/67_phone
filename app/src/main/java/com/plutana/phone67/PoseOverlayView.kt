@@ -50,6 +50,10 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showConfidence = false
     @Volatile private var showDetectionCount = true
     @Volatile private var showModuleStatus = true
+    @Volatile private var mousePointerVisible = false
+    @Volatile private var mouseAimHeld = false
+    @Volatile private var mousePointerX = .5f
+    @Volatile private var mousePointerY = .5f
     @Volatile private var moduleLabel = "MOVENET"
     @Volatile private var moduleLoaded = false
 
@@ -96,6 +100,12 @@ class PoseOverlayView(context: Context) : View(context) {
     }
     private val fpsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 11f * density; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+    }
+    private val mouseAimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2.2f * density
+    }
+    private val mouseAimFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(225, 18, 18, 18); style = Paint.Style.FILL
     }
 
     // MoveNet keypoint index pairs.
@@ -304,6 +314,14 @@ class PoseOverlayView(context: Context) : View(context) {
         return if (union > 0f) intersection / union else 0f
     }
 
+    fun setMousePointer(x: Float, y: Float, visible: Boolean, aiming: Boolean) {
+        mousePointerX = x.coerceIn(0f, 1f)
+        mousePointerY = y.coerceIn(0f, 1f)
+        mousePointerVisible = visible
+        mouseAimHeld = aiming
+        postInvalidateOnAnimation()
+    }
+
     fun setFps(value: Float) {
         fps = value.coerceIn(0f, 120f)
         postInvalidateOnAnimation()
@@ -454,6 +472,27 @@ class PoseOverlayView(context: Context) : View(context) {
             canvas.drawCircle(tx, ty, moveRadius, movePaint)
             if (showDragLabel) canvas.drawText("DRAG", sx + dragRadius + markerLabelGap, sy - dragRadius, textPaint)
             if (showMoveLabel) canvas.drawText("MOVE", tx + moveRadius + markerLabelGap, ty - moveRadius, textPaint)
+        }
+
+        if (mousePointerVisible) {
+            val mx = mousePointerX * w
+            val my = mousePointerY * h
+            val radius = 12f * density
+            mouseAimPaint.color = if (mouseAimHeld) Color.rgb(83, 238, 177) else Color.WHITE
+            mouseAimPaint.strokeWidth = if (mouseAimHeld) 2.8f * density else 2.0f * density
+            canvas.drawCircle(mx, my, radius, mouseAimPaint)
+            canvas.drawLine(mx - radius * 1.8f, my, mx - radius * .55f, my, mouseAimPaint)
+            canvas.drawLine(mx + radius * .55f, my, mx + radius * 1.8f, my, mouseAimPaint)
+            canvas.drawLine(mx, my - radius * 1.8f, mx, my - radius * .55f, mouseAimPaint)
+            canvas.drawLine(mx, my + radius * .55f, mx, my + radius * 1.8f, mouseAimPaint)
+            val tag = if (mouseAimHeld) "RMB AIM" else "MOUSE"
+            val tagWidth = fpsPaint.measureText(tag) + 10f * density
+            val tagLeft = (mx + 17f * density).coerceAtMost(w - tagWidth - 3f * density)
+            val tagTop = (my - 26f * density).coerceAtLeast(3f * density)
+            canvas.drawRoundRect(tagLeft, tagTop, tagLeft + tagWidth, tagTop + 20f * density, 5f * density, 5f * density, mouseAimFill)
+            fpsPaint.color = if (mouseAimHeld) Color.rgb(83, 238, 177) else Color.WHITE
+            canvas.drawText(tag, tagLeft + 5f * density, tagTop + 14f * density, fpsPaint)
+            fpsPaint.color = Color.WHITE
         }
 
         var hudTop = 6f * density
