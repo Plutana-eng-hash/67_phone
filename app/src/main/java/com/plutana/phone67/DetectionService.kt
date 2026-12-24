@@ -161,58 +161,67 @@ class DetectionService : Service() {
         publishStatus("Preparing the human-detection model…")
         try {
             val prefs = getSharedPreferences("models", MODE_PRIVATE)
-            val selectedPath = prefs.getString("selected_tflite", null)
-            val selectedFile = selectedPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            DebugLog.info("MODULE STARTUP: selected=${selectedFile?.name ?: "built-in pose model"} detector=${prefs.getString("selected_detector", "pose")} pathPresent=${!selectedPath.isNullOrBlank()} bytes=${selectedFile?.length() ?: 0L}")
+            val selectedDetector = prefs.getString("selected_detector", "pose") ?: "pose"
+            val selectedPosePath = prefs.getString("selected_tflite", null)
+            val selectedPoseFile = selectedPosePath?.let { File(it) }
+            val selectedYoloPath = prefs.getString("selected_yolo_tflite", null)
+            val selectedYoloFile = selectedYoloPath?.let { File(it) }
+            DebugLog.info("MODULE STARTUP_SELECTION: detector=$selectedDetector posePath=${selectedPosePath ?: "<built-in>"} yoloPath=${selectedYoloPath ?: "<none>"}")
             val builtInBytes = assets.open(MODEL_FILE).use { it.readBytes() }
-            var selectedFileIsPoseModel = false
 
-            // Imported TFLite files are not necessarily pose models. In particular,
-            // PHI_AI_V3 is a float32 YOLO detector; trying to use it as MoveNet used
-            // to abort service startup and report "built-in model did not load".
-            interpreter = if (selectedFile != null) {
-                try {
-                    val bytes = selectedFile.readBytes()
-                    worker.submit<Interpreter> { createCompatibleInterpreter(bytes) }.get().also {
-                        selectedFileIsPoseModel = true
-                        DebugLog.info("Selected TFLite validated as a compatible MoveNet pose model")
+            // Load the selected local pose model when Pose is selected. Never silently
+            // substitute MoveNet if the user's selected file is missing or incompatible.
+            if (selectedDetector == "pose") {
+                if (!selectedPosePath.isNullOrBlank()) {
+                    val file = selectedPoseFile
+                    if (file == null || !file.isFile || file.length() <= 0L) {
+                        throw java.io.FileNotFoundException("Selected local pose module is missing or empty: $selectedPosePath")
                     }
-                } catch (selectedError: Exception) {
-                    DebugLog.warn("MODULE VALIDATION FAILED: ${selectedFile.name}; pose adapter rejected it, falling back to built-in model: ${selectedError.message}")
-                    worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
+                    DebugLog.info("MODULE SELECTED_POSE_LOAD_BEGIN: ${file.name} bytes=${file.length()}")
+                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(file.readBytes()) }.get()
+                    loadedPoseModuleName = file.name
+                    DebugLog.info("MODULE SELECTED_POSE_ACTIVE: ${file.name} path=${file.absolutePath}")
+                } else {
+                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
+                    loadedPoseModuleName = MODEL_FILE
+                    DebugLog.info("MODULE BUILTIN_POSE_ACTIVE: no local pose module selected")
                 }
-            } else {
-                worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
-            }
-            // Keep the overlay label tied to the model that actually passed validation.
-            // If an imported file is incompatible, report the built-in model instead.
-            loadedPoseModuleName = if (selectedFileIsPoseModel) selectedFile?.name ?: MODEL_FILE else MODEL_FILE
-
-            // A custom imported .tflite that failed the MoveNet tensor contract may
-            // instead be a YOLO detector. Prefer the explicit YOLO selection, then
-            // safely probe that imported file with the YOLO adapter.
-            val explicitYoloPath = prefs.getString("selected_yolo_tflite", null)
-            val explicitYoloFile = explicitYoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-            // The selected detector is explicit. Merely having an installed YOLO file
-            // must not silently override a user's choice of the MoveNet pose detector.
-            val selectedDetector = prefs.getString("selected_detector", null)
-                ?: if (explicitYoloFile != null) "yolo" else "pose"
-            val yoloFile = if (selectedDetector == "yolo") {
-                explicitYoloFile ?: selectedFile?.takeIf { !selectedFileIsPoseModel }
-            } else null
-            if (yoloFile != null) {
-                DebugLog.info("MODULE YOLO_LOAD_BEGIN: ${yoloFile.name} bytes=${yoloFile.length()}")
-                try {
-                    yoloEngine = worker.submit<YoloTfliteEngine> { YoloTfliteEngine(yoloFile) }.get()
-                    yoloTargetMode = true
-                    DebugLog.info("MODULE YOLO_READY: ${yoloFile.name}; detector initialized")
-                    publishStatus("YOLO target model ready", "Enemy boxes drive the MOVE point; MoveNet remains active for skeletons.")
-                } catch (e: Exception) {
-                    DebugLog.error("MODULE YOLO_LOAD_FAILED: ${yoloFile.name}; pose detector remains available", e)
-                    publishStatus("Model ready", "MoveNet is active. The selected object detector could not load: ${e.message ?: e.javaClass.simpleName}")
+                yoloTargetMode = false
+            } else if (selectedDetector == "yolo") {
+                // YOLO has its own adapter; the pose interpreter is only a companion
+                // for skeleton display and must never masquerade as the selected target model.
+                var poseLoaded = false
+                if (!selectedPosePath.isNullOrBlank()) {
+                    val poseFile = selectedPoseFile
+                    if (poseFile != null && poseFile.isFile && poseFile.length() > 0L) {
+                        try {
+                            interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(poseFile.readBytes()) }.get()
+                            loadedPoseModuleName = poseFile.name
+                            poseLoaded = true
+                            DebugLog.info("MODULE POSE_COMPANION_ACTIVE: ${poseFile.name}")
+                        } catch (e: Exception) {
+                            DebugLog.error("MODULE POSE_COMPANION_REJECTED: ${poseFile.name}; using built-in pose only as YOLO companion", e)
+                        }
+                    } else {
+                        DebugLog.error("MODULE POSE_COMPANION_MISSING: $selectedPosePath")
+                    }
                 }
+                if (!poseLoaded) {
+                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
+                    loadedPoseModuleName = MODEL_FILE
+                }
+                val yoloFile = selectedYoloFile
+                    ?: throw IllegalStateException("YOLO is selected but selected_yolo_tflite is empty. Select an installed YOLO TFLite module.")
+                if (!yoloFile.isFile || yoloFile.length() <= 0L) {
+                    throw java.io.FileNotFoundException("Selected local YOLO module is missing or empty: ${yoloFile.absolutePath}")
+                }
+                DebugLog.info("MODULE SELECTED_YOLO_LOAD_BEGIN: ${yoloFile.name} bytes=${yoloFile.length()}")
+                yoloEngine = worker.submit<YoloTfliteEngine> { YoloTfliteEngine(yoloFile) }.get()
+                yoloTargetMode = true
+                DebugLog.info("MODULE SELECTED_YOLO_ACTIVE: ${yoloFile.name} path=${yoloFile.absolutePath}")
+                publishStatus("Selected YOLO module active", yoloFile.name)
             } else {
-                publishStatus("Model ready", "MoveNet is loaded and waiting for screen capture permission.")
+                throw IllegalStateException("Unknown selected detector '$selectedDetector'. Choose Pose or YOLO in Module Center.")
             }
             loadedModelSelectionKey = currentModelSelectionKey()
             DebugLog.info("MODULE ACTIVE_SELECTION: pose=$loadedPoseModuleName yoloActive=$yoloTargetMode selectionKey=$loadedModelSelectionKey")
@@ -653,41 +662,85 @@ class DetectionService : Service() {
     // Serialized with inference so no frame can use an interpreter while it is replaced.
     private fun reloadSelectedModelsIfChanged() {
         if (currentModelSelectionKey() == loadedModelSelectionKey) return
-        DebugLog.info("MODULE CHANGE_DETECTED: model selection changed; queuing serialized runtime reload")
+        DebugLog.info("MODULE CHANGE_DETECTED: selected local module changed; preparing exact selected file")
         worker.execute {
             val key = currentModelSelectionKey()
             if (key == loadedModelSelectionKey) return@execute
             try {
                 val prefs = getSharedPreferences("models", MODE_PRIVATE)
-                val selected = prefs.getString("selected_tflite", null)?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-                val yolo = prefs.getString("selected_yolo_tflite", null)?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
                 val detector = prefs.getString("selected_detector", "pose") ?: "pose"
-                DebugLog.info("MODULE RELOAD_BEGIN: detector=$detector pose=${selected?.name ?: "built-in"} yolo=${yolo?.name ?: "none"}")
-                try { interpreter?.close() } catch (e: Exception) { DebugLog.warn("Old pose interpreter cleanup failed: ${e.message}") }
-                try { gpuDelegate?.close() } catch (_: Exception) {}
-                try { yoloEngine?.close() } catch (_: Exception) {}
-                interpreter = null; gpuDelegate = null; yoloEngine = null; yoloTargetMode = false
-                loadedPoseModuleName = MODEL_FILE
-                val builtin = assets.open(MODEL_FILE).use { it.readBytes() }
-                var selectedIsPose = false
-                interpreter = try {
-                    if (selected != null) createCompatibleInterpreter(selected.readBytes()).also { selectedIsPose = true; loadedPoseModuleName = selected.name; DebugLog.info("Live pose model applied: " + selected.name) }
-                    else createCompatibleInterpreter(builtin)
-                } catch (e: Exception) {
-                    DebugLog.error("MODULE POSE_RELOAD_VALIDATION_FAILED: ${selected?.name ?: "selected model"}; using built-in pose model", e)
-                    loadedPoseModuleName = MODEL_FILE; createCompatibleInterpreter(builtin)
+                val posePath = prefs.getString("selected_tflite", null)
+                val yoloPath = prefs.getString("selected_yolo_tflite", null)
+                val selectedPose = posePath?.let { File(it) }
+                val selectedYolo = yoloPath?.let { File(it) }
+                DebugLog.info("MODULE RELOAD_BEGIN: detector=$detector posePath=${posePath ?: "<built-in>"} yoloPath=${yoloPath ?: "<none>"}")
+
+                val builtinBytes = assets.open(MODEL_FILE).use { it.readBytes() }
+                var candidatePoseName = MODEL_FILE
+                val candidatePose: Interpreter
+                val candidateYolo: YoloTfliteEngine?
+                if (detector == "pose") {
+                    candidateYolo = null
+                    candidatePose = if (!posePath.isNullOrBlank()) {
+                        val file = selectedPose
+                        if (file == null || !file.isFile || file.length() <= 0L) {
+                            throw java.io.FileNotFoundException("Selected local pose module is missing or empty: $posePath")
+                        }
+                        DebugLog.info("MODULE RELOAD_POSE_VALIDATING: ${file.name}")
+                        createCompatibleInterpreter(file.readBytes()).also { candidatePoseName = file.name }
+                    } else {
+                        createCompatibleInterpreter(builtinBytes)
+                    }
+                } else if (detector == "yolo") {
+                    // Keep a valid selected pose model as the companion for skeletons;
+                    // if it is incompatible, use built-in pose only as a companion.
+                    candidatePose = if (selectedPose != null && selectedPose.isFile && selectedPose.length() > 0L) {
+                        try {
+                            createCompatibleInterpreter(selectedPose.readBytes()).also { candidatePoseName = selectedPose.name }
+                        } catch (e: Exception) {
+                            DebugLog.error("MODULE POSE_COMPANION_REJECTED: ${selectedPose.name}; using built-in pose companion", e)
+                            candidatePoseName = MODEL_FILE
+                            createCompatibleInterpreter(builtinBytes)
+                        }
+                    } else {
+                        if (!posePath.isNullOrBlank()) DebugLog.error("MODULE POSE_COMPANION_MISSING: $posePath")
+                        createCompatibleInterpreter(builtinBytes)
+                    }
+                    val yoloFile = selectedYolo
+                        ?: throw IllegalStateException("YOLO is selected but no local YOLO module path is saved.")
+                    if (!yoloFile.isFile || yoloFile.length() <= 0L) {
+                        throw java.io.FileNotFoundException("Selected local YOLO module is missing or empty: ${yoloFile.absolutePath}")
+                    }
+                    DebugLog.info("MODULE RELOAD_YOLO_VALIDATING: ${yoloFile.name}")
+                    candidateYolo = YoloTfliteEngine(yoloFile)
+                } else {
+                    throw IllegalStateException("Unknown selected detector '$detector'.")
                 }
-                val activeYolo = if (detector == "yolo") yolo ?: selected?.takeIf { !selectedIsPose } else null
-                if (activeYolo != null) try { DebugLog.info("MODULE YOLO_RELOAD_BEGIN: ${activeYolo.name}"); yoloEngine = YoloTfliteEngine(activeYolo); yoloTargetMode = true; DebugLog.info("MODULE YOLO_RELOAD_READY: ${activeYolo.name}") } catch (e: Exception) { DebugLog.error("MODULE YOLO_RELOAD_FAILED: ${activeYolo.name}; pose remains active", e) }
+
+                // Swap only after every required selected module passed validation.
+                val oldPose = interpreter
+                val oldYolo = yoloEngine
+                interpreter = candidatePose
+                yoloEngine = candidateYolo
+                yoloTargetMode = detector == "yolo"
+                loadedPoseModuleName = candidatePoseName
+                try { oldPose?.close() } catch (e: Exception) { DebugLog.warn("Old pose interpreter cleanup failed: ${e.message}") }
+                try { oldYolo?.close() } catch (e: Exception) { DebugLog.warn("Old YOLO engine cleanup failed: ${e.message}") }
+                try { gpuDelegate?.close() } catch (_: Exception) {}
+                gpuDelegate = null
+
                 smoothedTargetX = Float.NaN; smoothedTargetY = Float.NaN
                 trackedBoxLeft = Float.NaN; trackedBoxTop = Float.NaN; trackedBoxRight = Float.NaN; trackedBoxBottom = Float.NaN
                 lastMoveNetPoses = emptyList(); persistedMoveValid = false
                 getSharedPreferences("screen_points", MODE_PRIVATE).edit().putBoolean("move_valid", false).apply()
                 loadedModelSelectionKey = key
-                val activeName = if (yoloTargetMode) activeYolo?.name ?: loadedPoseModuleName else loadedPoseModuleName
-                DebugLog.info("MODULE RELOAD_COMPLETE: active=$activeName pose=$loadedPoseModuleName yoloActive=$yoloTargetMode")
-                publishStatus("Model applied", "Active detector: " + activeName)
-            } catch (e: Exception) { DebugLog.error("Live model reload failed", e); publishStatus("Model reload failed", e.message ?: e.javaClass.simpleName) }
+                val activeName = if (yoloTargetMode) selectedYolo?.name ?: "missing YOLO module" else loadedPoseModuleName
+                DebugLog.info("MODULE RELOAD_COMPLETE: detector=$detector active=$activeName poseCompanion=$loadedPoseModuleName yoloActive=$yoloTargetMode")
+                publishStatus("Selected module active", activeName)
+            } catch (e: Exception) {
+                DebugLog.error("MODULE SELECTED_MODEL_ACTIVATION_FAILED: selected model was NOT silently replaced; previous runtime remains loaded", e)
+                publishStatus("Selected module failed", e.message ?: e.javaClass.simpleName)
+            }
             holdHandler.post { refreshOverlaySettings() }
         }
     }
