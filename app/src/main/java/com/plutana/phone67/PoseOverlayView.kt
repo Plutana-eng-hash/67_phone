@@ -49,6 +49,8 @@ class PoseOverlayView(context: Context) : View(context) {
     private val skeletonPath = Path()
     private val meshPath = Path()
     @Volatile private var showMesh = false
+    @Volatile private var meshConfidence = .28f
+    @Volatile private var detectionBoxScale = 1f
     @Volatile private var showConfidence = false
     @Volatile private var showDetectionCount = true
     @Volatile private var showModuleStatus = true
@@ -150,6 +152,8 @@ class PoseOverlayView(context: Context) : View(context) {
         showJointDots = stylePrefs.getBoolean("draw_show_joints", true)
         showPersonNames = stylePrefs.getBoolean("draw_show_names", true)
         showMesh = stylePrefs.getBoolean("show_mesh", false)
+        meshConfidence = stylePrefs.getInt("mesh_confidence_percent", 28).coerceIn(10, 95) / 100f
+        detectionBoxScale = stylePrefs.getInt("detection_box_scale_percent", 100).coerceIn(50, 180) / 100f
         showConfidence = stylePrefs.getBoolean("show_confidence", false)
         showDetectionCount = stylePrefs.getBoolean("show_detection_count", true)
         showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
@@ -363,10 +367,18 @@ class PoseOverlayView(context: Context) : View(context) {
             }
 
             if (showBoxes && (visibleCount >= 4 || hasModelBox)) {
-                val left = ((if (hasModelBox) pose.boxLeft else minX) * w).coerceIn(0f, w)
-                val top = ((if (hasModelBox) pose.boxTop else minY) * h).coerceIn(0f, h)
-                val right = ((if (hasModelBox) pose.boxRight else maxX) * w).coerceIn(0f, w)
-                val bottom = ((if (hasModelBox) pose.boxBottom else maxY) * h).coerceIn(0f, h)
+                val rawLeft = if (hasModelBox) pose.boxLeft else minX
+                val rawTop = if (hasModelBox) pose.boxTop else minY
+                val rawRight = if (hasModelBox) pose.boxRight else maxX
+                val rawBottom = if (hasModelBox) pose.boxBottom else maxY
+                val boxCx = (rawLeft + rawRight) * .5f
+                val boxCy = (rawTop + rawBottom) * .5f
+                val halfW = (rawRight - rawLeft) * detectionBoxScale * .5f
+                val halfH = (rawBottom - rawTop) * detectionBoxScale * .5f
+                val left = ((boxCx - halfW) * w).coerceIn(0f, w)
+                val top = ((boxCy - halfH) * h).coerceIn(0f, h)
+                val right = ((boxCx + halfW) * w).coerceIn(0f, w)
+                val bottom = ((boxCy + halfH) * h).coerceIn(0f, h)
                 if (right - left > 8f * density && bottom - top > 8f * density) {
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
@@ -375,7 +387,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
             }
 
-            if (showConfidence && hasModelBox) {
+            if (showConfidence && hasModelBox && pose.confidence >= stylePrefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f) {
                 val confidenceLabel = "${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
                 canvas.drawText(confidenceLabel, (pose.boxLeft * w).coerceIn(2f, w - 2f),
                     ((pose.boxTop * h) - 7f * density).coerceAtLeast(14f * density), textPaint)
@@ -385,7 +397,15 @@ class PoseOverlayView(context: Context) : View(context) {
                 // One connected body path: head/neck, shoulders, torso, hips,
                 // with arms and legs branching from the same body structure.
                 skeletonPath.reset()
-                fun valid(i: Int) = points[i].confidence >= .32f
+                fun valid(i: Int): Boolean {
+                    val point = points[i]
+                    if (point.confidence < meshConfidence) return false
+                    if (!hasModelBox) return point.x in 0f..1f && point.y in 0f..1f
+                    val marginX = (pose.boxRight - pose.boxLeft) * .08f
+                    val marginY = (pose.boxBottom - pose.boxTop) * .08f
+                    return point.x >= pose.boxLeft - marginX && point.x <= pose.boxRight + marginX &&
+                        point.y >= pose.boxTop - marginY && point.y <= pose.boxBottom + marginY
+                }
                 fun connect(a: Int, b: Int) {
                     if (!valid(a) || !valid(b)) return
                     val p = points[a]; val q = points[b]
@@ -411,7 +431,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 }
                 connect(5,7); connect(7,9); connect(6,8); connect(8,10)
                 connect(11,13); connect(13,15); connect(12,14); connect(14,16)
-                if (showMesh) {
+                if (showMesh && hasModelBox && pose.confidence >= stylePrefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f) {
                     meshPath.reset()
                     fun triangle(a: Int, b: Int, c: Int) {
                         if (!valid(a) || !valid(b) || !valid(c)) return
@@ -421,13 +441,14 @@ class PoseOverlayView(context: Context) : View(context) {
                         meshPath.lineTo(r.x * w, r.y * h)
                         meshPath.close()
                     }
-                    // Fast landmark mesh derived from the existing pose output.
+                    // Draw a compact triangulated body surface only between confident joints belonging to this detection.
                     triangle(5, 6, 11); triangle(6, 12, 11)
                     triangle(5, 7, 6); triangle(7, 8, 6)
                     triangle(7, 9, 8); triangle(8, 10, 9)
                     triangle(11, 13, 12); triangle(13, 14, 12)
                     triangle(13, 15, 14); triangle(14, 16, 15)
-                    meshPaint.color = Color.argb(155, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                    meshPaint.color = Color.argb(215, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                    meshPaint.strokeWidth = maxOf(1.4f * density, linePaint.strokeWidth * 1.15f)
                     canvas.drawPath(meshPath, meshPaint)
                 }
                 // Thin light bones with a subtle dark edge remain visible over bright game scenes.
