@@ -752,7 +752,7 @@ class MainActivity : Activity() {
         val poseFile = posePath?.let { File(it) }
         val yoloFile = yoloPath?.let { File(it) }
         val poseStatus = when {
-            detector == "pose" && posePath.isNullOrBlank() -> "Selected pose: built-in $MODEL_DISPLAY_NAME"
+            detector == "pose" && posePath.isNullOrBlank() -> "Selected pose: built-in MoveNet MultiPose Lightning"
             detector == "pose" && poseFile?.isFile == true && poseFile.length() > 0L -> "Selected pose: ${poseFile.name} · LOCAL FILE · ${poseFile.length() / 1024} KB"
             detector == "pose" -> "SELECTED POSE FILE MISSING: ${posePath ?: "no path saved"}"
             poseFile?.isFile == true && poseFile.length() > 0L -> "Pose companion: ${poseFile.name} · local file"
