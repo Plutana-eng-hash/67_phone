@@ -37,7 +37,7 @@ class Detector:
         providers=(["DmlExecutionProvider"] if "DmlExecutionProvider" in available else [])+(["CPUExecutionProvider"] if "CPUExecutionProvider" in available else [])
         if not providers: raise RuntimeError("No ONNX execution provider found")
         opts=ort.SessionOptions(); opts.graph_optimization_level=ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        opts.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL; opts.intra_op_num_threads=max(1,min(4,os.cpu_count() or 2)); opts.inter_op_num_threads=1
+        opts.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL; opts.enable_mem_pattern=("DmlExecutionProvider" not in available); opts.intra_op_num_threads=max(1,min(4,os.cpu_count() or 2)); opts.inter_op_num_threads=1
         self.session=ort.InferenceSession(str(path),sess_options=opts,providers=providers)
         self.input=self.session.get_inputs()[0]; shape=self.input.shape
         if len(shape)!=4 or shape[1] not in (3,"3"): raise ValueError(f"Expected NCHW ONNX model, got {shape}")
