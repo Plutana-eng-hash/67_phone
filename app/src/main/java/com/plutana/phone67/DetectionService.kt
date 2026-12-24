@@ -860,7 +860,10 @@ class DetectionService : Service() {
             lastTargetPrefsWriteMs = now
             persistedMoveValid = true
         }
-        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
+        val dragX = prefs.getFloat("drag_x", .5f)
+        val dragY = prefs.getFloat("drag_y", .5f)
+        val guidanceHeld = prefs.getBoolean("mouse_assist_active", false)
+        overlay?.setPoints(dragX, dragY, if (guidanceHeld) targetX else dragX, if (guidanceHeld) targetY else dragY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
             publishStatus("Person detected", "Tracking head / upper-chest point at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
@@ -946,7 +949,10 @@ class DetectionService : Service() {
             lastTargetPrefsWriteMs = now
             persistedMoveValid = true
         }
-        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), targetX, targetY)
+        val dragX = prefs.getFloat("drag_x", .5f)
+        val dragY = prefs.getFloat("drag_y", .5f)
+        val guidanceHeld = prefs.getBoolean("mouse_assist_active", false)
+        overlay?.setPoints(dragX, dragY, if (guidanceHeld) targetX else dragX, if (guidanceHeld) targetY else dragY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
             publishStatus("Enemy detected", "YOLO upper-box target at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
