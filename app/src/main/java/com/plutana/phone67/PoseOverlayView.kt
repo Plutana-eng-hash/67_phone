@@ -478,19 +478,39 @@ class PoseOverlayView(context: Context) : View(context) {
             val mx = mousePointerX * w
             val my = mousePointerY * h
             val radius = 12f * density
-            mouseAimPaint.color = if (mouseAimHeld) Color.rgb(83, 238, 177) else Color.WHITE
+            val aimColor = if (mouseAimHeld) Color.rgb(83, 238, 177) else Color.WHITE
+            mouseAimPaint.color = aimColor
             mouseAimPaint.strokeWidth = if (mouseAimHeld) 2.8f * density else 2.0f * density
+
+            // During RMB hold, visibly connect the physical cursor to the live MOVE
+            // target and pulse a second reticle around that exact target. This is
+            // guidance only: Android does not expose a supported cursor-warp API.
+            if (mouseAimHeld && showMarkers) {
+                val targetX = renderedMoveX * w
+                val targetY = renderedMoveY * h
+                val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(220, 83, 238, 177)
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2f * density
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(7f * density, 5f * density), 0f)
+                }
+                canvas.drawLine(mx, my, targetX, targetY, guidePaint)
+                canvas.drawCircle(targetX, targetY, 21f * density, guidePaint)
+                canvas.drawCircle(targetX, targetY, 7f * density, mouseAimFill)
+                canvas.drawCircle(targetX, targetY, 4f * density, mouseAimPaint)
+            }
+
             canvas.drawCircle(mx, my, radius, mouseAimPaint)
             canvas.drawLine(mx - radius * 1.8f, my, mx - radius * .55f, my, mouseAimPaint)
             canvas.drawLine(mx + radius * .55f, my, mx + radius * 1.8f, my, mouseAimPaint)
             canvas.drawLine(mx, my - radius * 1.8f, mx, my - radius * .55f, mouseAimPaint)
             canvas.drawLine(mx, my + radius * .55f, mx, my + radius * 1.8f, mouseAimPaint)
-            val tag = if (mouseAimHeld) "RMB AIM" else "MOUSE"
+            val tag = if (mouseAimHeld) "RMB AIM → DOT" else "MOUSE"
             val tagWidth = fpsPaint.measureText(tag) + 10f * density
             val tagLeft = (mx + 17f * density).coerceAtMost(w - tagWidth - 3f * density)
             val tagTop = (my - 26f * density).coerceAtLeast(3f * density)
             canvas.drawRoundRect(tagLeft, tagTop, tagLeft + tagWidth, tagTop + 20f * density, 5f * density, 5f * density, mouseAimFill)
-            fpsPaint.color = if (mouseAimHeld) Color.rgb(83, 238, 177) else Color.WHITE
+            fpsPaint.color = aimColor
             canvas.drawText(tag, tagLeft + 5f * density, tagTop + 14f * density, fpsPaint)
             fpsPaint.color = Color.WHITE
         }
