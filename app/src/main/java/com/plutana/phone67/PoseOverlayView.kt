@@ -26,6 +26,8 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showFps = true
     @Volatile private var showDragLabel = true
     @Volatile private var showMoveLabel = true
+    @Volatile private var showMouseGuideLine = true
+    @Volatile private var showCenterMarker = true
     @Volatile private var showJointDots = true
     @Volatile private var showPersonNames = true
     private val stylePrefs = context.getSharedPreferences("screen_points", Context.MODE_PRIVATE)
@@ -151,6 +153,8 @@ class PoseOverlayView(context: Context) : View(context) {
         showConfidence = stylePrefs.getBoolean("show_confidence", false)
         showDetectionCount = stylePrefs.getBoolean("show_detection_count", true)
         showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
+        showMouseGuideLine = stylePrefs.getBoolean("mouse_line_enabled", true)
+        showCenterMarker = stylePrefs.getBoolean("show_center_marker", true)
         val colors = intArrayOf(Color.rgb(238,238,238), Color.rgb(183,112,255), Color.rgb(83,238,177), Color.rgb(255,104,104))
         val drawColor = if (stylePrefs.contains("draw_color_custom")) stylePrefs.getInt("draw_color_custom", Color.WHITE)
             else colors[stylePrefs.getInt("draw_color", 0).coerceIn(0, colors.lastIndex)]
@@ -443,6 +447,20 @@ class PoseOverlayView(context: Context) : View(context) {
             }
         }
 
+        if (showCenterMarker) {
+            val cx = w * .5f
+            val cy = h * .5f
+            val centerSize = stylePrefs.getInt("center_marker_size_dp", 18).coerceIn(4, 80) * density
+            val centerPaint = mouseAimPaint
+            centerPaint.color = Color.argb(190, 230, 230, 230)
+            centerPaint.strokeWidth = 1.5f * density
+            canvas.drawCircle(cx, cy, centerSize, centerPaint)
+            canvas.drawLine(cx - centerSize * 1.45f, cy, cx - centerSize * .55f, cy, centerPaint)
+            canvas.drawLine(cx + centerSize * .55f, cy, cx + centerSize * 1.45f, cy, centerPaint)
+            canvas.drawLine(cx, cy - centerSize * 1.45f, cx, cy - centerSize * .55f, centerPaint)
+            canvas.drawLine(cx, cy + centerSize * .55f, cx, cy + centerSize * 1.45f, centerPaint)
+        }
+
         if (showMarkers) {
             val sx = dragX * w
             val sy = dragY * h
@@ -461,8 +479,8 @@ class PoseOverlayView(context: Context) : View(context) {
             val tx = renderedMoveX * w
             val ty = renderedMoveY * h
             if (showDragLabel && showMoveLabel) canvas.drawLine(sx, sy, tx, ty, connectorPaint)
-            val dragRadius = (if (showDragLabel) 13f else 8f) * density
-            val moveRadius = (if (showMoveLabel) 13f else 8f) * density
+            val dragRadius = stylePrefs.getInt("drag_dot_size_dp", 13).coerceIn(3, 60) * density
+            val moveRadius = stylePrefs.getInt("move_dot_size_dp", 13).coerceIn(3, 60) * density
             ringPaint.strokeWidth = 1.8f * density
             ringPaint.color = dragPaint.color
             canvas.drawCircle(sx, sy, dragRadius + 4f * density, ringPaint)
@@ -485,7 +503,7 @@ class PoseOverlayView(context: Context) : View(context) {
             // During RMB hold, visibly connect the physical cursor to the live MOVE
             // target and pulse a second reticle around that exact target. This is
             // guidance only: Android does not expose a supported cursor-warp API.
-            if (mouseAimHeld && showMarkers) {
+            if (mouseAimHeld && showMarkers && showMouseGuideLine) {
                 val targetX = renderedMoveX * w
                 val targetY = renderedMoveY * h
                 val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
