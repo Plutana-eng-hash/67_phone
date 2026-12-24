@@ -175,6 +175,10 @@ jobs:
               shutil.copy2(src, out/("model"+suffix))
           PY
 
+      - name: Install TensorFlow Lite inspection runtime
+        if: inputs.model_kind == 'tflite-pose'
+        run: python -m pip install "tensorflow==2.15.1" "protobuf<5" "ml-dtypes==0.3.2"
+
       - name: Validate and package portable module
         env:
           MODEL_KIND: ${{ inputs.model_kind }}
