@@ -69,15 +69,29 @@ def main():
         raise SystemExit(f"Unsupported packaged format: {fmt}")
     if a.adapter.endswith("_tflite") and fmt != "tflite":
         raise SystemExit("A TFLite Android adapter requires a .tflite model.")
-    if a.adapter == "yolo_tflite":
+    if a.adapter in {"yolo_tflite", "movenet_tflite"}:
         info = inspect_model(a.model, fmt)
         if len(info.get("inputs", [])) != 1 or len(info.get("outputs", [])) != 1:
-            raise SystemExit("Current YOLO adapter requires one input and one output tensor.")
+            raise SystemExit("The selected Android adapter requires exactly one input and one output tensor.")
         inp, out = info["inputs"][0], info["outputs"][0]
-        if inp.get("dtype") not in {"<class 'numpy.float32'>", "float32"} or len(inp.get("shape", [])) != 4:
-            raise SystemExit("Current YOLO adapter requires a rank-4 float32 image input.")
-        if out.get("dtype") not in {"<class 'numpy.float32'>", "float32"} or len(out.get("shape", [])) != 3:
-            raise SystemExit("Current YOLO adapter requires one rank-3 float32 detection output.")
+        in_shape, out_shape = inp.get("shape", []), out.get("shape", [])
+        in_type, out_type = inp.get("dtype"), out.get("dtype")
+        if a.adapter == "yolo_tflite":
+            if in_type not in {"<class 'numpy.float32'>", "float32"} or len(in_shape) != 4 or in_shape[0] != 1 or in_shape[-1] != 3:
+                raise SystemExit(f"YOLO adapter requires float32 NHWC [1,H,W,3] input; got {in_shape} {in_type}")
+            if not (160 <= int(in_shape[1]) <= 640 and 160 <= int(in_shape[2]) <= 640):
+                raise SystemExit(f"YOLO input dimensions are outside the Android adapter range: {in_shape}")
+            if out_type not in {"<class 'numpy.float32'>", "float32"} or len(out_shape) != 3 or out_shape[0] != 1:
+                raise SystemExit(f"YOLO adapter requires float32 rank-3 [1,F,N] or [1,N,F] output; got {out_shape} {out_type}")
+            feature_dim = min(int(out_shape[1]), int(out_shape[2]))
+            candidate_dim = max(int(out_shape[1]), int(out_shape[2]))
+            if feature_dim < 5 or candidate_dim < 100:
+                raise SystemExit(f"YOLO output does not resemble a supported detection head: {out_shape}")
+        else:
+            if in_type not in {"<class 'numpy.uint8'>", "uint8"} or in_shape != [1, 256, 256, 3]:
+                raise SystemExit(f"MoveNet adapter requires uint8 [1,256,256,3] input; got {in_shape} {in_type}")
+            if out_type not in {"<class 'numpy.float32'>", "float32"} or out_shape != [1, 6, 56]:
+                raise SystemExit(f"MoveNet MultiPose adapter requires float32 [1,6,56] output; got {out_shape} {out_type}")
     else:
         info = inspect_model(a.model, fmt) if fmt in {"onnx","tflite","safetensors","task","pte","pt","pth"} else {"format":fmt}
     a.output.mkdir(parents=True, exist_ok=True)
