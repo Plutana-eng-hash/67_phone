@@ -43,17 +43,21 @@ object DebugLog {
     fun readErrors(): String {
         val lines = read().lines()
         val report = ArrayList<String>()
+        val diagnosticInfo = Regex("(?i)(mouse|aim|button|rmb|overlay|capture|permission|move|target|detection|accessibility)")
         var includeContinuation = false
         for (line in lines) {
             if (line.matches(Regex("^\\[\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\].*"))) {
-                includeContinuation = line.contains(": WARN:") || line.contains(": ERROR:")
-                if (includeContinuation) report.add(line)
+                val isProblem = line.contains(": WARN:") || line.contains(": ERROR:")
+                val isRelevantInfo = line.contains(": INFO:") && diagnosticInfo.containsMatchIn(line)
+                includeContinuation = isProblem
+                if (isProblem || isRelevantInfo) report.add(line)
             } else if (includeContinuation && line.isNotBlank()) {
                 report.add(line)
             }
         }
-        if (report.isEmpty()) return "No warnings or errors recorded. If the problem is still happening, reproduce it, then tap REFRESH ERRORS."
-        return report.joinToString("\n").takeLast(14000)
+        if (report.isEmpty()) return "No warnings, errors, or recorded input events yet. Reproduce the issue, then tap REFRESH ERRORS."
+        return "67_PHONE DIAGNOSTICS (warnings/errors + relevant input events)\\n" +
+            report.joinToString("\\n").takeLast(18000)
     }
 
     fun clear() = synchronized(lock) { logFile()?.delete() }
