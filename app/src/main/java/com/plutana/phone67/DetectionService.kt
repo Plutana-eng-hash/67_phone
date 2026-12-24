@@ -966,8 +966,7 @@ class DetectionService : Service() {
         }
         val dragX = prefs.getFloat("drag_x", .5f)
         val dragY = prefs.getFloat("drag_y", .5f)
-        val guidanceHeld = prefs.getBoolean("mouse_assist_active", false)
-        overlay?.setPoints(dragX, dragY, if (guidanceHeld) targetX else dragX, if (guidanceHeld) targetY else dragY)
+        overlay?.setPoints(dragX, dragY, targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
             publishStatus("Enemy detected", "YOLO upper-box target at " + (targetX * 100).toInt() + "%, " + (targetY * 100).toInt() + "% · " + smoothedFps.toInt() + " FPS")
