@@ -755,18 +755,20 @@ class DetectionService : Service() {
         }
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         lastMoveNetPoses = poses
-        overlay?.setOptions(
-            prefs.getBoolean("show_markers", true),
-            prefs.getBoolean("show_boxes", false),
-            prefs.getBoolean("show_skeleton", true),
-            poses,
-            prefs.getBoolean("show_fps", true),
-            prefs.getBoolean("show_drag_label", true),
-            prefs.getBoolean("show_move_label", true),
-            fpsValue = smoothedFps
-        )
-        // In YOLO mode MoveNet continues drawing skeletons, but only Enemy detections
-        // are allowed to move the live target.
+        // When an Enemy detector is selected, do not draw unrelated MoveNet poses.
+        // The selected detector alone owns the visible detections in that mode.
+        if (!yoloTargetMode) {
+            overlay?.setOptions(
+                prefs.getBoolean("show_markers", true),
+                prefs.getBoolean("show_boxes", false),
+                prefs.getBoolean("show_skeleton", true),
+                poses,
+                prefs.getBoolean("show_fps", true),
+                prefs.getBoolean("show_drag_label", true),
+                prefs.getBoolean("show_move_label", true),
+                fpsValue = smoothedFps
+            )
+        }
         if (yoloTargetMode) {
             logPipelinePerformance(now, preprocessMs, inferenceMs, postprocessStarted, poses.size)
             return
@@ -911,7 +913,7 @@ class DetectionService : Service() {
             prefs.getBoolean("show_markers", true),
             prefs.getBoolean("show_boxes", false),
             prefs.getBoolean("show_skeleton", true),
-            boxPoses.take(3) + lastMoveNetPoses.take(3),
+            boxPoses.take(3),
             prefs.getBoolean("show_fps", true),
             prefs.getBoolean("show_drag_label", true),
             prefs.getBoolean("show_move_label", true),
