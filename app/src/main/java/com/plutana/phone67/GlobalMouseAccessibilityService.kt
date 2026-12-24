@@ -61,6 +61,9 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
         val previous = prefs.getBoolean("mouse_assist_active", false)
         if (previous == held) return
         prefs.edit().putBoolean("mouse_assist_active", held).apply()
+        sendBroadcast(android.content.Intent(DetectionService.ACTION_MOUSE_HOLD_STATE)
+            .setPackage(packageName)
+            .putExtra(DetectionService.EXTRA_MOUSE_HELD, held))
         DebugLog.info("Global mouse aim ${if (held) "ACTIVE" else "RELEASED"} ($reason)")
     }
 
