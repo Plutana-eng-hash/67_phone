@@ -938,6 +938,7 @@ class MainActivity : Activity() {
         super.onResume()
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
+        if (::modelStatus.isInitialized) refreshModelStatus()
         globalMouseStatus?.text = globalMouseServiceStatus()
         if (!mouseTestReceiverRegistered) {
             val mouseFilter = IntentFilter(DetectionService.ACTION_MOUSE_HOLD_STATE)
