@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private var statusReceiverRegistered = false
     private var globalMouseStatus: TextView? = null
+    private var showingFullDebugLog = false
     private val tabPages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, TextView>()
 
@@ -149,28 +150,34 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("MORE")) {
-            addHeading(this, "Debug terminal", "Local diagnostic output. Copy this log and send it here if detection stops or crashes.")
+            addHeading(this, "Error report", "Only warnings and errors are shown here. Copy this report and paste it into chat.")
             val terminal = TextView(this@MainActivity).apply {
                 tag = "debug_terminal"
-                text = DebugLog.read()
+                text = DebugLog.readErrors()
                 textSize = 10f
                 typeface = Typeface.MONOSPACE
-                setTextColor(Color.rgb(216, 216, 216))
+                setTextColor(Color.rgb(235, 205, 205))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 background = rounded(Color.rgb(7, 7, 7), dp(14))
-                maxHeight = dp(230)
+                maxHeight = dp(190)
                 setTextIsSelectable(true)
             }
             addView(terminal)
-            addActionButton(this, "Copy debug log", true) {
+            addActionButton(this, "COPY ERRORS", true) {
+                val report = DebugLog.readErrors()
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("67_phone debug log", DebugLog.read()))
-                showStatus("Debug log copied", "Paste the copied diagnostic output into your chat.")
+                clipboard.setPrimaryClip(ClipData.newPlainText("67_phone error report", report))
+                showStatus("Errors copied", "Paste the copied report into chat.")
             }
-            addActionButton(this, "Refresh debug output", false) { refreshDebugOutput() }
-            addActionButton(this, "Clear debug log", false) {
+            addActionButton(this, "REFRESH ERRORS", false) { refreshDebugOutput() }
+            addActionButton(this, "SHOW FULL LOG", false) {
+                showingFullDebugLog = !showingFullDebugLog
+                terminal.text = if (showingFullDebugLog) DebugLog.read().takeLast(16000) else DebugLog.readErrors()
+            }
+            addActionButton(this, "CLEAR LOG", false) {
                 DebugLog.clear()
                 DebugLog.info("Log cleared by user")
+                showingFullDebugLog = false
                 refreshDebugOutput()
             }
         }
@@ -597,7 +604,7 @@ class MainActivity : Activity() {
     private fun refreshDebugOutput() {
         if (!::root.isInitialized) return
         val terminal = root.findViewWithTag<TextView>("debug_terminal") ?: return
-        terminal.text = DebugLog.read().takeLast(16000)
+        terminal.text = if (showingFullDebugLog) DebugLog.read().takeLast(16000) else DebugLog.readErrors()
     }
 
     private fun showStatus(title: String, detail: String) {
