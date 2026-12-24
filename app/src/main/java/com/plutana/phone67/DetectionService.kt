@@ -878,7 +878,6 @@ class DetectionService : Service() {
         }
         val dragX = prefs.getFloat("drag_x", .5f)
         val dragY = prefs.getFloat("drag_y", .5f)
-        val guidanceHeld = prefs.getBoolean("mouse_assist_active", false)
         overlay?.setPoints(dragX, dragY, targetX, targetY)
         if (now - lastNoPoseStatusMs > 900L) {
             lastNoPoseStatusMs = now
