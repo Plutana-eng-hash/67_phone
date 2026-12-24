@@ -75,7 +75,7 @@ object ModelBundleImporter {
                                 output.write(buffer, 0, count)
                             }
                         }
-                        if (name.substringAfterLast('/') == MANIFEST_NAME) {
+                        if (name == MANIFEST_NAME) {
                             if (fileBytes > 128 * 1024) error("module.json is too large")
                             manifest = JSONObject(out.readText(Charsets.UTF_8))
                         }
@@ -102,6 +102,23 @@ object ModelBundleImporter {
             val expectedHash = json.optString("model_sha256").trim()
             if (expectedHash.isNotBlank() && !sha256(model).equals(expectedHash, true)) {
                 error("Model SHA-256 does not match module.json")
+            }
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: error("Invalid asset entry in module.json")
+                    val relative = asset.optString("path").trim()
+                    if (relative.isBlank() || relative.startsWith("/") || relative.split('/').any { it == ".." } || relative.contains(':')) {
+                        error("Unsafe supporting asset path in module.json")
+                    }
+                    val assetFile = File(staging, relative)
+                    if (!assetFile.canonicalPath.startsWith(staging.canonicalPath + File.separator) ||
+                        !assetFile.isFile || assetFile.length() == 0L) error("Missing supporting module asset: $relative")
+                    val assetHash = asset.optString("sha256").trim()
+                    if (assetHash.isNotBlank() && !sha256(assetFile).equals(assetHash, true)) {
+                        error("Supporting asset checksum mismatch: $relative")
+                    }
+                }
             }
             val old = File(root, target.name)
             if (old.exists() && !old.deleteRecursively()) error("Cannot replace the previous bundle")
