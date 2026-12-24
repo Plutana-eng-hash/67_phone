@@ -98,7 +98,7 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
     }
 
     @Synchronized
-    fun detect(image: Image): List<YoloBox> {
+    fun detect(image: Image, confidenceThreshold: Float = 0.25f): List<YoloBox> {
         val plane = image.planes[0]
         val source = plane.buffer
         val sourceWidth = image.width
@@ -150,7 +150,7 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
         for (i in 0 until candidateCount) {
             var confidence = 0f
             for (c in 4 until featureCount) confidence = max(confidence, value(c, i))
-            if (!confidence.isFinite() || confidence < 0.25f) continue
+            if (!confidence.isFinite() || confidence < confidenceThreshold.coerceIn(0.10f, 0.95f)) continue
             var cx = value(0, i)
             var cy = value(1, i)
             var width = value(2, i)
