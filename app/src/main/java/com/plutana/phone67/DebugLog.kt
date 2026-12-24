@@ -56,8 +56,8 @@ object DebugLog {
             }
         }
         if (report.isEmpty()) return "No warnings, errors, or recorded input events yet. Reproduce the issue, then tap REFRESH ERRORS."
-        return "67_PHONE DIAGNOSTICS (warnings/errors + relevant input events)\\n" +
-            report.joinToString("\\n").takeLast(18000)
+        return "67_PHONE DIAGNOSTICS (warnings/errors + relevant input events)\n" +
+            report.joinToString("\n").takeLast(18000)
     }
 
     fun clear() = synchronized(lock) { logFile()?.delete() }
