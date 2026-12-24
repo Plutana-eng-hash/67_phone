@@ -280,7 +280,7 @@ class PoseOverlayView(context: Context) : View(context) {
                     if (point.confidence < .42f) {
                         PosePoint(if (oldX.isNaN()) point.x else oldX,
                             if (oldY.isNaN()) point.y else oldY,
-                            if (oldX.isNaN() || oldY.isNaN()) 0f else .52f)
+                            if (oldX.isNaN() || oldY.isNaN()) point.confidence else point.confidence)
                     } else if (oldX.isNaN() || oldY.isNaN()) {
                         trackedX[slot][joint] = point.x
                         trackedY[slot][joint] = point.y
