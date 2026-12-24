@@ -479,13 +479,11 @@ class DetectionService : Service() {
                         holdStartWindowY = holdControlParams?.y ?: dp(128)
                         holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
                         holdMoving = false
-                        if (!holdEditGesture) {
-                            pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
-                            setHoldButtonVisual(true)
-                            DebugLog.info("Floating MOUSE control pressed; aim guidance held")
-                        } else {
-                            setHoldButtonVisual(false, editing = true)
-                        }
+                        // A normal press always activates guidance. If bubble-edit mode is
+                        // enabled, a deliberate drag converts this same gesture into repositioning.
+                        pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
+                        setHoldButtonVisual(true)
+                        DebugLog.info("Floating MOUSE DOWN; aim guidance active")
                         true
                     }
                     MotionEvent.ACTION_BUTTON_PRESS -> {
@@ -495,14 +493,12 @@ class DetectionService : Service() {
                             holdDownRawY = event.rawY
                             holdStartWindowX = holdControlParams?.x ?: dp(14)
                             holdStartWindowY = holdControlParams?.y ?: dp(128)
-                            holdEditGesture = pointPrefs.getBoolean("move_hold_button", false)
+                            // A physical RMB click on the bubble activates aim; it is not a drag gesture.
+                            holdEditGesture = false
                             holdMoving = false
-                            if (!holdEditGesture) {
-                                pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
-                                setHoldButtonVisual(true)
-                            } else {
-                                setHoldButtonVisual(false, editing = true)
-                            }
+                            pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
+                            setHoldButtonVisual(true)
+                            DebugLog.info("Floating MOUSE RMB pressed; aim guidance active")
                         }
                         true
                     }
@@ -511,7 +507,10 @@ class DetectionService : Service() {
                         val dy = event.rawY - holdDownRawY
                         if (holdEditGesture && !holdMoving && hypot(dx, dy) > dp(9)) {
                             holdMoving = true
-                            holdControl?.text = "..."
+                            pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
+                            setHoldButtonVisual(false, editing = true)
+                            holdControl?.text = "MOVE"
+                            DebugLog.info("Floating MOUSE drag detected; switching from aim hold to bubble reposition")
                         }
                         if (holdEditGesture && holdMoving) {
                             holdControlParams?.let { lp ->
