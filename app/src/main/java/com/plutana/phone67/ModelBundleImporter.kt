@@ -50,7 +50,7 @@ object ModelBundleImporter {
                         val entry = zip.nextEntry ?: break
                         entries++
                         if (entries > MAX_ENTRIES) error("Bundle contains too many files (limit $MAX_ENTRIES)")
-                        val name = entry.name.replace('\\\\', '/')
+                        val name = entry.name.replace(92.toChar(), '/')
                         if (name.startsWith("/") || name.split('/').any { it == ".." } ||
                             name.contains(':') || name.isBlank()) error("Unsafe file path in bundle: $name")
                         if (entry.isDirectory) {
