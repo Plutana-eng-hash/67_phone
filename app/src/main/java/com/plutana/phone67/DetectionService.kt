@@ -904,7 +904,6 @@ class DetectionService : Service() {
             smoothedFps = if (smoothedFps <= 0f) instant else smoothedFps * .78f + instant * .22f
         }
         previousYoloInferenceMs = now
-        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         val boxPoses = boxes.map { box ->
             DetectedPose(emptyList(), box.confidence, box.top, box.left, box.bottom, box.right)
         }
