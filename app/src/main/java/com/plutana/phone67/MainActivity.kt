@@ -274,7 +274,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 15f
                 setTextColor(Color.WHITE)
-                background = rounded(Color.rgb(225, 225, 225), dp(18))
+                background = rounded(Color.rgb(76, 42, 112), dp(18))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
                 setOnTouchListener { view, event ->
                     val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
@@ -293,7 +293,8 @@ class MainActivity : Activity() {
                             }
                             prefs.edit().putBoolean("mouse_assist_active", true).apply()
                             view.isPressed = true
-                            view.alpha = 0.78f
+                            view.alpha = 0.82f
+                            view.background = rounded(Color.rgb(28, 116, 78), dp(18))
                             DebugLog.info("AIM page button DOWN; source=${event.source}, pointer=${event.pointerId}")
                             showStatus("Mouse aim guidance active", "Button held. The detected target is shown as a visual guide.")
                             true
@@ -303,7 +304,8 @@ class MainActivity : Activity() {
                                 prefs.getBoolean("mouse_hold_enabled", true)) {
                                 prefs.edit().putBoolean("mouse_assist_active", true).apply()
                                 view.isPressed = true
-                                view.alpha = 0.78f
+                                view.alpha = 0.82f
+                                view.background = rounded(Color.rgb(28, 116, 78), dp(18))
                                 DebugLog.info("AIM page RMB pressed")
                             }
                             true
@@ -313,6 +315,7 @@ class MainActivity : Activity() {
                                 prefs.edit().putBoolean("mouse_assist_active", false).apply()
                                 view.isPressed = false
                                 view.alpha = 1f
+                                view.background = rounded(Color.rgb(76, 42, 112), dp(18))
                                 DebugLog.info("AIM page RMB released")
                             }
                             true
@@ -321,6 +324,7 @@ class MainActivity : Activity() {
                             prefs.edit().putBoolean("mouse_assist_active", false).apply()
                             view.isPressed = false
                             view.alpha = 1f
+                            view.background = rounded(Color.rgb(76, 42, 112), dp(18))
                             DebugLog.info("AIM page button UP/CANCEL")
                             true
                         }
@@ -354,7 +358,7 @@ class MainActivity : Activity() {
         addCard(tabPages.getValue("MOUSE")) {
             addHeading(this, "Physical mouse", "Use a USB or Bluetooth mouse with the phone.")
             addView(TextView(this@MainActivity).apply {
-                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. Android continues to send normal mouse movement and clicks to games. Hold the floating MOUSE control (or RMB, when enabled) to show that aim guidance is active. The detected point is a visual guide only; physical mouse movement and clicks remain native Android input."
+                text = "Move the cursor over the VIS preview and click-drag to position the purple DRAG point. The floating MOUSE bubble works with a finger press or a mouse press on the bubble. Global RMB capture is optional: when enabled, Android diverts physical mouse events to this app and the foreground game will not receive them. Keep it OFF to preserve normal game mouse input."
                 textSize = 12f; setTextColor(Color.rgb(165,165,165))
             })
             val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0,dp(10),0,0) }
@@ -362,9 +366,10 @@ class MainActivity : Activity() {
             row.addView(createMiniToggle("MOUSE PREVIEW","mouse_preview_enabled",true),LinearLayout.LayoutParams(0,dp(44),1f).apply { leftMargin=dp(5) })
             addView(row)
             addView(createMiniToggle("MOVE HOLD BUBBLE","move_hold_button",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
+            addView(createMiniToggle("GLOBAL RMB CAPTURE · DIVERTS GAME INPUT","global_rmb_capture",false),LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(42)).apply { topMargin=dp(7) })
             addView(TextView(this@MainActivity).apply {
-                text = "Android keeps control of the hardware cursor and sends its normal movement and clicks to the foreground app. 67_phone does not inject screen touches or reposition the system cursor."
-                textSize=11f;setTextColor(Color.rgb(135,135,135));setPadding(0,dp(10),0,0)
+                text = "Recommended: leave GLOBAL RMB CAPTURE OFF. The floating bubble and on-screen MOUSE hold still work. Enabling global capture lets 67_phone see RMB anywhere, but Android stops delivering the requested mouse events to the game. No touch injection or system-cursor movement is used."
+                textSize=11f;setTextColor(Color.rgb(165,145,185));setPadding(0,dp(10),0,0)
             })
         }
 
@@ -461,10 +466,13 @@ class MainActivity : Activity() {
         ).orEmpty()
         val component = ComponentName(this, GlobalMouseAccessibilityService::class.java).flattenToString()
         val enabled = enabledServices.split(':').any { it.equals(component, ignoreCase = true) }
-        return if (enabled) {
-            "STATUS: GLOBAL MOUSE DETECTION ENABLED · RMB events are routed to 67_phone and may not reach your game."
-        } else {
-            "STATUS: OFF · Open Accessibility settings, select 67_phone global mouse detection, and enable it to use global RMB detection."
+        val captureEnabled = getSharedPreferences("screen_points", MODE_PRIVATE)
+            .getBoolean("global_rmb_capture", false)
+        return when {
+            enabled && captureEnabled -> "STATUS: GLOBAL RMB CAPTURE ON · Android diverts physical mouse events to 67_phone; the foreground game will not receive them."
+            enabled -> "STATUS: ACCESSIBILITY CONNECTED · GLOBAL RMB CAPTURE OFF · Normal mouse input remains available to the foreground app."
+            captureEnabled -> "STATUS: GLOBAL RMB CAPTURE REQUESTED · Enable 67_phone in Accessibility settings to activate it."
+            else -> "STATUS: OFF · Normal mouse input is preserved. Enable GLOBAL RMB CAPTURE only if you accept that the game will lose mouse input while capture is active."
         }
     }
 
