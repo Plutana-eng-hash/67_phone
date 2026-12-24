@@ -746,26 +746,28 @@ class MainActivity : Activity() {
 
     private fun refreshModelStatus() {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
-        val name = prefs.getString("selected_name", null)
-        val path = prefs.getString("selected_tflite", null)
+        val detector = prefs.getString("selected_detector", "pose") ?: "pose"
+        val posePath = prefs.getString("selected_tflite", null)
         val yoloPath = prefs.getString("selected_yolo_tflite", null)
-        val yoloFile = yoloPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
-        val poseStatus = if (name == null) {
-            "Pose: built-in MoveNet MultiPose Lightning"
-        } else if (path != null) {
-            "Pose candidate: $name (validated when detection starts)"
-        } else {
-            when (name.substringAfterLast('.', "").lowercase()) {
-                "pt" -> "Pose: built-in MoveNet. Imported $name is stored only; a PyTorch checkpoint cannot run directly in the TFLite engine."
-                "pth" -> "Pose: built-in MoveNet. Imported $name is stored only; it needs its exact architecture and an Android export."
-                else -> "Pose: built-in MoveNet. $name is stored only; a matching runtime adapter is required."
+        val poseFile = posePath?.let { File(it) }
+        val yoloFile = yoloPath?.let { File(it) }
+        val poseStatus = when {
+            detector == "pose" && posePath.isNullOrBlank() -> "Selected pose: built-in $MODEL_DISPLAY_NAME"
+            detector == "pose" && poseFile?.isFile == true && poseFile.length() > 0L -> "Selected pose: ${poseFile.name} · LOCAL FILE · ${poseFile.length() / 1024} KB"
+            detector == "pose" -> "SELECTED POSE FILE MISSING: ${posePath ?: "no path saved"}"
+            poseFile?.isFile == true && poseFile.length() > 0L -> "Pose companion: ${poseFile.name} · local file"
+            else -> "Pose companion: built-in MoveNet"
+        }
+        val targetStatus = if (detector == "yolo") {
+            if (yoloFile?.isFile == true && yoloFile.length() > 0L) {
+                "Selected target: ${yoloFile.name} · LOCAL YOLO FILE · ${yoloFile.length() / 1024} KB"
+            } else {
+                "SELECTED YOLO FILE MISSING: ${yoloPath ?: "no path saved"}"
             }
-        }
-        modelStatus.text = if (yoloFile != null) {
-            "$poseStatus\nEnemy target: ${yoloFile.name} (YOLO TFLite selected)"
         } else {
-            "$poseStatus\nEnemy target: not selected — install PHI AI V3 from Module Center if you want Enemy detection."
+            "Target detector: Pose"
         }
+        modelStatus.text = "$poseStatus\n$targetStatus"
     }
 
     private fun displayName(uri: Uri): String {
