@@ -217,15 +217,15 @@ class DetectionService : Service() {
     }
 
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
-        DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=${bytes.size}")
-        val threadCount = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=\${bytes.size}")
+        val threadCount = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
         fun newModelBuffer() = ByteBuffer.allocateDirect(bytes.size)
             .order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
         fun validate(candidate: Interpreter) {
             val initialShape = candidate.getInputTensor(0).shape()
-            DebugLog.info("MoveNet input shape=${initialShape.contentToString()}, type=${candidate.getInputTensor(0).dataType()}")
+            DebugLog.info("MoveNet input shape=\${initialShape.contentToString()}, type=\${candidate.getInputTensor(0).dataType()}")
             if (initialShape.size != 4 || initialShape[0] != 1 || initialShape[3] != 3) {
-                throw IllegalArgumentException("Unexpected MoveNet input tensor: ${initialShape.contentToString()}")
+                throw IllegalArgumentException("Unexpected MoveNet input tensor: \${initialShape.contentToString()}")
             }
             if (initialShape[1] != INPUT_SIZE || initialShape[2] != INPUT_SIZE) {
                 candidate.resizeInput(0, intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3))
@@ -235,53 +235,88 @@ class DetectionService : Service() {
             val outputShape = candidate.getOutputTensor(0).shape()
             val inputType = candidate.getInputTensor(0).dataType()
             val outputType = candidate.getOutputTensor(0).dataType()
-            DebugLog.info("MoveNet allocated tensors: input=${inputShape.contentToString()} $inputType, output=${outputShape.contentToString()} $outputType")
+            DebugLog.info("MoveNet allocated tensors: input=\${inputShape.contentToString()} $inputType, output=\${outputShape.contentToString()} $outputType")
             val compatible = inputType == DataType.UINT8 && outputType == DataType.FLOAT32 &&
                 inputShape.contentEquals(intArrayOf(1, INPUT_SIZE, INPUT_SIZE, 3)) &&
                 outputShape.size == 3 && outputShape[0] == 1 && outputShape[1] == 6 && outputShape[2] == 56
             if (!compatible) throw IllegalArgumentException(
-                "Unsupported MoveNet tensor contract. Input=${inputShape.contentToString()} $inputType; output=${outputShape.contentToString()} $outputType")
+                "Unsupported MoveNet tensor contract. Input=\${inputShape.contentToString()} $inputType; output=\${outputShape.contentToString()} $outputType")
         }
-
-        // Prefer the GPU only when TensorFlow Lite confirms the device/driver combination.
-        // Any delegate/model incompatibility falls back to the optimized XNNPACK CPU path.
+        fun benchmark(candidate: Interpreter): Double {
+            val input = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3).order(ByteOrder.nativeOrder())
+            val output = Array(1) { Array(6) { FloatArray(56) } }
+            repeat(3) { input.rewind(); candidate.run(input, output) }
+            val samples = DoubleArray(7)
+            for (i in samples.indices) {
+                input.rewind()
+                val before = SystemClock.elapsedRealtimeNanos()
+                candidate.run(input, output)
+                samples[i] = (SystemClock.elapsedRealtimeNanos() - before) / 1_000_000.0
+            }
+            samples.sort()
+            return samples[samples.size / 2]
+        }
+        var gpuCandidate: Interpreter? = null
+        var candidateDelegate: GpuDelegate? = null
         try {
             val compatibility = CompatibilityList()
             if (compatibility.isDelegateSupportedOnThisDevice) {
                 val delegate = GpuDelegate(compatibility.bestOptionsForThisDevice)
                 try {
-                    val options = Interpreter.Options().setNumThreads(1).addDelegate(delegate)
-                    val candidate = Interpreter(newModelBuffer(), options)
-                    try {
-                        validate(candidate)
-                        gpuDelegate = delegate
-                        DebugLog.info("Inference backend: TensorFlow Lite GPU delegate enabled")
-                        return candidate
-                    } catch (e: Exception) {
-                        candidate.close()
-                        throw e
-                    }
+                    gpuCandidate = Interpreter(newModelBuffer(), Interpreter.Options().setNumThreads(1).addDelegate(delegate))
+                    validate(gpuCandidate!!)
+                    candidateDelegate = delegate
+                    DebugLog.info("MoveNet GPU candidate validated; measuring warmed median latency")
                 } catch (e: Exception) {
+                    try { gpuCandidate?.close() } catch (_: Exception) {}
+                    gpuCandidate = null
                     try { delegate.close() } catch (_: Exception) {}
                     throw e
                 }
-            } else {
-                DebugLog.info("GPU delegate is not supported by this device; using XNNPACK CPU")
             }
         } catch (e: Exception) {
-            DebugLog.warn("GPU initialization failed; falling back to XNNPACK CPU: ${e.javaClass.simpleName}: ${e.message}")
+            DebugLog.warn("MoveNet GPU candidate unavailable: \${e.javaClass.simpleName}: \${e.message}")
         }
-
-        val cpuOptions = Interpreter.Options().setNumThreads(threadCount).setUseXNNPACK(true)
-        val cpu = Interpreter(newModelBuffer(), cpuOptions)
+        var cpuCandidate: Interpreter? = null
         try {
-            validate(cpu)
-            DebugLog.info("Inference backend: XNNPACK CPU, threads=$threadCount")
-            return cpu
+            cpuCandidate = Interpreter(newModelBuffer(), Interpreter.Options().setNumThreads(threadCount).setUseXNNPACK(true))
+            validate(cpuCandidate!!)
         } catch (e: Exception) {
-            cpu.close()
+            try { cpuCandidate?.close() } catch (_: Exception) {}
+            try { gpuCandidate?.close() } catch (_: Exception) {}
+            try { candidateDelegate?.close() } catch (_: Exception) {}
             throw e
         }
+        if (gpuCandidate != null && candidateDelegate != null) {
+            try {
+                val gpuMs = benchmark(gpuCandidate!!)
+                val cpuMs = benchmark(cpuCandidate!!)
+                DebugLog.info("MoveNet warmed median benchmark: GPU=\${"%.2f".format(java.util.Locale.US, gpuMs)}ms, XNNPACK CPU(\${threadCount} threads)=\${"%.2f".format(java.util.Locale.US, cpuMs)}ms")
+                if (gpuMs <= cpuMs * 1.05) {
+                    cpuCandidate!!.close()
+                    gpuDelegate = candidateDelegate
+                    DebugLog.info("Inference backend selected: GPU (measured fastest)")
+                    return gpuCandidate!!
+                }
+                gpuCandidate!!.close()
+                candidateDelegate.close()
+                DebugLog.info("Inference backend selected: XNNPACK CPU (measured faster)")
+                return cpuCandidate!!
+            } catch (e: Exception) {
+                DebugLog.warn("Backend benchmark failed; retaining validated XNNPACK CPU: \${e.message}")
+                try { gpuCandidate!!.close() } catch (_: Exception) {}
+                try { candidateDelegate.close() } catch (_: Exception) {}
+                return cpuCandidate!!
+            }
+        }
+        if (gpuCandidate != null && candidateDelegate != null) {
+            try { cpuCandidate!!.close() } catch (_: Exception) {}
+            gpuDelegate = candidateDelegate
+            DebugLog.info("Inference backend selected: validated GPU delegate")
+            return gpuCandidate!!
+        }
+        DebugLog.info("Inference backend selected: XNNPACK CPU, threads=$threadCount")
+        return cpuCandidate!!
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DebugLog.info("DetectionService onStartCommand; action=${intent?.action ?: "none"}")
