@@ -295,7 +295,7 @@ class MainActivity : Activity() {
                             view.isPressed = true
                             view.alpha = 0.82f
                             view.background = rounded(Color.rgb(28, 116, 78), dp(18))
-                            DebugLog.info("AIM page button DOWN; source=${event.source}, pointer=${event.pointerId}")
+                            DebugLog.info("AIM page button DOWN; source=${event.source}, pointer=${event.getPointerId(0)}")
                             showStatus("Mouse aim guidance active", "Button held. The detected target is shown as a visual guide.")
                             true
                         }
