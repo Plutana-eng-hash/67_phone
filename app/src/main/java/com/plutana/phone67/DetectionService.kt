@@ -253,6 +253,7 @@ class DetectionService : Service() {
         } catch (e: Exception) {
             DebugLog.error("Detection model initialization failed", e)
             publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
+            publishStatus("Detection model unavailable", "Selected module failed to initialize: ${e.message ?: e.javaClass.simpleName}. Open MORE → diagnostics for the full stack trace.")
             stopSelf()
         }
     }
@@ -373,7 +374,7 @@ class DetectionService : Service() {
         }
         if (interpreter == null) {
             DebugLog.error("Service cannot start because model interpreter is null")
-            publishStatus("Detection model unavailable", "Selected module failed to initialize: ${e.message ?: e.javaClass.simpleName}. Open MORE → diagnostics for the full stack trace.")
+            publishStatus("Detection model unavailable", "The selected model interpreter is unavailable. Check the model initialization error in MORE → diagnostics, then choose a supported model.")
             stopSelf()
             return START_NOT_STICKY
         }
