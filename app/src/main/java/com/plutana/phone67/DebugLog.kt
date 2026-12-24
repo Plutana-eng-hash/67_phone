@@ -53,7 +53,7 @@ object DebugLog {
             }
         }
         if (report.isEmpty()) return "No warnings or errors recorded. If the problem is still happening, reproduce it, then tap REFRESH ERRORS."
-        return report.joinToString("\\n").takeLast(14000)
+        return report.joinToString("\n").takeLast(14000)
     }
 
     fun clear() = synchronized(lock) { logFile()?.delete() }
