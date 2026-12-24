@@ -740,6 +740,7 @@ class ModuleManagerActivity : Activity() {
 
     private fun download(module: Module) {
         if (!busyIds.add(module.id)) return
+        DebugLog.info("MODULE DOWNLOAD_BEGIN: ${module.name} format=${module.format} source=${module.url}")
         downloadProgress[module.id] = -1
         renderList()
         Thread {
@@ -797,11 +798,14 @@ class ModuleManagerActivity : Activity() {
                             }
                         }
                     }
+                    DebugLog.info("MODULE DOWNLOAD_RECEIVED: ${module.name} bytes=${temp.length()} expected=$expected")
                     if (!temp.isFile || temp.length() == 0L) error("The downloaded file was empty")
                     if (module.sha256.isNotBlank()) {
                         val actualHash = sha256(temp)
                         if (!actualHash.equals(module.sha256, true)) error("SHA-256 verification failed. The file was not installed.")
+                        DebugLog.info("MODULE CHECKSUM_OK: ${module.name}")
                     }
+                    if (module.sha256.isBlank()) DebugLog.warn("MODULE CHECKSUM_SKIPPED: ${module.name}; catalog has no pinned SHA-256")
                     if (target.exists() && !target.delete()) error("Could not replace the previous file")
                     if (!temp.renameTo(target)) error("Could not finalize downloaded file")
                     if (module.id == "phi-ai-v3-enemy-yolo") {
@@ -817,6 +821,7 @@ class ModuleManagerActivity : Activity() {
                             .putString("selected_detector", "pose")
                             .apply()
                     }
+                    DebugLog.info("MODULE INSTALLED: ${module.name} path=${target.absolutePath} bytes=${target.length()}")
                     runOnUiThread {
                         busyIds.remove(module.id)
                         downloadProgress.remove(module.id)
@@ -827,6 +832,7 @@ class ModuleManagerActivity : Activity() {
                     }
                 } finally { connection.disconnect() }
             } catch (e: Exception) {
+                DebugLog.error("MODULE DOWNLOAD_OR_INSTALL_FAILED: ${module.name}; temporary file removed", e)
                 temp?.delete()
                 runOnUiThread {
                     busyIds.remove(module.id)
@@ -842,6 +848,7 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun activate(file: File) {
+        DebugLog.info("MODULE ACTIVATE_REQUEST: ${file.name} bytes=${file.length()} path=${file.absolutePath}")
         getSharedPreferences("models", MODE_PRIVATE).edit()
             .putString("selected_name", file.name)
             .putString("selected_tflite", file.absolutePath)
