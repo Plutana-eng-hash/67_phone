@@ -29,6 +29,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 class MainActivity : Activity() {
     private val captureRequest = 701
