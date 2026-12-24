@@ -100,7 +100,7 @@ class ModuleManagerActivity : Activity() {
             "rtmpose-tiny-aic-coco",
             "RTMPose-Tiny AIC-COCO",
             "Pose checkpoint",
-            "Official OpenMMLab PyTorch checkpoint. Stored locally for later conversion/research; it cannot run directly in the current Android TFLite engine.",
+            "Official OpenMMLab RTMPose-Tiny AIC-COCO checkpoint. The Python GitHub Actions converter can export it to ONNX with MMDeploy. The converted ONNX still needs the Android ONNX Runtime + SimCC adapter before it can be selected for live inference.",
             "PyTorch checkpoint",
             "pth",
             "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-tiny_simcc-aic-coco_pt-aic-coco_420e-256x192-cfc8f33d_20230126.pth",
@@ -676,7 +676,7 @@ class ModuleManagerActivity : Activity() {
             isYolo -> "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
             module?.compatible == true -> "Compatible with the built-in TFLite pose engine. Select to apply it to active detection."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
-            file.extension.equals("pth", true) -> "PyTorch checkpoint stored locally. Requires its matching architecture and an Android-compatible export."
+            file.extension.equals("pth", true) -> "PyTorch checkpoint. Use the Python conversion workflow with the matching architecture/config; a raw .pth is not an Android inference model."
             file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
             else -> "Stored locally. No compatible runtime is registered for this file yet."
         }
