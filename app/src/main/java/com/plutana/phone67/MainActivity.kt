@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val held = intent?.getBooleanExtra(DetectionService.EXTRA_MOUSE_HELD, false) ?: false
             mouseTestIndicator?.apply {
-                text = if (held) "●  MOUSE TEST · RMB HELD" else "●  MOUSE TEST · RELEASED"
+                text = "●  mouse test"
                 setTextColor(if (held) Color.rgb(83, 238, 177) else Color.rgb(255, 85, 85))
             }
         }
