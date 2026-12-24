@@ -392,7 +392,7 @@ class PoseOverlayView(context: Context) : View(context) {
             }
 
             if (showConfidence && hasModelBox && pose.confidence >= stylePrefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f) {
-                val confidenceLabel = "${moduleLabel.uppercase()}  ${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
+                val confidenceLabel = "${if (points.isEmpty()) "ENEMY" else "PERSON"}  ${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
                 canvas.drawText(confidenceLabel, (pose.boxLeft * w).coerceIn(2f, w - 2f),
                     ((pose.boxTop * h) - 7f * density).coerceAtLeast(14f * density), textPaint)
             }
@@ -401,10 +401,10 @@ class PoseOverlayView(context: Context) : View(context) {
                 // One connected body path: head/neck, shoulders, torso, hips,
                 // with arms and legs branching from the same body structure.
                 skeletonPath.reset()
-                fun valid(i: Int): Boolean {
+                fun valid(i: Int) = points[i].confidence >= .32f
+                fun meshValid(i: Int): Boolean {
                     val point = points[i]
-                    if (point.confidence < meshConfidence) return false
-                    if (!hasModelBox) return point.x in 0f..1f && point.y in 0f..1f
+                    if (point.confidence < meshConfidence || !hasModelBox) return false
                     val marginX = (pose.boxRight - pose.boxLeft) * .08f
                     val marginY = (pose.boxBottom - pose.boxTop) * .08f
                     return point.x >= pose.boxLeft - marginX && point.x <= pose.boxRight + marginX &&
@@ -438,7 +438,7 @@ class PoseOverlayView(context: Context) : View(context) {
                 if (showMesh && hasModelBox && pose.confidence >= stylePrefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f) {
                     meshPath.reset()
                     fun triangle(a: Int, b: Int, c: Int) {
-                        if (!valid(a) || !valid(b) || !valid(c)) return
+                        if (!meshValid(a) || !meshValid(b) || !meshValid(c)) return
                         val p = points[a]; val q = points[b]; val r = points[c]
                         meshPath.moveTo(p.x * w, p.y * h)
                         meshPath.lineTo(q.x * w, q.y * h)
