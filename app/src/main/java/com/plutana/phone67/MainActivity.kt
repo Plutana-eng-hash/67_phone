@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                 showStatus("Errors copied", "Paste the copied report into chat.")
             }
             addActionButton(this, "REFRESH LOG", false) { refreshDebugOutput() }
-            addActionButton(this, "SHOW MAIN ERRORS ONLY", false) {
+            addActionButton(this, "TOGGLE RAW LOG VIEW", false) {
                 showingFullDebugLog = !showingFullDebugLog
                 terminal.text = if (showingFullDebugLog) DebugLog.readErrors() else DebugLog.read().takeLast(24000)
             }
