@@ -20,10 +20,15 @@ def import_bundle(path):
                 raise ValueError("Unsafe or oversized module entry")
         z.extractall(target)
     manifest=json.loads((target/"module.json").read_text(encoding="utf-8"))
-    rel=Path(manifest.get("model",{}).get("path",""))
+    rel=Path(manifest.get("model_file",manifest.get("model",{}).get("path","")))
     if rel.is_absolute() or ".." in rel.parts: raise ValueError("Invalid module model path")
     model=(target/rel).resolve()
     if target.resolve() not in model.parents or not model.is_file(): raise ValueError("Model missing from module package")
+    import hashlib
+    expected=manifest.get("model_sha256")
+    if expected:
+        digest=hashlib.sha256(model.read_bytes()).hexdigest()
+        if digest.lower()!=str(expected).lower(): raise ValueError("Module model SHA-256 does not match its manifest")
     return model
 
 class Detector:
@@ -74,7 +79,7 @@ class App:
         self.overlay=tk.Toplevel(root); self.overlay.overrideredirect(True); self.overlay.attributes("-topmost",True); self.overlay.attributes("-transparentcolor","#010203"); self.overlay.configure(bg="#010203")
         self.canvas=tk.Canvas(self.overlay,bg="#010203",highlightthickness=0); self.canvas.pack(fill="both",expand=True)
         self.overlay.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0"); self.overlay.withdraw()
-        self.overlay.update_idletasks(); hwnd=self.overlay.winfo_id(); style=ctypes.windll.user32.GetWindowLongW(hwnd,-20)
+        self.overlay.update_idletasks(); hwnd=self.overlay.winfo_id(); hwnd=ctypes.windll.user32.GetParent(hwnd) or hwnd; style=ctypes.windll.user32.GetWindowLongW(hwnd,-20)
         ctypes.windll.user32.SetWindowLongW(hwnd,-20,style|0x00080000|0x00000020|0x00000080)
         tk.Label(root,text="67_phone",bg="#101014",fg="white",font=("Segoe UI",20,"bold")).pack(anchor="w",padx=22,pady=(18,2))
         tk.Label(root,text="DESKTOP DETECTION",bg="#101014",fg="#b770ff",font=("Segoe UI",9,"bold")).pack(anchor="w",padx=24)
@@ -95,7 +100,7 @@ class App:
         files=[str(p) for p in sorted(MODELS.glob("*.onnx"))]
         for mf in MODULES.glob("*/module.json"):
             try:
-                data=json.loads(mf.read_text(encoding="utf-8")); rel=Path(data.get("model",{}).get("path","")); p=(mf.parent/rel).resolve()
+                data=json.loads(mf.read_text(encoding="utf-8")); rel=Path(data.get("model_file",data.get("model",{}).get("path",""))); p=(mf.parent/rel).resolve()
                 if mf.parent.resolve() in p.parents and p.is_file() and p.suffix.lower()==".onnx": files.append(str(p))
             except Exception: pass
         self.combo["values"]=files
