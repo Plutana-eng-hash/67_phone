@@ -675,6 +675,7 @@ class DetectionService : Service() {
                 val selectedYolo = yoloPath?.let { File(it) }
                 DebugLog.info("MODULE RELOAD_BEGIN: detector=$detector posePath=${posePath ?: "<built-in>"} yoloPath=${yoloPath ?: "<none>"}")
 
+                val oldGpuDelegate = gpuDelegate
                 val builtinBytes = assets.open(MODEL_FILE).use { it.readBytes() }
                 var candidatePoseName = MODEL_FILE
                 val candidatePose: Interpreter
@@ -726,8 +727,8 @@ class DetectionService : Service() {
                 loadedPoseModuleName = candidatePoseName
                 try { oldPose?.close() } catch (e: Exception) { DebugLog.warn("Old pose interpreter cleanup failed: ${e.message}") }
                 try { oldYolo?.close() } catch (e: Exception) { DebugLog.warn("Old YOLO engine cleanup failed: ${e.message}") }
-                try { gpuDelegate?.close() } catch (_: Exception) {}
-                gpuDelegate = null
+                try { oldGpuDelegate?.close() } catch (e: Exception) { DebugLog.warn("Old GPU delegate cleanup failed: ${e.message}") }
+                if (gpuDelegate === oldGpuDelegate) gpuDelegate = null
 
                 smoothedTargetX = Float.NaN; smoothedTargetY = Float.NaN
                 trackedBoxLeft = Float.NaN; trackedBoxTop = Float.NaN; trackedBoxRight = Float.NaN; trackedBoxBottom = Float.NaN
