@@ -786,13 +786,14 @@ class MainActivity : Activity() {
                 val manifest = imported.manifest
                 val moduleName = manifest.optString("name", imported.directory.name)
                 val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
-                    .putString("selected_name", moduleName)
                 when (imported.adapter) {
-                    "movenet_tflite" -> prefs.putString("selected_tflite", imported.modelFile.absolutePath)
+                    "movenet_tflite" -> prefs.putString("selected_name", moduleName)
+                        .putString("selected_tflite", imported.modelFile.absolutePath)
                         .putString("selected_detector", "pose")
-                    "yolo_tflite" -> prefs.putString("selected_yolo_tflite", imported.modelFile.absolutePath)
+                    "yolo_tflite" -> prefs.putString("selected_name", moduleName)
+                        .putString("selected_yolo_tflite", imported.modelFile.absolutePath)
                         .putString("selected_detector", "yolo")
-                    else -> Unit
+                    else -> prefs.putString("last_imported_module", moduleName)
                 }
                 prefs.apply()
                 refreshModelStatus()
