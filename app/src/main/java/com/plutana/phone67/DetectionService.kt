@@ -38,7 +38,11 @@ class DetectionService : Service() {
         const val ACTION_REFRESH_OVERLAY = "com.plutana.phone67.REFRESH_OVERLAY"
         const val ACTION_STATUS = "com.plutana.phone67.STATUS"
         const val ACTION_MOUSE_HOLD_STATE = "com.plutana.phone67.MOUSE_HOLD_STATE"
+        const val ACTION_MOUSE_POINTER = "com.plutana.phone67.MOUSE_POINTER"
         const val EXTRA_MOUSE_HELD = "mouse_held"
+        const val EXTRA_MOUSE_X = "mouse_x"
+        const val EXTRA_MOUSE_Y = "mouse_y"
+        const val EXTRA_MOUSE_VISIBLE = "mouse_visible"
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETAIL = "detail"
         private const val CHANNEL = "67_phone_detection"
@@ -119,6 +123,17 @@ class DetectionService : Service() {
             setHoldButtonVisual(held)
         }
     }
+    private val mousePointerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val data = intent ?: return
+            overlay?.setMousePointer(
+                data.getFloatExtra(EXTRA_MOUSE_X, .5f),
+                data.getFloatExtra(EXTRA_MOUSE_Y, .5f),
+                data.getBooleanExtra(EXTRA_MOUSE_VISIBLE, true),
+                data.getBooleanExtra(EXTRA_MOUSE_HELD, false)
+            )
+        }
+    }
     private val refreshReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { refreshOverlaySettings(); reloadSelectedModelsIfChanged() }
     }
@@ -130,6 +145,8 @@ class DetectionService : Service() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(toggleReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(toggleReceiver, filter)
         val mouseHoldFilter = IntentFilter(ACTION_MOUSE_HOLD_STATE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mouseHoldReceiver, mouseHoldFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(mouseHoldReceiver, mouseHoldFilter)
+        val mousePointerFilter = IntentFilter(ACTION_MOUSE_POINTER)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mousePointerReceiver, mousePointerFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(mousePointerReceiver, mousePointerFilter)
         val refreshFilter = IntentFilter(ACTION_REFRESH_OVERLAY)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, refreshFilter, RECEIVER_NOT_EXPORTED) else registerReceiver(refreshReceiver, refreshFilter)
         try {
@@ -1033,6 +1050,7 @@ class DetectionService : Service() {
         try { unregisterReceiver(toggleReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(mouseHoldReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(mousePointerReceiver) } catch (_: Exception) {}
         try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
         displayManager = null
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
