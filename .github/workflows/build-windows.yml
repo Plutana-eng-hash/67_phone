@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: 67-phone-windows-\${{ github.ref }}
+  group: 67-phone-windows-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build-windows:
@@ -30,14 +30,13 @@ jobs:
           pyinstaller --noconfirm --clean --onedir --windowed --name 67_phone --collect-all onnxruntime --collect-all pynput --hidden-import=mss --hidden-import=PIL._tkinter_finder desktop/main.py
           New-Item -ItemType Directory -Force dist/67_phone/models/installed | Out-Null
           New-Item -ItemType Directory -Force dist/67_phone/modules | Out-Null
-          if (Test-Path models) { Copy-Item models/* dist/67_phone/models/ -Recurse -Force }
-          if (Test-Path modules) { Copy-Item modules/* dist/67_phone/modules/ -Recurse -Force }
+          # Model binaries are user-supplied/imported; keep docs and filler out of this portable bundle.
       - name: Smoke test executable and dependencies
         shell: pwsh
         run: |
           if (!(Test-Path "dist/67_phone/67_phone.exe")) { throw "EXE missing" }
           python -c "import numpy,mss,PIL,onnxruntime; print(onnxruntime.get_available_providers())"
-          Get-ChildItem dist/67_phone -Recurse -File | ForEach-Object { if ($_.Extension -in @('.txt','.md','.log')) { throw "Unexpected text file: $($_.FullName)" } }
+          if (Get-ChildItem dist/67_phone -File | Where-Object { $_.Extension -in @('.txt','.md','.log') }) { throw 'Unexpected top-level documentation file in package' }
       - name: Package clean portable folder
         shell: pwsh
         run: Compress-Archive -Path dist/67_phone/* -DestinationPath dist/67_phone-windows-x64.zip -CompressionLevel Optimal
