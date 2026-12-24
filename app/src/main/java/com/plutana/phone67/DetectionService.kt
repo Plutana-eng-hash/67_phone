@@ -67,6 +67,11 @@ class DetectionService : Service() {
     private var inputBuffer: ByteBuffer? = null
     private val sourceXMap = IntArray(INPUT_SIZE)
     private val sourceYMap = IntArray(INPUT_SIZE)
+    private var mapSourceWidth = -1
+    private var mapSourceHeight = -1
+    private var mapScaledWidth = -1
+    private var mapScaledHeight = -1
+    private var mapScale = Float.NaN
     private val zeroInput = ByteArray(INPUT_SIZE * INPUT_SIZE * 3)
     private var modelInputWidth = INPUT_SIZE
     private var modelInputHeight = INPUT_SIZE
@@ -733,9 +738,18 @@ class DetectionService : Service() {
         val input = inputBuffer ?: ByteBuffer.allocateDirect(inputWidth * inputHeight * 3)
             .order(ByteOrder.nativeOrder()).also { inputBuffer = it }
         val preprocessStarted = SystemClock.elapsedRealtime()
-        // Reuse sampling maps and write RGB sequentially to reduce per-pixel math and buffer calls.
-        for (x in 0 until scaledWidth) sourceXMap[x] = (x / scale).toInt().coerceIn(0, srcWidth - 1)
-        for (y in 0 until scaledHeight) sourceYMap[y] = (y / scale).toInt().coerceIn(0, srcHeight - 1)
+        // Rebuild source-coordinate maps only when capture resolution or resize geometry changes.
+        // This removes 512 divisions and map writes from every steady-state frame.
+        if (mapSourceWidth != srcWidth || mapSourceHeight != srcHeight ||
+            mapScaledWidth != scaledWidth || mapScaledHeight != scaledHeight || mapScale != scale) {
+            for (x in 0 until scaledWidth) sourceXMap[x] = (x / scale).toInt().coerceIn(0, srcWidth - 1)
+            for (y in 0 until scaledHeight) sourceYMap[y] = (y / scale).toInt().coerceIn(0, srcHeight - 1)
+            mapSourceWidth = srcWidth
+            mapSourceHeight = srcHeight
+            mapScaledWidth = scaledWidth
+            mapScaledHeight = scaledHeight
+            mapScale = scale
+        }
         input.clear()
         input.put(zeroInput)
         val base = buffer.position()
