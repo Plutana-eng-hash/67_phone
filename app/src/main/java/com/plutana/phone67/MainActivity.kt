@@ -780,45 +780,89 @@ class MainActivity : Activity() {
     private fun importModel(uri: Uri) {
         try {
             val name = displayName(uri)
-            val extension = name.substringAfterLast('.', "").lowercase()
-            if (extension !in setOf("tflite", "pt", "pth")) {
-                modelStatus.text = "Supported imports: .tflite, .pt, and .pth."
+            val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (extension == "zip") {
+                val imported = ModelBundleImporter.import(this, uri, name)
+                val manifest = imported.manifest
+                val moduleName = manifest.optString("name", imported.directory.name)
+                val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
+                    .putString("selected_name", moduleName)
+                when (imported.adapter) {
+                    "movenet_tflite" -> prefs.putString("selected_tflite", imported.modelFile.absolutePath)
+                        .putString("selected_detector", "pose")
+                    "yolo_tflite" -> prefs.putString("selected_yolo_tflite", imported.modelFile.absolutePath)
+                        .putString("selected_detector", "yolo")
+                    else -> Unit
+                }
+                prefs.apply()
+                refreshModelStatus()
+                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                val ready = imported.adapter != "none"
+                showStatus(
+                    if (ready) "Module bundle imported" else "Module bundle saved",
+                    "$moduleName · ${manifest.optString("task", "model module")} · ${manifest.optString("format", imported.modelFile.extension)}. " +
+                        if (ready) "Its declared ${imported.adapter} adapter is available; detection will validate the model before using it."
+                        else "All module files and metadata were installed together. This module needs an Android runtime adapter before activation."
+                )
+                return
+            }
+            val accepted = setOf("tflite", "onnx", "pt", "pth", "safetensors", "pte", "task", "pb", "param", "bin", "mlmodel", "mlpackage", "torchscript")
+            if (extension !in accepted) {
+                modelStatus.text = "Unsupported file type: .$extension. Import a model file or a 67_phone module .zip bundle."
                 return
             }
             val dir = File(filesDir, "models").apply { if (!exists() && !mkdirs()) error("Cannot create model storage") }
             val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val target = File(dir, safeName)
+            val temp = File(dir, "$safeName.importing")
             var copied = 0L
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        copied += count
-                        if (copied > 500L * 1024L * 1024L) error("Model exceeds the 500 MB import limit")
-                        output.write(buffer, 0, count)
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(temp).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            if (copied > 500L * 1024L * 1024L) error("Model exceeds the 500 MB import limit")
+                            output.write(buffer, 0, count)
+                        }
                     }
-                }
-            } ?: throw IllegalStateException("Could not read selected file")
-            if (copied == 0L) {
-                target.delete()
-                error("The selected model file is empty")
+                } ?: throw IllegalStateException("Could not read selected file")
+                if (copied == 0L) error("The selected model file is empty")
+                if (target.exists() && !target.delete()) error("Could not replace the previous model file")
+                if (!temp.renameTo(target)) error("Could not finish importing the model")
+            } catch (e: Exception) {
+                temp.delete()
+                throw e
             }
             val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
-                .putString("selected_name", safeName)
-            if (extension == "tflite") prefs.putString("selected_tflite", target.absolutePath)
-            else prefs.remove("selected_tflite")
+                .putString("last_imported_name", safeName)
+                .putString("last_imported_path", target.absolutePath)
+            if (extension == "tflite") {
+                prefs.putString("selected_name", safeName)
+                    .putString("selected_tflite", target.absolutePath)
+                    .putString("selected_detector", "pose")
+            }
             prefs.apply()
             refreshModelStatus()
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-            when (extension) {
-                "pt" -> showStatus("PyTorch file imported", "Saved locally only; this file is not running in the TFLite engine. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
-                "pth" -> showStatus("PyTorch weights imported", "Saved locally only; this file is not running. For your Enemy class, open Module Center and install PHI AI V3 · Enemy Detector (TFLite), then restart detection.")
-                else -> showStatus("Model selected", "The model will be validated when detection starts.")
+            val detail = when (extension) {
+                "tflite" -> "The built-in pose adapter will inspect input/output tensor contracts before activation. YOLO TFLite files should be imported as a module ZIP with android_adapter=yolo_tflite."
+                "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
+                "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
+                "onnx" -> "ONNX model saved. ONNX Runtime is a separate runtime and a task-specific adapter is still required before live detection."
+                "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
+                "pte" -> "ExecuTorch program saved. It needs the matching ExecuTorch Android runtime and input/output adapter."
+                "safetensors" -> "SafeTensors weights saved. They are weights, not a complete model; architecture/config is required for conversion."
+                "param", "bin" -> "NCNN files are paired. Import both files together in a module ZIP bundle; importing only one is not enough."
+                "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
+                else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
+            showStatus("Model file imported", "$safeName · ${copied / 1024} KB. $detail")
         } catch (e: Exception) {
             modelStatus.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
+            showStatus("Model import failed", e.message ?: e.javaClass.simpleName)
         }
     }
 
