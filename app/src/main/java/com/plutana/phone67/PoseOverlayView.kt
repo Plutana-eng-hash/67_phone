@@ -62,6 +62,10 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var moduleLoaded = false
 
     private val density = context.resources.displayMetrics.density
+    private val meshFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(32, 183, 112, 255)
+        style = Paint.Style.FILL
+    }
     private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(150, 183, 112, 255)
         style = Paint.Style.STROKE
@@ -388,7 +392,7 @@ class PoseOverlayView(context: Context) : View(context) {
             }
 
             if (showConfidence && hasModelBox && pose.confidence >= stylePrefs.getInt("prediction_confidence_percent", 25).coerceIn(10, 95) / 100f) {
-                val confidenceLabel = "${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
+                val confidenceLabel = "${moduleLabel.uppercase()}  ${(pose.confidence * 100f).toInt().coerceIn(0, 100)}%"
                 canvas.drawText(confidenceLabel, (pose.boxLeft * w).coerceIn(2f, w - 2f),
                     ((pose.boxTop * h) - 7f * density).coerceAtLeast(14f * density), textPaint)
             }
@@ -447,8 +451,10 @@ class PoseOverlayView(context: Context) : View(context) {
                     triangle(7, 9, 8); triangle(8, 10, 9)
                     triangle(11, 13, 12); triangle(13, 14, 12)
                     triangle(13, 15, 14); triangle(14, 16, 15)
-                    meshPaint.color = Color.argb(215, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                    meshFillPaint.color = Color.argb(42, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                    meshPaint.color = Color.argb(230, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
                     meshPaint.strokeWidth = maxOf(1.4f * density, linePaint.strokeWidth * 1.15f)
+                    canvas.drawPath(meshPath, meshFillPaint)
                     canvas.drawPath(meshPath, meshPaint)
                 }
                 // Thin light bones with a subtle dark edge remain visible over bright game scenes.
