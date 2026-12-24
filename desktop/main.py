@@ -1,5 +1,5 @@
 from __future__ import annotations
-import ctypes,json,os,queue,shutil,threading,time,zipfile
+import ctypes,json,os,queue,shutil,threading,time,zipfile,sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog,messagebox,ttk
@@ -7,7 +7,7 @@ import mss,numpy as np
 from PIL import Image
 import onnxruntime as ort
 
-ROOT=Path(__file__).resolve().parent.parent
+ROOT=Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parent.parent
 MODELS=ROOT/"models"/"installed"; MODULES=ROOT/"modules"
 MODELS.mkdir(parents=True,exist_ok=True); MODULES.mkdir(parents=True,exist_ok=True)
 
