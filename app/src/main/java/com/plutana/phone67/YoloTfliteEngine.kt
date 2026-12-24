@@ -23,7 +23,7 @@ data class YoloBox(val left: Float, val top: Float, val right: Float, val bottom
  * The original .pt checkpoint must first be exported with the companion workflow.
  */
 class YoloTfliteEngine(modelFile: File) : Closeable {
-    private val interpreter: Interpreter
+    private var interpreter: Interpreter
     private var gpuDelegate: GpuDelegate? = null
     private val inputWidth: Int
     private val inputHeight: Int
@@ -90,6 +90,56 @@ class YoloTfliteEngine(modelFile: File) : Closeable {
             sourceXMap = IntArray(inputWidth)
             sourceYMap = IntArray(inputHeight)
             outputBuffer = ByteBuffer.allocateDirect(featureCount * candidateCount * 4).order(ByteOrder.nativeOrder())
+            if (selectedDelegate != null) {
+                var cpuCandidate: Interpreter? = null
+                try {
+                    val threads = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
+                    cpuCandidate = Interpreter(modelFile, Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true))
+                    require(cpuCandidate.getInputTensor(0).shape().contentEquals(input.shape())) {
+                        "YOLO CPU/GPU input tensor shapes differ"
+                    }
+                    require(cpuCandidate.getOutputTensor(0).shape().contentEquals(outputShape)) {
+                        "YOLO CPU/GPU output tensor shapes differ"
+                    }
+                    fun benchmark(candidate: Interpreter): Double {
+                        inputBuffer.clear()
+                        inputBuffer.put(zeroInput)
+                        inputBuffer.rewind()
+                        repeat(3) {
+                            outputBuffer.clear()
+                            candidate.run(inputBuffer, outputBuffer)
+                            inputBuffer.rewind()
+                        }
+                        val samples = DoubleArray(7)
+                        for (i in samples.indices) {
+                            inputBuffer.rewind()
+                            outputBuffer.clear()
+                            val before = android.os.SystemClock.elapsedRealtimeNanos()
+                            candidate.run(inputBuffer, outputBuffer)
+                            samples[i] = (android.os.SystemClock.elapsedRealtimeNanos() - before) / 1_000_000.0
+                        }
+                        samples.sort()
+                        return samples[samples.size / 2]
+                    }
+                    val gpuMs = benchmark(interpreter)
+                    val cpuMs = benchmark(cpuCandidate)
+                    android.util.Log.i("67_phone", "YOLO warmed median benchmark: GPU=${"%.2f".format(java.util.Locale.US, gpuMs)}ms, XNNPACK CPU(${threads} threads)=${"%.2f".format(java.util.Locale.US, cpuMs)}ms")
+                    if (cpuMs < gpuMs * .95) {
+                        interpreter.close()
+                        try { gpuDelegate?.close() } catch (_: Exception) {}
+                        gpuDelegate = null
+                        interpreter = cpuCandidate
+                        cpuCandidate = null
+                        android.util.Log.i("67_phone", "YOLO backend selected: XNNPACK CPU (measured faster)")
+                    } else {
+                        android.util.Log.i("67_phone", "YOLO backend selected: GPU (measured fastest)")
+                    }
+                } catch (benchmarkError: Exception) {
+                    android.util.Log.w("67_phone", "YOLO backend benchmark failed; retaining validated GPU", benchmarkError)
+                } finally {
+                    try { cpuCandidate?.close() } catch (_: Exception) {}
+                }
+            }
             android.util.Log.i("67_phone", "YOLO TFLite ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "channels-first" else "channels-last"}")
         } catch (e: Exception) {
             interpreter.close()
