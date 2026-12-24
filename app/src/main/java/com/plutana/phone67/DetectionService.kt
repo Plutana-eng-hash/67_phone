@@ -468,7 +468,7 @@ class DetectionService : Service() {
         wm.addView(overlay, params)
 
         // Floating MOUSE control. Holding it enables aim guidance only; it never injects touchscreen gestures.
-        val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 92)
+        val savedSize = pointPrefs.getInt("hold_size_dp", 64).coerceIn(48, 160)
         holdControl = TextView(this).apply {
             text = "MOUSE"
             gravity = Gravity.CENTER
@@ -574,7 +574,7 @@ class DetectionService : Service() {
             gravity = Gravity.TOP or Gravity.END
             x = pointPrefs.getInt("hold_x", dp(14)).coerceAtLeast(0)
             y = pointPrefs.getInt("hold_y", dp(128)).coerceAtLeast(0)
-            alpha = pointPrefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+            alpha = pointPrefs.getInt("hold_opacity", 78).coerceIn(0, 100) / 100f
         }
         holdControlParams = buttonParams
         holdControl?.let { wm.addView(it, buttonParams) }
@@ -661,13 +661,13 @@ class DetectionService : Service() {
         }
         overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null)
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
-        val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 92))
+        val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 160))
         holdControlParams?.let { lp ->
             if (lp.width != size || lp.height != size) {
                 lp.width = size
                 lp.height = size
             }
-            lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(35, 100) / 100f
+            lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(0, 100) / 100f
             val colors = intArrayOf(Color.rgb(80, 80, 80), Color.rgb(104, 104, 104), Color.rgb(114, 114, 114), Color.rgb(57, 57, 57))
             val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
             (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
