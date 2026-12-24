@@ -6,6 +6,7 @@ on:
       model_kind:
         description: "Input model/checkpoint format"
         required: true
+        default: ultralytics-yolo-pt
         type: choice
         options:
           - ultralytics-yolo-pt
@@ -20,11 +21,12 @@ on:
       model_url:
         description: "Direct HTTPS URL (NCNN uses a ZIP containing .param and .bin)"
         required: true
+        default: "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt"
         type: string
       module_name:
         description: "Display name for the module"
         required: true
-        default: "Imported AI module"
+        default: "YOLO11n COCO detector"
         type: string
 
 permissions:
