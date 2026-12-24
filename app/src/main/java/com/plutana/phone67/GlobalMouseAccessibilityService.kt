@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.os.Build
+import android.content.SharedPreferences
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -16,20 +17,39 @@ import android.view.accessibility.AccessibilityEvent
  */
 class GlobalMouseAccessibilityService : AccessibilityService() {
 
+    private val capturePrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "global_rmb_capture") applyMouseCaptureMode()
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         if (Build.VERSION.SDK_INT < 34) {
             DebugLog.warn("Global mouse detection unavailable: Android 14 (API 34) or newer is required")
             return
         }
+        getSharedPreferences("screen_points", MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(capturePrefsListener)
+        applyMouseCaptureMode()
+    }
 
+    private fun applyMouseCaptureMode() {
+        if (Build.VERSION.SDK_INT < 34) return
+        val enabled = getSharedPreferences("screen_points", MODE_PRIVATE)
+            .getBoolean("global_rmb_capture", false)
         runCatching {
             val info = serviceInfo
-            info.setMotionEventSources(InputDevice.SOURCE_MOUSE)
+            // Android routes requested SOURCE_MOUSE events to this service instead of the
+            // foreground app. Keep this off by default so games retain normal mouse input.
+            info.setMotionEventSources(if (enabled) InputDevice.SOURCE_MOUSE else 0)
             serviceInfo = info
-            DebugLog.warn("Global RMB detection enabled. Android routes SOURCE_MOUSE events to 67_phone; foreground apps may not receive mouse events.")
+            if (enabled) {
+                DebugLog.warn("GLOBAL RMB CAPTURE ON: Android routes physical mouse events to 67_phone; foreground apps will not receive them.")
+            } else {
+                setAimHeld(false, "global capture disabled; normal mouse input restored")
+                DebugLog.info("Global RMB capture OFF; physical mouse input remains with foreground apps.")
+            }
         }.onFailure {
-            DebugLog.error("Could not request global mouse events", it)
+            DebugLog.error("Could not update global mouse capture mode", it)
         }
     }
 
@@ -78,5 +98,12 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         setAimHeld(false, "accessibility service disconnected")
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        getSharedPreferences("screen_points", MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(capturePrefsListener)
+        setAimHeld(false, "accessibility service destroyed")
+        super.onDestroy()
     }
 }
