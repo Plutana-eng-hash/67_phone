@@ -278,33 +278,50 @@ class MainActivity : Activity() {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
                 setOnTouchListener { view, event ->
                     val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+                    val mouseSource = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            if (!event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
-                                event.buttonState and MotionEvent.BUTTON_SECONDARY == 0) return@setOnTouchListener false
+                            val fingerPress = event.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
+                            val mousePress = mouseSource && (
+                                event.buttonState and MotionEvent.BUTTON_PRIMARY != 0 ||
+                                event.buttonState and MotionEvent.BUTTON_SECONDARY != 0
+                            )
+                            if (!fingerPress && !mousePress) return@setOnTouchListener false
+                            if (!prefs.getBoolean("mouse_hold_enabled", true)) {
+                                DebugLog.warn("AIM button press ignored: MOUSE HOLD is disabled")
+                                return@setOnTouchListener false
+                            }
                             prefs.edit().putBoolean("mouse_assist_active", true).apply()
                             view.isPressed = true
-                            showStatus("Mouse aim guidance active", "The detected target is shown as a visual guide. No touchscreen gesture is injected.")
+                            view.alpha = 0.78f
+                            DebugLog.info("AIM page button DOWN; source=${event.source}, pointer=${event.pointerId}")
+                            showStatus("Mouse aim guidance active", "Button held. The detected target is shown as a visual guide.")
                             true
                         }
                         MotionEvent.ACTION_BUTTON_PRESS -> {
-                            if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
+                            if (mouseSource && event.actionButton == MotionEvent.BUTTON_SECONDARY &&
                                 prefs.getBoolean("mouse_hold_enabled", true)) {
                                 prefs.edit().putBoolean("mouse_assist_active", true).apply()
                                 view.isPressed = true
+                                view.alpha = 0.78f
+                                DebugLog.info("AIM page RMB pressed")
                             }
                             true
                         }
                         MotionEvent.ACTION_BUTTON_RELEASE -> {
-                            if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
+                            if (mouseSource && event.actionButton == MotionEvent.BUTTON_SECONDARY) {
                                 prefs.edit().putBoolean("mouse_assist_active", false).apply()
                                 view.isPressed = false
+                                view.alpha = 1f
+                                DebugLog.info("AIM page RMB released")
                             }
                             true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             prefs.edit().putBoolean("mouse_assist_active", false).apply()
                             view.isPressed = false
+                            view.alpha = 1f
+                            DebugLog.info("AIM page button UP/CANCEL")
                             true
                         }
                         else -> true
