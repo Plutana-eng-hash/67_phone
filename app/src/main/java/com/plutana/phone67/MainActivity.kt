@@ -399,8 +399,8 @@ class MainActivity : Activity() {
                 setPadding(0, dp(14), 0, dp(5))
             })
             val styleRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            styleRow.addView(createCycleSetting("SIZE", "hold_size_dp", intArrayOf(52, 60, 68, 76, 84, 92), arrayOf("52 dp", "60 dp", "68 dp", "76 dp", "84 dp", "92 dp")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
-            styleRow.addView(createCycleSetting("OPACITY", "hold_opacity", intArrayOf(45, 60, 72, 84, 96), arrayOf("45%", "60%", "72%", "84%", "96%")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
+            styleRow.addView(createNumberSetting("SIZE", "hold_size_dp", 48, 160, 64, " dp"), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            styleRow.addView(createNumberSetting("OPACITY", "hold_opacity", 0, 100, 78, "%"), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
             styleRow.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
             addView(styleRow)
             addView(TextView(this@MainActivity).apply { text="DRAW CUSTOMIZATION"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(225,225,225)); setPadding(0,dp(14),0,dp(5)) })
@@ -546,6 +546,54 @@ class MainActivity : Activity() {
                 render(this)
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
                 DebugLog.info("Overlay setting $key changed to ${prefs.getBoolean(key, defaultValue)}")
+            }
+        }
+    }
+
+    private fun createNumberSetting(label: String, key: String, min: Int, max: Int, defaultValue: Int, suffix: String): TextView {
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        fun render(view: TextView) {
+            val value = prefs.getInt(key, defaultValue).coerceIn(min, max)
+            view.text = "$label\n$value$suffix"
+        }
+        return TextView(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 10f
+            letterSpacing = .02f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(225, 225, 225))
+            background = rounded(Color.rgb(35, 35, 35), dp(12))
+            render(this)
+            setOnClickListener {
+                val picker = android.widget.NumberPicker(this@MainActivity).apply {
+                    minValue = min
+                    maxValue = max
+                    value = prefs.getInt(key, defaultValue).coerceIn(min, max)
+                    wrapSelectorWheel = false
+                    descendantFocusability = android.widget.NumberPicker.FOCUS_AFTER_DESCENDANTS
+                }
+                val panel = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(22), dp(8), dp(22), dp(4))
+                    addView(TextView(this@MainActivity).apply {
+                        text = "Choose $label ($min$suffix – $max$suffix)"
+                        textSize = 12f
+                        setTextColor(Color.rgb(165, 165, 165))
+                        gravity = Gravity.CENTER
+                    })
+                    addView(picker, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(150)))
+                }
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle(label)
+                    .setView(panel)
+                    .setPositiveButton("Apply") { _, _ ->
+                        prefs.edit().putInt(key, picker.value).apply()
+                        render(this)
+                        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
         }
     }
