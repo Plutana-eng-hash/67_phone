@@ -40,6 +40,22 @@ object DebugLog {
         if (!file.exists()) "No diagnostic entries yet." else runCatching { file.readText() }.getOrElse { "Could not read diagnostic log: ${it.message}" }
     }
 
+    fun readErrors(): String {
+        val lines = read().lines()
+        val report = ArrayList<String>()
+        var includeContinuation = false
+        for (line in lines) {
+            if (line.matches(Regex("^\\[\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\].*"))) {
+                includeContinuation = line.contains(": WARN:") || line.contains(": ERROR:")
+                if (includeContinuation) report.add(line)
+            } else if (includeContinuation && line.isNotBlank()) {
+                report.add(line)
+            }
+        }
+        if (report.isEmpty()) return "No warnings or errors recorded. If the problem is still happening, reproduce it, then tap REFRESH ERRORS."
+        return report.joinToString("\\n").takeLast(14000)
+    }
+
     fun clear() = synchronized(lock) { logFile()?.delete() }
 
     private fun record(level: String, message: String) {
