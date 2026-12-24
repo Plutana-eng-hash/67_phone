@@ -854,8 +854,9 @@ class ModuleManagerActivity : Activity() {
             .putString("selected_tflite", file.absolutePath)
             .putString("selected_detector", "pose")
             .apply()
+        DebugLog.info("MODULE SELECTED_LOCAL_POSE: name=${file.name} path=${file.absolutePath} exists=${file.isFile} bytes=${file.length()}")
         sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-        android.widget.Toast.makeText(this, "Pose detector selected; applying to active detection.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Selected local pose model: ${file.name}. Applying it now.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun activateYolo(file: File) {
@@ -864,8 +865,9 @@ class ModuleManagerActivity : Activity() {
             .putString("selected_name", file.name)
             .putString("selected_detector", "yolo")
             .apply()
+        DebugLog.info("MODULE SELECTED_LOCAL_YOLO: name=${file.name} path=${file.absolutePath} exists=${file.isFile} bytes=${file.length()}")
         sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-        android.widget.Toast.makeText(this, "Enemy detector selected; applying to active detection.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Selected local YOLO model: ${file.name}. Applying it now.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun confirmDelete(file: File) {
@@ -928,6 +930,7 @@ class ModuleManagerActivity : Activity() {
         try {
             val imported = ModelBundleImporter.import(this, data.data!!, displayName(data.data!!))
             val name = imported.manifest.optString("name", imported.directory.name)
+            DebugLog.info("MODULE BUNDLE_IMPORTED: name=$name adapter=${imported.adapter} model=${imported.modelFile.absolutePath} exists=${imported.modelFile.isFile} bytes=${imported.modelFile.length()}")
             val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
             when (imported.adapter) {
                 "movenet_tflite" -> prefs.putString("selected_name", name).putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
@@ -939,6 +942,7 @@ class ModuleManagerActivity : Activity() {
             renderList()
             android.widget.Toast.makeText(this, if (imported.adapter == "none") "$name installed; runtime adapter required." else "$name imported; checking its Android adapter.", android.widget.Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
+            DebugLog.error("MODULE BUNDLE_IMPORT_FAILED", e)
             AlertDialog.Builder(this).setTitle("Module import failed").setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show()
         }
     }
