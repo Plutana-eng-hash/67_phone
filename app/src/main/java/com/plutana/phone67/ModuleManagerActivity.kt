@@ -748,7 +748,7 @@ class ModuleManagerActivity : Activity() {
         parent.addView(action(if (expanded) "HIDE MODULE OVERLAY SETTINGS  −" else "CUSTOMIZE THIS MODULE  +", false) {
             if (expandedOverlayIds.contains(module.id)) expandedOverlayIds.remove(module.id) else expandedOverlayIds.add(module.id)
             renderList()
-        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         if (!expanded) return
         parent.addView(label(if (isEnemy) "ENEMY ANNOTATIONS · These settings apply when this YOLO detector is active." else "POSE ANNOTATIONS · These settings apply when MoveNet is active.").apply {
             textSize = 10f
@@ -791,12 +791,12 @@ class ModuleManagerActivity : Activity() {
                         renderList()
                     }
                 }
-                row.addView(control, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                row.addView(control, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                     if (index == 0) rightMargin = dp(5) else leftMargin = dp(5)
                 })
             }
-            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(44), 1f))
-            parent.addView(row, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(48), 1f))
+            parent.addView(row, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
         }
     }
 
