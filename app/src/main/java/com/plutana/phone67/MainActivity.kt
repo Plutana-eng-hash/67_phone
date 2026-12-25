@@ -726,10 +726,18 @@ class MainActivity : Activity() {
         val genericStatus = when {
             genericPath.isNullOrBlank() -> null
             genericFile?.isFile == true && genericFile.length() > 0L ->
-                "Selected graph API: ${genericFile.name} · ${genericFile.extension.uppercase(Locale.ROOT)} · inspect/run through ONNX tensor API"
+                "Selected graph API: ${genericFile.name} · ${genericFile.extension.uppercase(Locale.ROOT)} · inspect/run through ONNX Runtime tensor API"
             else -> "SELECTED GRAPH FILE MISSING: $genericPath"
         }
-        modelStatus.text = listOfNotNull(poseStatus, targetStatus, genericStatus).joinToString("\n")
+        val execPath = prefs.getString("selected_executorch_model_path", null)
+        val execFile = execPath?.let { File(it) }
+        val execStatus = when {
+            execPath.isNullOrBlank() -> null
+            execFile?.isFile == true && execFile.length() > 0L ->
+                "Selected graph API: ${execFile.name} · PTE · ExecuTorch runtime; task adapter required for overlay"
+            else -> "SELECTED EXECUTORCH FILE MISSING: $execPath"
+        }
+        modelStatus.text = listOfNotNull(poseStatus, targetStatus, genericStatus, execStatus).joinToString("\n")
     }
 
     private fun displayName(uri: Uri): String {
@@ -759,6 +767,7 @@ class MainActivity : Activity() {
                         .putString("selected_detector", "yolo")
                     "onnx_generic", "ort_generic" -> prefs.putString("selected_generic_model_path", imported.modelFile.absolutePath)
                         .putString("selected_generic_model_name", moduleName)
+                    "executorch_generic", "executorch_pte" -> prefs.putString("last_imported_module", moduleName)
                     else -> prefs.putString("last_imported_module", moduleName)
                 }
                 prefs.apply()
@@ -766,12 +775,14 @@ class MainActivity : Activity() {
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
                 val readyForOverlay = imported.adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx")
                 val genericGraph = imported.adapter in setOf("onnx_generic", "ort_generic")
+                val execGraph = imported.adapter in setOf("executorch_generic", "executorch_pte")
                 showStatus(
-                    if (readyForOverlay) "Module bundle imported" else if (genericGraph) "Graph module imported" else "Module bundle saved",
+                    if (readyForOverlay) "Module bundle imported" else if (genericGraph || execGraph) "Graph module imported" else "Module bundle saved",
                     "$moduleName · ${manifest.optString("task", "model module")} · ${manifest.optString("format", imported.modelFile.extension)}. " +
                         when {
                             readyForOverlay -> "Its declared ${imported.adapter} adapter is available; detection will validate the model before using it."
                             genericGraph -> "Direct ONNX Runtime graph access is available. Inspect its tensor contracts and use the generic tensor API; an overlay task adapter is still required."
+                            execGraph -> "The bundled ExecuTorch runtime can load and select this .pte graph from Module Center. A task adapter is still required for live overlay detection."
                             else -> "All module files and metadata were installed together. This module needs its matching Android runtime adapter before activation."
                         }
                 )
@@ -826,10 +837,9 @@ class MainActivity : Activity() {
                 }
             }
             if (extension == "onnx") {
-                prefs.putString("selected_name", safeName)
-                    .putString("selected_yolo_tflite", target.absolutePath)
-                    .putString("selected_detector", "yolo")
-                DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=onnx_yolo path=${target.absolutePath}; validating image and detection tensor contracts")
+                prefs.putString("selected_generic_model_path", target.absolutePath)
+                    .putString("selected_generic_model_name", safeName)
+                DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=onnx_generic path=${target.absolutePath}; task adapter not assumed from extension")
             } else if (extension == "ort") {
                 prefs.putString("selected_generic_model_path", target.absolutePath)
                     .putString("selected_generic_model_name", safeName)
@@ -842,10 +852,10 @@ class MainActivity : Activity() {
                 "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
                 "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
                 "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
-                "onnx" -> "Selected for direct ONNX Runtime detection. The app validates the image input and YOLO detection output; use Installed → INSPECT to examine all graph tensors."
+                "onnx" -> "Saved to the generic ONNX Runtime graph library without assuming it is YOLO. Open Module Center → Installed → INSPECT; use TRY YOLO only if it passes the YOLO tensor contract."
                 "ort" -> "Selected for the generic ONNX Runtime graph API. Use Installed → INSPECT to view inputs/outputs; a task adapter is required to connect it to the live overlay."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
-                "pte" -> "ExecuTorch program saved. It needs the matching ExecuTorch Android runtime and input/output adapter."
+                "pte" -> "ExecuTorch program saved. The bundled runtime can validate and select it in Module Center; a task-specific input/output adapter is still needed for live overlay detection."
                 "safetensors" -> "SafeTensors weights saved. They are weights, not a complete model; architecture/config is required for conversion."
                 "param", "bin" -> "NCNN files are paired. Import both files together in a module ZIP bundle; importing only one is not enough."
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
