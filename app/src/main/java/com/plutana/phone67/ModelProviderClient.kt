@@ -65,7 +65,7 @@ object ModelProviderClient {
                 // for a bounded number of candidates rather than showing unverified entries.
                 if (files.isEmpty() && treeFallbacks < 12) {
                     treeFallbacks++
-                    val tree = request("https://huggingface.co/api/models/${pathEncode(id)}/tree/main?recursive=true&expand=true")
+                    val tree = request("https://huggingface.co/api/models/$id/tree/main?recursive=true&expand=true")
                     if (tree.first in 200..299) {
                         val entries = runCatching { JSONArray(tree.second) }.getOrNull() ?: JSONArray()
                         for (j in 0 until entries.length()) {
