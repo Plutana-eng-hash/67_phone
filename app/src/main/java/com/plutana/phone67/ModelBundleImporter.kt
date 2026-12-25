@@ -93,7 +93,7 @@ object ModelBundleImporter {
             if (!model.canonicalPath.startsWith(staging.canonicalPath + File.separator) ||
                 !model.isFile || model.length() == 0L) error("The model file declared by module.json is missing or empty")
             val adapter = json.optString("android_adapter", "none").lowercase(Locale.ROOT)
-            if (adapter !in setOf("none", "movenet_tflite", "yolo_tflite", "yolo_onnx", "onnx_generic", "ort_generic", "executorch_pte", "mediapipe_task")) {
+            if (adapter !in setOf("none", "movenet_tflite", "yolo_tflite", "yolo_onnx", "onnx_generic", "ort_generic")) {
                 error("Unknown Android adapter '$adapter'. This app version cannot activate it.")
             }
             if (adapter.endsWith("_tflite") && !model.name.endsWith(".tflite", true)) {
