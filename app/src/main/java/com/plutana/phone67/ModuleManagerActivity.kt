@@ -129,6 +129,7 @@ class ModuleManagerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugLog.info("MODULE_CENTER_START source=public_catalogs")
         window.statusBarColor = Color.rgb(8, 8, 8)
         window.navigationBarColor = Color.rgb(8, 8, 8)
         buildScreen()
@@ -445,10 +446,12 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun openExternal(target: String) {
+        DebugLog.info("PROVIDER_OPEN_WEBSITE url=$target")
         try {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target)))
         } catch (e: Exception) {
-            AlertDialog.Builder(this).setMessage("No browser is available to open this model source.").setPositiveButton("OK", null).show()
+            DebugLog.error("PROVIDER_OPEN_WEBSITE_FAILED url=$target", e)
+            AlertDialog.Builder(this).setMessage("Could not open this provider website. Details were written to MORE → diagnostics.").setPositiveButton("OK", null).show()
         }
     }
 
