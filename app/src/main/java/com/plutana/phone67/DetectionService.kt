@@ -106,6 +106,7 @@ class DetectionService : Service() {
     private var gpuDelegate: GpuDelegate? = null
     private var yoloEngine: YoloDetectionEngine? = null
     @Volatile private var yoloTargetMode = false
+    @Volatile private var modelInitializationError: String? = null
     @Volatile private var loadedPoseModuleName = MODEL_FILE
     @Volatile private var loadedModelSelectionKey = ""
     @Volatile private var lastMoveNetPoses: List<DetectedPose> = emptyList()
@@ -251,10 +252,10 @@ class DetectionService : Service() {
             loadedModelSelectionKey = currentModelSelectionKey()
             DebugLog.info("MODULE ACTIVE_SELECTION: pose=$loadedPoseModuleName yoloActive=$yoloTargetMode selectionKey=$loadedModelSelectionKey")
         } catch (e: Exception) {
-            DebugLog.error("Detection model initialization failed", e)
-            publishStatus("Model failed to load", e.message ?: e.javaClass.simpleName)
-            publishStatus("Detection model unavailable", "Selected module failed to initialize: ${e.message ?: e.javaClass.simpleName}. Open MORE → diagnostics for the full stack trace.")
-            stopSelf()
+            modelInitializationError = e.message ?: e.javaClass.simpleName
+            DebugLog.error("Detection model initialization failed; service will reject capture before requesting MediaProjection", e)
+            publishStatus("Model failed to load", modelInitializationError!!)
+            publishStatus("Detection model unavailable", "Selected module failed to initialize: $modelInitializationError. Fix or select a compatible model, then retry. No screen-capture token will be requested.")
         }
     }
 
@@ -372,9 +373,11 @@ class DetectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (interpreter == null) {
-            DebugLog.error("Service cannot start because model interpreter is null")
-            publishStatus("Detection model unavailable", "The selected model interpreter is unavailable. Check the model initialization error in MORE → diagnostics, then choose a supported model.")
+        val initializationFailure = modelInitializationError
+        if (initializationFailure != null || interpreter == null || (yoloTargetMode && yoloEngine == null)) {
+            val reason = initializationFailure ?: if (yoloTargetMode) "Selected YOLO engine is not initialized" else "Pose interpreter is not initialized"
+            DebugLog.error("Service cannot start because model runtime is unavailable: $reason")
+            publishStatus("Detection model unavailable", "$reason. Check MORE → diagnostics, choose a compatible model, and retry. Screen capture was not started.")
             stopSelf()
             return START_NOT_STICKY
         }
