@@ -152,7 +152,7 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
     }
 
     @Synchronized
-    fun detect(image: Image, confidenceThreshold: Float = 0.25f): List<YoloBox> {
+    override fun detect(image: Image, confidenceThreshold: Float): List<YoloBox> {
         val plane = image.planes[0]
         val source = plane.buffer
         val sourceWidth = image.width
