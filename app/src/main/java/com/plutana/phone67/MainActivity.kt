@@ -760,7 +760,7 @@ class MainActivity : Activity() {
         }
         val targetStatus = if (detector == "yolo") {
             if (yoloFile?.isFile == true && yoloFile.length() > 0L) {
-                "Selected target: ${yoloFile.name} · LOCAL YOLO FILE · ${yoloFile.length() / 1024} KB"
+                "Selected target: ${yoloFile.name} · ${if (yoloFile.extension.equals("onnx", true)) "LOCAL ONNX YOLO" else "LOCAL YOLO FILE"} · ${yoloFile.length() / 1024} KB"
             } else {
                 "SELECTED YOLO FILE MISSING: ${yoloPath ?: "no path saved"}"
             }
