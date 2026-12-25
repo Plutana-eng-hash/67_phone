@@ -369,6 +369,16 @@ class ModuleManagerActivity : Activity() {
                         download(enemyModule)
                     }
                 }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
+                featured.addView(label("MOSSYMODELS · COMMUNITY YOLO ONNX"))
+                featured.addView(label("These community pages offer ONNX and PyTorch downloads. For direct Android use, download the ONNX file from the page, then import it in INSTALLED. The app routes .onnx files to its ONNX Runtime YOLO detector; .pt/.pth checkpoints are not activated directly."))
+                listOf(
+                    "EXOAI FN · MODEL 866" to "https://mossymodels.com/model/866",
+                    "FN ZEN 1.0 · MODEL 953" to "https://mossymodels.com/model/953",
+                    "320 · MODEL 320" to "https://mossymodels.com/model/320"
+                ).forEach { (caption, url) ->
+                    featured.addView(action(caption, false) { openExternal(url) },
+                        LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+                }
                 mainContent.addView(featured)
                 val note = card()
                 note.addView(title("Compatibility"))
