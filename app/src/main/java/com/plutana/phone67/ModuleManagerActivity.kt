@@ -234,7 +234,16 @@ class ModuleManagerActivity : Activity() {
         searchPanel.addView(keywordScroll)
         searchPanel.addView(action("SEARCH / OPEN WEBSITE", true) { openSelectedSource() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
-        searchPanel.addView(label("Choose a source, enter a search, and open its results in your browser. Download there, then import the file into Installed; only compatible models can be activated."),
+        searchPanel.addView(action("OPEN FORTNITE ONNX MODELS", false) {
+            selectedSource = "MossyModels"
+            val index = (0 until sourcePicker.count).firstOrNull { sourcePicker.getItemAtPosition(it).toString() == "MossyModels" } ?: 0
+            sourcePicker.setSelection(index)
+            search.setText("Fortnite")
+            openExternal("https://mossymodels.com/game/fortnite")
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        searchPanel.addView(action("IMPORT DOWNLOADED ONNX / MODEL FILE", false) { chooseModelFile() },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        searchPanel.addView(label("Open a model site, sign in if required, and use its normal Download button. Then import the downloaded .onnx file here. Downloads protected by account or Cloudflare checks stay on the provider's official flow."),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         root.addView(searchPanel)
 
@@ -270,8 +279,14 @@ class ModuleManagerActivity : Activity() {
         val target = when (selectedSource) {
             "Hugging Face" -> if (query.isBlank()) "https://huggingface.co/models"
                 else "https://huggingface.co/models?search=$encoded&sort=downloads"
-            "MossyModels" -> if (query.isBlank()) "https://mossymodels.com/"
-                else "https://www.google.com/search?q=site%3Amossymodels.com%2Fmodel%2F+$encoded"
+            "MossyModels" -> when {
+                query.isBlank() -> "https://mossymodels.com/"
+                query.equals("fortnite", true) || query.equals("fortnite onnx", true) || query.equals("fortnite yolo", true) ->
+                    "https://mossymodels.com/game/fortnite"
+                query.matches(Regex("model\\s*#?\\s*\\d+", RegexOption.IGNORE_CASE)) ->
+                    "https://mossymodels.com/model/" + query.filter { it.isDigit() }
+                else -> "https://www.google.com/search?q=" + java.net.URLEncoder.encode("site:mossymodels.com/model $query ONNX", "UTF-8")
+            }
             "TensorFlow Hub" -> if (query.isBlank()) "https://tfhub.dev/"
                 else "https://tfhub.dev/s?module-type=image-object-detection&search=$encoded"
             // The original ONNX Model Zoo is archived; current ONNX discovery is on the official Hub collection.
@@ -411,8 +426,10 @@ class ModuleManagerActivity : Activity() {
                 }
             }
             "installed" -> {
-                mainContent.addView(action("IMPORT MODULE ZIP / PACKAGE", true) { chooseModuleBundle() },
-                    LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(9) })
+                mainContent.addView(action("IMPORT DOWNLOADED ONNX / MODEL FILE", true) { chooseModelFile() },
+                    LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(7) })
+                mainContent.addView(action("IMPORT MODULE ZIP / PACKAGE", false) { chooseModuleBundle() },
+                    LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(9) })
                 val files = installedFiles().filter { query.isBlank() || it.name.lowercase(Locale.ROOT).contains(query) }
                 summary.text = "${files.size} installed file(s) · stored privately on this phone"
                 if (files.isEmpty()) emptyState(if (query.isBlank()) "No downloaded modules yet. Open Library to discover models." else "No installed modules match your search.")
@@ -421,17 +438,10 @@ class ModuleManagerActivity : Activity() {
             "sources" -> {
                 summary.text = "MODEL PROVIDERS"
                 val sources = listOf(
-                    Triple("Built-in catalog", "Verified starter models with SHA-256 checks.", "Browse bundled catalog"),
-                    Triple("Hugging Face", "Browse and search model repositories in your browser. Download files from the official site.", "Search Hugging Face"),
-                    Triple("MossyModels", "Search the community model library in your browser. Sign in on the official site if a download requires it.", "Search MossyModels"),
-                    Triple("TensorFlow Hub", "TensorFlow and Lite model catalog.", "Open TensorFlow Hub"),
-                    Triple("ONNX Model Zoo", "Browse current ONNX models on the official Hugging Face collection; the original ONNX Zoo is archived.", "Search ONNX models"),
-                    Triple("ExecuTorch", "PyTorch edge-runtime model resources.", "Open ExecuTorch"),
-                    Triple("OpenMMLab", "Computer-vision model projects and checkpoints.", "Open OpenMMLab"),
-                    Triple("Roboflow Universe", "Community datasets and model projects. Check class labels and license before importing.", "Search Roboflow Universe"),
-                    Triple("GitHub", "Search open-source implementations, model adapters, and Android examples.", "Search GitHub"),
-                    Triple("Kaggle", "Browse datasets and model artifacts for experiments and validation.", "Search Kaggle"),
-                    Triple("Ultralytics", "YOLO model documentation and export references. Verify tensor layout and class labels before use.", "Search Ultralytics")
+                    Triple("MossyModels", "Game-focused ONNX and YOLO model library. Browse Fortnite and other games, then download through the site's normal account and verification flow.", "Browse MossyModels"),
+                    Triple("Hugging Face", "Community model repositories. Search ONNX object-detection exports and download the original .onnx artifact.", "Search Hugging Face"),
+                    Triple("Roboflow Universe", "Community computer-vision projects and datasets. Check model labels, input size, and license before importing.", "Search Roboflow Universe"),
+                    Triple("GitHub", "Find model releases and ONNX artifacts from their original project repositories.", "Search GitHub")
                 )
                 sources.forEach { (name, description, buttonText) ->
                     val c = card()
@@ -1016,9 +1026,75 @@ class ModuleManagerActivity : Activity() {
         startActivityForResult(intent, 904)
     }
 
+    private fun chooseModelFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/onnx", "application/octet-stream", "application/x-pytorch",
+                "application/vnd.tensorflow.lite", "application/zip"
+            ))
+        }
+        startActivityForResult(intent, 905)
+    }
+
+    private fun importDownloadedModel(uri: Uri) {
+        val originalName = displayName(uri)
+        val extension = originalName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        require(extension in setOf("onnx", "ort", "pt", "pth", "tflite", "task", "zip")) {
+            "Unsupported file .$extension. Choose an ONNX (.onnx), ORT, TFLite, PyTorch, MediaPipe, or ZIP model."
+        }
+        val dir = File(filesDir, "models").apply { if (!exists() && !mkdirs()) error("Cannot create model storage") }
+        val safeBase = originalName.substringBeforeLast('.', originalName)
+            .replace(Regex("[^A-Za-z0-9._-]"), "_").take(90).ifBlank { "downloaded_model" }
+        val target = File(dir, "$safeBase.$extension")
+        val temp = File(dir, "$safeBase.$extension.importing")
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        require(total <= 500L * 1024L * 1024L) { "Model exceeds the 500 MB import limit." }
+                        output.write(buffer, 0, n)
+                    }
+                    require(total > 0L) { "The selected model file is empty." }
+                }
+            } ?: error("Could not open the selected download.")
+            if (target.exists() && !target.delete()) error("Could not replace existing model file.")
+            if (!temp.renameTo(target)) error("Could not finish installing the model file.")
+        } catch (e: Exception) {
+            temp.delete()
+            throw e
+        }
+        val prefs = getSharedPreferences("models", MODE_PRIVATE)
+        prefs.edit()
+            .putString("last_imported_module", target.name)
+            .putString("pending_conversion_path", target.absolutePath)
+            .putString("pending_conversion_name", target.name)
+            .apply()
+        DebugLog.info("MODULE_FILE_IMPORTED: name=${target.name} extension=$extension bytes=${target.length()} sha256=${sha256(target)}")
+        renderList()
+        android.widget.Toast.makeText(this, "${target.name} imported. Open Installed, inspect its tensors, then select it if its ONNX output is compatible.", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 904 || resultCode != RESULT_OK || data?.data == null) return
+        if (resultCode != RESULT_OK || data?.data == null) return
+        if (requestCode == 905) {
+            try {
+                importDownloadedModel(data.data!!)
+            } catch (e: Exception) {
+                DebugLog.error("MODULE_FILE_IMPORT_FAILED", e)
+                AlertDialog.Builder(this).setTitle("Model import failed")
+                    .setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show()
+            }
+            return
+        }
+        if (requestCode != 904) return
         try {
             val imported = ModelBundleImporter.import(this, data.data!!, displayName(data.data!!))
             val name = imported.manifest.optString("name", imported.directory.name)
