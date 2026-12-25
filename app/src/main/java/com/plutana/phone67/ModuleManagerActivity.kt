@@ -75,6 +75,9 @@ class ModuleManagerActivity : Activity() {
     private val downloadProgress = mutableMapOf<String, Int>()
     private val progressViews = mutableMapOf<String, Pair<ProgressBar, TextView>>()
     private val expandedOverlayIds = mutableSetOf<String>()
+    // Avoid rebuilding every model card on every keystroke while the user is typing.
+    private val searchRenderHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingSearchRender: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,7 +159,13 @@ class ModuleManagerActivity : Activity() {
             background = rounded(Color.rgb(28, 28, 28))
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderList() }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    pendingSearchRender?.let(searchRenderHandler::removeCallbacks)
+                    Runnable { renderList() }.also { pending ->
+                        pendingSearchRender = pending
+                        searchRenderHandler.postDelayed(pending, 140L)
+                    }
+                }
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
         }
@@ -1310,3 +1319,9 @@ class ModuleManagerActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+
+    override fun onDestroy() {
+        pendingSearchRender?.let(searchRenderHandler::removeCallbacks)
+        pendingSearchRender = null
+        super.onDestroy()
+    }
