@@ -19,6 +19,7 @@ import kotlin.math.min
 class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
+    private val sessionOptions: OrtSession.SessionOptions
     private val inputName: String
     private val inputWidth: Int
     private val inputHeight: Int
@@ -36,12 +37,16 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
 
     init {
         require(file.isFile && file.length() > 0L) { "ONNX file is missing or empty" }
-        val options = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4))
+        sessionOptions = OrtSession.SessionOptions().apply {
+            setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4))
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         }
-        session = env.createSession(file.absolutePath, options)
-        options.close()
+        session = try {
+            env.createSession(file.absolutePath, sessionOptions)
+        } catch (e: Exception) {
+            sessionOptions.close()
+            throw e
+        }
         try {
             require(session.inputNames.size == 1) {
                 "YOLO ONNX adapter requires exactly one input; found ${session.inputNames.size}"
@@ -171,5 +176,5 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
         val union = (a.right-a.left)*(a.bottom-a.top)+(b.right-b.left)*(b.bottom-b.top)-intersection
         return if (union > 0f) intersection/union else 0f
     }
-    override fun close() { session.close() }
+    override fun close() { try { session.close() } finally { sessionOptions.close() } }
 }
