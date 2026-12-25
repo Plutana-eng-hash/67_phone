@@ -876,16 +876,15 @@ class MainActivity : Activity() {
                 "onnx" -> "Saved to the generic ONNX Runtime graph library without assuming it is YOLO. Open Module Center → Installed → INSPECT; use TRY YOLO only if it passes the YOLO tensor contract."
                 "ort" -> "Selected for the generic ONNX Runtime graph API. Use Installed → INSPECT to view inputs/outputs; a task adapter is required to connect it to the live overlay."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
-                "pte" -> "ExecuTorch program saved. The bundled runtime can validate and select it in Module Center; a task-specific input/output adapter is still needed for live overlay detection."
                 "safetensors" -> "SafeTensors weights saved. They are weights, not a complete model; architecture/config is required for conversion."
                 "param", "bin" -> "NCNN files are paired. Import both files together in a module ZIP bundle; importing only one is not enough."
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
                 else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
-            val activeForOverlay = extension == "tflite" && !isExecuTorchProgram
+            val selectedAsOverlayCandidate = extension == "tflite" && !isExecuTorchProgram
             val selectedForConversion = extension in setOf("pt", "pth", "safetensors") && !isExecuTorchProgram
             val selectedGraph = isExecuTorchProgram
-            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension activeForOverlay=$activeForOverlay conversionTarget=$selectedForConversion graphSelected=$selectedGraph")
+            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension overlayCandidate=$selectedAsOverlayCandidate conversionTarget=$selectedForConversion graphSelected=$selectedGraph")
             showStatus(
                 when {
                     selectedForConversion -> "Checkpoint selected for conversion"
