@@ -139,8 +139,8 @@ class ModuleManagerActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(10), dp(13), dp(8))
-            setBackgroundColor(Color.rgb(9, 9, 9))
+            setPadding(dp(16), dp(12), dp(16), dp(10))
+            setBackgroundColor(Color.rgb(8, 7, 11))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -240,15 +240,6 @@ class ModuleManagerActivity : Activity() {
         searchPanel.addView(action("OPEN PROVIDER WEBSITE", false) { openSelectedSource() },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
         searchPanel.addView(action("PROVIDER API KEY / ACCESS", false) { configureProviderAccess() },
-            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
-        searchPanel.addView(action("OPEN FORTNITE ONNX MODELS", false) {
-            selectedSource = "MossyModels"
-            val index = (0 until sourcePicker.count).firstOrNull { sourcePicker.getItemAtPosition(it).toString() == "MossyModels" } ?: 0
-            sourcePicker.setSelection(index)
-            search.setText("Fortnite")
-            openExternal("https://mossymodels.com/game/fortnite")
-        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
-        searchPanel.addView(action("IMPORT DOWNLOADED ONNX / MODEL FILE", false) { chooseModelFile() },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
         searchPanel.addView(label("Open a model site, sign in if required, and use its normal Download button. Then import the downloaded .onnx file here. Downloads protected by account or Cloudflare checks stay on the provider's official flow."),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
@@ -466,9 +457,9 @@ class ModuleManagerActivity : Activity() {
         selectedTab = tab
         tabButtons.forEach { (key, button) ->
             val active = key == tab
-            button.alpha = if (active) 1f else .62f
-            button.background = rounded(if (active) Color.rgb(235, 235, 235) else Color.rgb(38, 38, 38))
-            button.setTextColor(if (active) Color.BLACK else Color.WHITE)
+            button.alpha = 1f
+            button.background = rounded(if (active) Color.rgb(65, 43, 88) else Color.rgb(25, 22, 30))
+            button.setTextColor(if (active) Color.rgb(236, 226, 250) else Color.rgb(155, 148, 165))
         }
         renderList()
     }
@@ -499,15 +490,6 @@ class ModuleManagerActivity : Activity() {
                     setTextColor(Color.WHITE)
                 })
                 mainContent.addView(hero)
-                val quick = card()
-                quick.addView(title("Quick actions"))
-                quick.addView(action("BROWSE MODEL LIBRARY", true) { selectTab("browse") },
-                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(9) })
-                quick.addView(action("MANAGE INSTALLED MODELS", false) { selectTab("installed") },
-                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
-                quick.addView(action("EXPLORE MODEL SOURCES", false) { selectTab("sources") },
-                    LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
-                mainContent.addView(quick)
                 val featured = card()
                 featured.addView(title("Featured models"))
                 featured.addView(label("MoveNet MultiPose Lightning · TFLite · human pose tracking"))
@@ -639,7 +621,7 @@ class ModuleManagerActivity : Activity() {
             textSize = 11f
             letterSpacing = .10f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.rgb(190, 165, 255))
+            setTextColor(Color.rgb(190, 155, 245))
         })
         section.addView(label(detail).apply {
             textSize = 11f
@@ -650,8 +632,8 @@ class ModuleManagerActivity : Activity() {
 
     private fun addModuleCard(module: Module, installed: Boolean) {
         val card = card().apply {
-            background = rounded(Color.rgb(20, 20, 23))
-            setPadding(dp(13), dp(13), dp(13), dp(13))
+            background = rounded(Color.rgb(19, 16, 24))
+            setPadding(dp(15), dp(15), dp(15), dp(15))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -681,9 +663,9 @@ class ModuleManagerActivity : Activity() {
         }
         card.addView(label(technical).apply {
             textSize = 10f
-            setTextColor(Color.rgb(185, 185, 195))
+            setTextColor(Color.rgb(176, 168, 187))
             setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = rounded(Color.rgb(29, 28, 33))
+            background = rounded(Color.rgb(27, 23, 33))
         })
         card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY TARGET · YOLO detector; pose skeletons remain available." else if (module.compatible) "COMPATIBLE RUNTIME · Model is checked again when loaded." else "NOT ACTIVATABLE YET · Requires its matching Android runtime/adapter.").apply {
             textSize = 10f
@@ -800,8 +782,8 @@ class ModuleManagerActivity : Activity() {
                     typeface = Typeface.DEFAULT_BOLD
                     minHeight = dp(48)
                     text = "${option.first} · ${if (enabled) "ON" else "OFF"}"
-                    setTextColor(if (enabled) Color.WHITE else Color.rgb(145, 145, 145))
-                    background = rounded(if (enabled) Color.rgb(49, 37, 64) else Color.rgb(27, 27, 30))
+                    setTextColor(if (enabled) Color.WHITE else Color.rgb(155, 148, 165))
+                    background = rounded(if (enabled) Color.rgb(65, 43, 88) else Color.rgb(25, 22, 30))
                     setOnClickListener {
                         val next = !prefs.getBoolean(option.second, option.third)
                         prefs.edit().putBoolean(option.second, next).apply()
@@ -851,15 +833,15 @@ class ModuleManagerActivity : Activity() {
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val base = when (module.id) {
-            "phi-ai-v3-enemy-yolo" -> Color.rgb(55, 30, 82)
-            "movenet-multipose-lightning" -> Color.rgb(28, 48, 70)
-            "mediapipe-pose-landmarker-lite" -> Color.rgb(38, 66, 60)
-            "mediapipe-pose-landmarker-full" -> Color.rgb(48, 58, 82)
-            else -> Color.rgb(53, 38, 65)
+            "phi-ai-v3-enemy-yolo" -> Color.rgb(27, 20, 36)
+            "movenet-multipose-lightning" -> Color.rgb(27, 20, 36)
+            "mediapipe-pose-landmarker-lite" -> Color.rgb(27, 20, 36)
+            "mediapipe-pose-landmarker-full" -> Color.rgb(27, 20, 36)
+            else -> Color.rgb(27, 20, 36)
         }
         paint.color = base
         canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), dp(18).toFloat(), dp(18).toFloat(), paint)
-        paint.color = Color.rgb(190, 150, 255)
+        paint.color = Color.rgb(190, 155, 245)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(3).toFloat()
         val cx = size / 2f
@@ -933,8 +915,8 @@ class ModuleManagerActivity : Activity() {
                 textSize = 13f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(210, 190, 255))
-                background = rounded(Color.rgb(48, 35, 65))
+                setTextColor(Color.rgb(224, 205, 255))
+                background = rounded(Color.rgb(57, 35, 79))
             }
             header.addView(icon, LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
         }
@@ -1383,7 +1365,7 @@ class ModuleManagerActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = rounded(Color.rgb(25, 25, 25))
+        background = rounded(Color.rgb(19, 16, 24))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
     }
 
@@ -1405,8 +1387,8 @@ class ModuleManagerActivity : Activity() {
         text = textValue
         textSize = 11f
         isAllCaps = false
-        setTextColor(if (primary) Color.BLACK else Color.WHITE)
-        background = rounded(if (primary) Color.rgb(235, 235, 235) else Color.rgb(48, 48, 48))
+        setTextColor(Color.WHITE)
+        background = rounded(if (primary) Color.rgb(111, 67, 163) else Color.rgb(27, 23, 33))
         setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> view.animate()
@@ -1432,8 +1414,8 @@ class ModuleManagerActivity : Activity() {
 
     private fun rounded(color: Int) = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = dp(13).toFloat()
-        setStroke(dp(1), Color.rgb(55, 55, 55))
+        cornerRadius = dp(11).toFloat()
+        setStroke(dp(1), Color.rgb(48, 39, 59))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
