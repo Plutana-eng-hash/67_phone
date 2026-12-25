@@ -104,7 +104,7 @@ class DetectionService : Service() {
     private var holdStartWindowY = 0
     private var interpreter: Interpreter? = null
     private var gpuDelegate: GpuDelegate? = null
-    private var yoloEngine: YoloTfliteEngine? = null
+    private var yoloEngine: YoloDetectionEngine? = null
     @Volatile private var yoloTargetMode = false
     @Volatile private var loadedPoseModuleName = MODEL_FILE
     @Volatile private var loadedModelSelectionKey = ""
@@ -241,7 +241,7 @@ class DetectionService : Service() {
                     throw java.io.FileNotFoundException("Selected local YOLO module is missing or empty: ${yoloFile.absolutePath}")
                 }
                 DebugLog.info("MODULE SELECTED_YOLO_LOAD_BEGIN: ${yoloFile.name} bytes=${yoloFile.length()}")
-                yoloEngine = worker.submit<YoloTfliteEngine> { YoloTfliteEngine(yoloFile) }.get()
+                yoloEngine = worker.submit<YoloDetectionEngine> { createYoloEngine(yoloFile) }.get()
                 yoloTargetMode = true
                 DebugLog.info("MODULE SELECTED_YOLO_ACTIVE: ${yoloFile.name} path=${yoloFile.absolutePath}")
                 publishStatus("Selected YOLO module active", yoloFile.name)
@@ -680,6 +680,15 @@ class DetectionService : Service() {
         button.invalidate()
     }
 
+    private fun createYoloEngine(file: File): YoloDetectionEngine {
+        return if (file.extension.equals("onnx", true)) {
+            DebugLog.info("MODULE ONNX_RUNTIME_LOAD_BEGIN: ${file.name} bytes=${file.length()}")
+            YoloOnnxEngine(file).also { DebugLog.info("MODULE ONNX_RUNTIME_ACTIVE: ${file.name}") }
+        } else {
+            YoloTfliteEngine(file)
+        }
+    }
+
     private fun currentModelSelectionKey(): String {
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
         return listOf(prefs.getString("selected_detector", "pose") ?: "pose", prefs.getString("selected_tflite", "") ?: "", prefs.getString("selected_yolo_tflite", "") ?: "").joinToString("|")
@@ -705,7 +714,7 @@ class DetectionService : Service() {
                 val builtinBytes = assets.open(MODEL_FILE).use { it.readBytes() }
                 var candidatePoseName = MODEL_FILE
                 val candidatePose: Interpreter
-                val candidateYolo: YoloTfliteEngine?
+                val candidateYolo: YoloDetectionEngine?
                 if (detector == "pose") {
                     candidateYolo = null
                     candidatePose = if (!posePath.isNullOrBlank()) {
@@ -739,7 +748,7 @@ class DetectionService : Service() {
                         throw java.io.FileNotFoundException("Selected local YOLO module is missing or empty: ${yoloFile.absolutePath}")
                     }
                     DebugLog.info("MODULE RELOAD_YOLO_VALIDATING: ${yoloFile.name}")
-                    candidateYolo = YoloTfliteEngine(yoloFile)
+                    candidateYolo = createYoloEngine(yoloFile)
                 } else {
                     throw IllegalStateException("Unknown selected detector '$detector'.")
                 }
