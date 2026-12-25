@@ -20,6 +20,7 @@ import kotlin.math.min
  * This is intentionally strict: arbitrary ONNX graphs are not assumed to be YOLO.
  */
 class YoloOnnxEngine(file: File) : YoloDetectionEngine {
+    private val modelName = file.name
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val sessionOptions: OrtSession.SessionOptions
@@ -277,7 +278,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 if (nowMs - lastPerformanceLogMs >= 5000L) {
                     val totalMs = preprocessMs + inferenceMs + postprocessMs
                     val estimatedFps = if (totalMs > 0.0) 1000.0 / totalMs else 0.0
-                    DebugLog.info("ONNX YOLO PERFORMANCE model=${session.toString().take(80)} backend=$backendName preprocess=${"%.2f".format(java.util.Locale.US, preprocessMs)}ms inference=${"%.2f".format(java.util.Locale.US, inferenceMs)}ms postprocess=${"%.2f".format(java.util.Locale.US, postprocessMs)}ms estimatedPipelineFPS=${"%.1f".format(java.util.Locale.US, estimatedFps)} detections=${kept.size}")
+                    DebugLog.info("ONNX YOLO PERFORMANCE model=$modelName backend=$backendName preprocess=${"%.2f".format(java.util.Locale.US, preprocessMs)}ms inference=${"%.2f".format(java.util.Locale.US, inferenceMs)}ms postprocess=${"%.2f".format(java.util.Locale.US, postprocessMs)}ms estimatedPipelineFPS=${"%.1f".format(java.util.Locale.US, estimatedFps)} detections=${kept.size}")
                     lastPerformanceLogMs = nowMs
                 }
                 return kept
