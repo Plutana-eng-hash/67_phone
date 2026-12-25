@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.view.Display
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.widget.TextView
 import android.graphics.drawable.GradientDrawable
