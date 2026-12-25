@@ -832,7 +832,7 @@ class ModuleManagerActivity : Activity() {
             isSelected && isGenericOnnx -> "SELECTED GRAPH · GENERIC ONNX RUNTIME API"
             isSelected && isExecuTorch -> "SELECTED GRAPH · EXECUTORCH RUNTIME"
             isSelected -> "ACTIVE MODEL"
-            isPendingConversion -> "SELECTED · CONVERSION / ADAPTER REQUIRED"
+            isPendingConversion -> "SELECTED CONVERSION TARGET · NOT RUNNING"
             else -> "SAVED ON THIS DEVICE"
         }).apply {
             textSize = 10f
@@ -885,12 +885,12 @@ class ModuleManagerActivity : Activity() {
             when {
                 isSelected && (isGenericOnnx || isExecuTorch) -> "✓ GRAPH SELECTED"
                 isSelected -> "✓ ACTIVE"
-                isPendingConversion -> "✓ SELECTED"
+                isPendingConversion -> "✓ CONVERSION TARGET"
                 isExecuTorch -> "VALIDATE + SELECT GRAPH"
                 canActivate -> "SELECT"
                 else -> "SELECT FOR CONVERSION"
             },
-            !isSelected
+            !isSelected && !isPendingConversion
         ) {
             if (isGenericOnnx) {
                 prefs.edit()
@@ -911,7 +911,7 @@ class ModuleManagerActivity : Activity() {
                     .putString("pending_conversion_path", modelFile.absolutePath)
                     .putString("pending_conversion_name", manifest?.optString("name")?.takeIf { it.isNotBlank() } ?: file.name)
                     .apply()
-                DebugLog.warn("MODULE SELECTED_FOR_CONVERSION: name=${file.name} format=${file.extension} path=${modelFile.absolutePath}; not active until a compatible Android adapter is installed")
+                DebugLog.info("MODULE CONVERSION_TARGET_SELECTED: name=${file.name} format=${file.extension} path=${modelFile.absolutePath}; checkpoint saved as selected conversion target, live detector unchanged")
                 android.widget.Toast.makeText(
                     this,
                     "Selected ${file.name} as the conversion target. It is saved as your choice, but cannot run until its matching Android runtime/adapter is available.",
@@ -920,7 +920,7 @@ class ModuleManagerActivity : Activity() {
                 renderList()
             }
         }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
-        row.getChildAt(0).isEnabled = !isSelected
+        row.getChildAt(0).isEnabled = !isSelected && !isPendingConversion
         if (modelFile.extension.equals("onnx", true) || modelFile.extension.equals("ort", true)) {
             row.addView(action("INSPECT", false) { inspectOnnxModel(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
