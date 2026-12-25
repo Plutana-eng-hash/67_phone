@@ -909,6 +909,10 @@ class ModuleManagerActivity : Activity() {
                 if (prefs.getString("selected_yolo_tflite", null) == bundleModelPath) {
                     prefs.edit().remove("selected_yolo_tflite").remove("selected_name").apply()
                 }
+                if (prefs.getString("pending_conversion_path", null) == bundleModelPath ||
+                    prefs.getString("pending_conversion_path", null) == file.absolutePath) {
+                    prefs.edit().remove("pending_conversion_path").remove("pending_conversion_name").apply()
+                }
                 val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
                 if (deleted) {
                     android.widget.Toast.makeText(this, "Module deleted", android.widget.Toast.LENGTH_SHORT).show()
@@ -957,6 +961,8 @@ class ModuleManagerActivity : Activity() {
                 "movenet_tflite" -> prefs.putString("selected_name", name).putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
                 "yolo_tflite" -> prefs.putString("selected_name", name).putString("selected_yolo_tflite", imported.modelFile.absolutePath).putString("selected_detector", "yolo")
                 else -> prefs.putString("last_imported_module", name)
+                    .putString("pending_conversion_path", imported.modelFile.absolutePath)
+                    .putString("pending_conversion_name", name)
             }
             prefs.apply()
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
