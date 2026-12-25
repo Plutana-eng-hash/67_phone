@@ -194,7 +194,7 @@ class DetectionService : Service() {
             val selectedPoseFile = selectedPosePath?.let { File(it) }
             val selectedYoloFile = selectedYoloPath?.let { File(it) }
             DebugLog.info("MODULE STARTUP_SELECTION: detector=$selectedDetector posePath=${selectedPosePath ?: "<built-in>"} yoloPath=${selectedYoloPath ?: "<none>"}")
-            val builtInBytes = assets.open(MODEL_FILE).use { it.readBytes() }
+            val builtInBytes = if (selectedDetector == "pose") assets.open(MODEL_FILE).use { it.readBytes() } else null
 
             // Load the selected local pose model when Pose is selected. Never silently
             // substitute MoveNet if the user's selected file is missing or incompatible.
@@ -209,34 +209,15 @@ class DetectionService : Service() {
                     loadedPoseModuleName = file.name
                     DebugLog.info("MODULE SELECTED_POSE_ACTIVE: ${file.name} path=${file.absolutePath}")
                 } else {
-                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
+                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes ?: error("Built-in pose model bytes were not loaded")) }.get()
                     loadedPoseModuleName = MODEL_FILE
                     DebugLog.info("MODULE BUILTIN_POSE_ACTIVE: no local pose module selected")
                 }
                 yoloTargetMode = false
             } else if (selectedDetector == "yolo") {
-                // YOLO has its own adapter; the pose interpreter is only a companion
-                // for skeleton display and must never masquerade as the selected target model.
-                var poseLoaded = false
-                if (!selectedPosePath.isNullOrBlank()) {
-                    val poseFile = selectedPoseFile
-                    if (poseFile != null && poseFile.isFile && poseFile.length() > 0L) {
-                        try {
-                            interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(poseFile.readBytes()) }.get()
-                            loadedPoseModuleName = poseFile.name
-                            poseLoaded = true
-                            DebugLog.info("MODULE POSE_COMPANION_ACTIVE: ${poseFile.name}")
-                        } catch (e: Exception) {
-                            DebugLog.error("MODULE POSE_COMPANION_REJECTED: ${poseFile.name}; using built-in pose only as YOLO companion", e)
-                        }
-                    } else {
-                        DebugLog.error("MODULE POSE_COMPANION_MISSING: $selectedPosePath")
-                    }
-                }
-                if (!poseLoaded) {
-                    interpreter = worker.submit<Interpreter> { createCompatibleInterpreter(builtInBytes) }.get()
-                    loadedPoseModuleName = MODEL_FILE
-                }
+                // YOLO owns an independent runtime; do not allocate an unused pose model.
+                interpreter = null
+                loadedPoseModuleName = "Not loaded (YOLO mode)"
                 val yoloFile = selectedYoloFile
                     ?: throw IllegalStateException("YOLO is selected but selected_yolo_tflite is empty. Select an installed YOLO TFLite module.")
                 if (!yoloFile.isFile || yoloFile.length() <= 0L) {
@@ -754,9 +735,9 @@ class DetectionService : Service() {
                 DebugLog.info("MODULE RELOAD_BEGIN: detector=$detector posePath=${posePath ?: "<built-in>"} yoloPath=${yoloPath ?: "<none>"}")
 
                 val oldGpuDelegate = gpuDelegate
-                val builtinBytes = assets.open(MODEL_FILE).use { it.readBytes() }
-                var candidatePoseName = MODEL_FILE
-                val candidatePose: Interpreter
+                val builtinBytes = if (detector == "pose") assets.open(MODEL_FILE).use { it.readBytes() } else null
+                var candidatePoseName = if (detector == "pose") MODEL_FILE else "Not loaded (YOLO mode)"
+                val candidatePose: Interpreter?
                 val candidateYolo: YoloDetectionEngine?
                 if (detector == "pose") {
                     candidateYolo = null
@@ -771,20 +752,8 @@ class DetectionService : Service() {
                         createCompatibleInterpreter(builtinBytes)
                     }
                 } else if (detector == "yolo") {
-                    // Keep a valid selected pose model as the companion for skeletons;
-                    // if it is incompatible, use built-in pose only as a companion.
-                    candidatePose = if (selectedPose != null && selectedPose.isFile && selectedPose.length() > 0L) {
-                        try {
-                            createCompatibleInterpreter(selectedPose.readBytes()).also { candidatePoseName = selectedPose.name }
-                        } catch (e: Exception) {
-                            DebugLog.error("MODULE POSE_COMPANION_REJECTED: ${selectedPose.name}; using built-in pose companion", e)
-                            candidatePoseName = MODEL_FILE
-                            createCompatibleInterpreter(builtinBytes)
-                        }
-                    } else {
-                        if (!posePath.isNullOrBlank()) DebugLog.error("MODULE POSE_COMPANION_MISSING: $posePath")
-                        createCompatibleInterpreter(builtinBytes)
-                    }
+                    // Independent YOLO task: no MoveNet interpreter is loaded in this mode.
+                    candidatePose = null
                     val yoloFile = selectedYolo
                         ?: throw IllegalStateException("YOLO is selected but no local YOLO module path is saved.")
                     if (!yoloFile.isFile || yoloFile.length() <= 0L) {
