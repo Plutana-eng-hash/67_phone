@@ -91,8 +91,8 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             outputType = outInfo.type
             require((outputType == ai.onnxruntime.OnnxJavaType.FLOAT ||
                 outputType == ai.onnxruntime.OnnxJavaType.FLOAT16) &&
-                outputShape.size == 3 && outputShape[0] == 1L) {
-                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=$outputType; expected FLOAT32/FLOAT16 rank-3 output"
+                outputShape.size == 3 && (outputShape[0] == 1L || outputShape[0] == -1L)) {
+                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=$outputType; expected FLOAT32/FLOAT16 rank-3 output with batch 1 or dynamic batch (-1)"
             }
             outputChannelsFirst = outputShape[1] in 5L..256L && outputShape[2] > outputShape[1]
             featureCount = (if (outputChannelsFirst) outputShape[1] else outputShape[2]).toInt()
@@ -104,7 +104,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             sourceX = IntArray(inputWidth)
             sourceY = IntArray(inputHeight)
             val postNmsRows = !outputChannelsFirst && featureCount == 6 && outputShape[1] in 1L..1000L
-            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} resolved=${inputWidth}x${inputHeight} output=${outputShape.contentToString()} layout=${if (channelsFirst) "NCHW" else "NHWC"} postNmsRows=$postNmsRows")
+            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} resolved=${inputWidth}x${inputHeight} output=${outputShape.contentToString()} type=$outputType layout=${if (outputChannelsFirst) "features-first" else "candidates-first"} postNmsRows=$postNmsRows")
         } catch (e: Exception) {
             try { session.close() } finally { sessionOptions.close() }
             throw e
