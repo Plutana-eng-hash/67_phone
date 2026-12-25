@@ -857,6 +857,12 @@ class MainActivity : Activity() {
                     DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=pose_tflite path=${target.absolutePath}; generic TFLite requires a MoveNet-compatible tensor contract")
                 }
             }
+            if (extension == "onnx") {
+                prefs.putString("selected_name", safeName)
+                    .putString("selected_yolo_tflite", target.absolutePath)
+                    .putString("selected_detector", "yolo")
+                DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=onnx_yolo path=${target.absolutePath}; validating image and detection tensor contracts")
+            }
             prefs.apply()
             refreshModelStatus()
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
@@ -864,7 +870,7 @@ class MainActivity : Activity() {
                 "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
                 "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
                 "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
-                "onnx" -> "ONNX model saved. ONNX Runtime is a separate runtime and a task-specific adapter is still required before live detection."
+                "onnx" -> "Selected for direct ONNX Runtime detection. The app validates the image input and YOLO detection output; unsupported graph layouts show their tensor details in diagnostics."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
                 "pte" -> "ExecuTorch program saved. It needs the matching ExecuTorch Android runtime and input/output adapter."
                 "safetensors" -> "SafeTensors weights saved. They are weights, not a complete model; architecture/config is required for conversion."
@@ -872,7 +878,7 @@ class MainActivity : Activity() {
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
                 else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
-            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite"}")
+            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite" || extension == "onnx"}")
             showStatus("Model file imported", "$safeName · ${copied / 1024} KB. $detail")
         } catch (e: Exception) {
             DebugLog.error("MODULE IMPORT_FAILED", e)
