@@ -95,9 +95,7 @@ class MainActivity : Activity() {
         DebugLog.info("MainActivity created")
         window.statusBarColor = Color.rgb(0, 0, 0)
         window.navigationBarColor = Color.rgb(0, 0, 0)
-        if (Build.VERSION.SDK_INT >= 23) {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        }
+        applyImmersiveNavigationBar()
 
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(6)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(7, 7, 9), Color.rgb(15, 13, 19))) }
         // Rebuilt shell: brand header, page title, scrollable page content, fixed bottom navigation.
@@ -966,8 +964,39 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Hide only Android's bottom system navigation bar while this activity is open.
+     * Android 11+ reveals it as a transient overlay when the user swipes from an edge.
+     * Older Android versions use immersive-sticky, which has the same swipe-to-reveal
+     * behavior. The status bar remains visible.
+     */
+    private fun applyImmersiveNavigationBar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            window.insetsController?.let { controller ->
+                controller.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(android.view.WindowInsets.Type.navigationBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveNavigationBar()
+    }
+
     override fun onResume() {
         super.onResume()
+        applyImmersiveNavigationBar()
         DebugLog.info("MainActivity resumed")
         refreshDebugOutput()
         if (::modelStatus.isInitialized) refreshModelStatus()
