@@ -30,6 +30,12 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showCenterMarker = true
     @Volatile private var showJointDots = true
     @Volatile private var showPersonNames = true
+    @Volatile private var showBoxCorners = true
+    @Volatile private var showBoxFill = false
+    @Volatile private var showTargetMarker = true
+    @Volatile private var showLabelBackground = true
+    @Volatile private var showEnemyClass = true
+    @Volatile private var showTrackIds = true
     private val stylePrefs = context.getSharedPreferences("screen_points", Context.MODE_PRIVATE)
     @Volatile private var poses: List<DetectedPose> = emptyList()
     // Short-term history prevents one bad inference from flinging a joint across the screen.
@@ -100,6 +106,17 @@ class PoseOverlayView(context: Context) : View(context) {
     private val boxFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(220, 220, 220); style = Paint.Style.FILL; alpha = 15
     }
+    private val annotationPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(190, 150, 255); style = Paint.Style.STROKE
+        strokeWidth = 2.2f * density; strokeCap = Paint.Cap.ROUND
+    }
+    private val labelBackgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(218, 18, 18, 18); style = Paint.Style.FILL
+    }
+    private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(83, 238, 177); style = Paint.Style.STROKE
+        strokeWidth = 1.8f * density
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 11f * density; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
     }
@@ -147,18 +164,25 @@ class PoseOverlayView(context: Context) : View(context) {
     }
 
     fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true, fpsValue: Float? = null) {
+        val modulePrefix = if (moduleLabel.contains("PHI", true) || moduleLabel.contains("YOLO", true) || moduleLabel.contains("ENEMY", true)) "phi" else "movenet"
         showMarkers = markers
-        showBoxes = boxes
-        showSkeleton = skeleton
+        showBoxes = boxes || stylePrefs.getBoolean("${modulePrefix}_show_boxes", false)
+        showSkeleton = skeleton && stylePrefs.getBoolean("${modulePrefix}_show_skeleton", true)
         showFps = fpsVisible
         showDragLabel = dragLabelVisible
         showMoveLabel = moveLabelVisible
-        showJointDots = stylePrefs.getBoolean("draw_show_joints", true)
-        showPersonNames = stylePrefs.getBoolean("draw_show_names", true)
-        showMesh = stylePrefs.getBoolean("show_mesh", false)
+        showJointDots = stylePrefs.getBoolean("${modulePrefix}_show_joints", stylePrefs.getBoolean("draw_show_joints", true))
+        showPersonNames = stylePrefs.getBoolean("${modulePrefix}_show_names", stylePrefs.getBoolean("draw_show_names", true))
+        showMesh = stylePrefs.getBoolean("${modulePrefix}_show_mesh", stylePrefs.getBoolean("show_mesh", false))
         meshConfidence = stylePrefs.getInt("mesh_confidence_percent", 28).coerceIn(10, 95) / 100f
         detectionBoxScale = stylePrefs.getInt("detection_box_scale_percent", 100).coerceIn(50, 180) / 100f
-        showConfidence = stylePrefs.getBoolean("show_confidence", false)
+        showConfidence = stylePrefs.getBoolean("${modulePrefix}_show_confidence", stylePrefs.getBoolean("show_confidence", false))
+        showBoxCorners = stylePrefs.getBoolean("${modulePrefix}_show_box_corners", stylePrefs.getBoolean("show_box_corners", true))
+        showBoxFill = stylePrefs.getBoolean("${modulePrefix}_show_box_fill", stylePrefs.getBoolean("show_box_fill", false))
+        showTargetMarker = stylePrefs.getBoolean("${modulePrefix}_show_target_marker", stylePrefs.getBoolean("show_target_marker", true))
+        showLabelBackground = stylePrefs.getBoolean("show_label_background", true)
+        showEnemyClass = stylePrefs.getBoolean("show_enemy_class", true)
+        showTrackIds = stylePrefs.getBoolean("show_track_id", true)
         showDetectionCount = stylePrefs.getBoolean("show_detection_count", true)
         showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
         showMouseGuideLine = stylePrefs.getBoolean("mouse_line_enabled", true)
@@ -384,10 +408,49 @@ class PoseOverlayView(context: Context) : View(context) {
                 val right = ((boxCx + halfW) * w).coerceIn(0f, w)
                 val bottom = ((boxCy + halfH) * h).coerceIn(0f, h)
                 if (right - left > 8f * density && bottom - top > 8f * density) {
-                    canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
+                    if (showBoxFill) {
+                        boxFill.color = Color.argb(24, Color.red(linePaint.color), Color.green(linePaint.color), Color.blue(linePaint.color))
+                        canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxFill)
+                    }
+                    boxPaint.color = linePaint.color
                     canvas.drawRoundRect(left, top, right, bottom, boxRadius, boxRadius, boxPaint)
-                    if (showPersonNames) canvas.drawText(if (points.isEmpty()) "ENEMY" else "PERSON ${if (pose.trackId > 0) pose.trackId else poseIndex + 1}", left + 6f * density,
-                        (top - 5f * density).coerceAtLeast(14f * density), textPaint)
+                    if (showBoxCorners) {
+                        val corner = minOf((right - left) * .22f, (bottom - top) * .16f, 18f * density).coerceAtLeast(5f * density)
+                        annotationPaint.color = linePaint.color
+                        annotationPaint.strokeWidth = maxOf(2f * density, linePaint.strokeWidth * 1.45f)
+                        canvas.drawLine(left, top + corner, left, top, annotationPaint)
+                        canvas.drawLine(left, top, left + corner, top, annotationPaint)
+                        canvas.drawLine(right - corner, top, right, top, annotationPaint)
+                        canvas.drawLine(right, top, right, top + corner, annotationPaint)
+                        canvas.drawLine(left, bottom - corner, left, bottom, annotationPaint)
+                        canvas.drawLine(left, bottom, left + corner, bottom, annotationPaint)
+                        canvas.drawLine(right - corner, bottom, right, bottom, annotationPaint)
+                        canvas.drawLine(right, bottom - corner, right, bottom, annotationPaint)
+                    }
+                    if (showTargetMarker && points.isEmpty()) {
+                        val tx = (left + right) * .5f
+                        val ty = top + (bottom - top) * .28f
+                        targetPaint.color = Color.rgb(83, 238, 177)
+                        canvas.drawCircle(tx, ty, 7f * density, targetPaint)
+                        canvas.drawLine(tx - 11f * density, ty, tx - 4f * density, ty, targetPaint)
+                        canvas.drawLine(tx + 4f * density, ty, tx + 11f * density, ty, targetPaint)
+                        canvas.drawLine(tx, ty - 11f * density, tx, ty - 4f * density, targetPaint)
+                        canvas.drawLine(tx, ty + 4f * density, tx, ty + 11f * density, targetPaint)
+                    }
+                    if (showPersonNames) {
+                        val label = if (points.isEmpty()) {
+                            if (showEnemyClass) "ENEMY" else "OBJECT"
+                        } else {
+                            "PERSON" + if (showTrackIds && pose.trackId > 0) " #${pose.trackId}" else if (showTrackIds) " #${poseIndex + 1}" else ""
+                        }
+                        val labelWidth = textPaint.measureText(label) + 12f * density
+                        val labelLeft = left.coerceAtMost((w - labelWidth).coerceAtLeast(0f))
+                        val labelTop = (top - 23f * density).coerceAtLeast(2f * density)
+                        if (showLabelBackground) canvas.drawRoundRect(labelLeft, labelTop, labelLeft + labelWidth, labelTop + 19f * density, 5f * density, 5f * density, labelBackgroundPaint)
+                        textPaint.color = linePaint.color
+                        canvas.drawText(label, labelLeft + 6f * density, labelTop + 13.5f * density, textPaint)
+                        textPaint.color = Color.WHITE
+                    }
                 }
             }
 
