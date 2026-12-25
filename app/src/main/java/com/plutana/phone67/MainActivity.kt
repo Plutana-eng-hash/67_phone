@@ -792,24 +792,30 @@ class MainActivity : Activity() {
                     "movenet_tflite" -> prefs.putString("selected_name", moduleName)
                         .putString("selected_tflite", imported.modelFile.absolutePath)
                         .putString("selected_detector", "pose")
-                    "yolo_tflite" -> prefs.putString("selected_name", moduleName)
+                    "yolo_tflite", "yolo_onnx" -> prefs.putString("selected_name", moduleName)
                         .putString("selected_yolo_tflite", imported.modelFile.absolutePath)
                         .putString("selected_detector", "yolo")
+                    "onnx_generic", "ort_generic" -> prefs.putString("selected_generic_model_path", imported.modelFile.absolutePath)
+                        .putString("selected_generic_model_name", moduleName)
                     else -> prefs.putString("last_imported_module", moduleName)
                 }
                 prefs.apply()
                 refreshModelStatus()
                 sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-                val ready = imported.adapter != "none"
+                val readyForOverlay = imported.adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx")
+                val genericGraph = imported.adapter in setOf("onnx_generic", "ort_generic")
                 showStatus(
-                    if (ready) "Module bundle imported" else "Module bundle saved",
+                    if (readyForOverlay) "Module bundle imported" else if (genericGraph) "Graph module imported" else "Module bundle saved",
                     "$moduleName · ${manifest.optString("task", "model module")} · ${manifest.optString("format", imported.modelFile.extension)}. " +
-                        if (ready) "Its declared ${imported.adapter} adapter is available; detection will validate the model before using it."
-                        else "All module files and metadata were installed together. This module needs an Android runtime adapter before activation."
+                        when {
+                            readyForOverlay -> "Its declared ${imported.adapter} adapter is available; detection will validate the model before using it."
+                            genericGraph -> "Direct ONNX Runtime graph access is available. Inspect its tensor contracts and use the generic tensor API; an overlay task adapter is still required."
+                            else -> "All module files and metadata were installed together. This module needs its matching Android runtime adapter before activation."
+                        }
                 )
                 return
             }
-            val accepted = setOf("tflite", "onnx", "pt", "pth", "safetensors", "pte", "task", "pb", "param", "bin", "mlmodel", "mlpackage", "torchscript")
+            val accepted = setOf("tflite", "onnx", "ort", "pt", "pth", "safetensors", "pte", "task", "pb", "param", "bin", "mlmodel", "mlpackage", "torchscript")
             if (extension !in accepted) {
                 modelStatus.text = "Unsupported file type: .$extension. Import a model file or a 67_phone module .zip bundle."
                 return
@@ -862,6 +868,10 @@ class MainActivity : Activity() {
                     .putString("selected_yolo_tflite", target.absolutePath)
                     .putString("selected_detector", "yolo")
                 DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=onnx_yolo path=${target.absolutePath}; validating image and detection tensor contracts")
+            } else if (extension == "ort") {
+                prefs.putString("selected_generic_model_path", target.absolutePath)
+                    .putString("selected_generic_model_name", safeName)
+                DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=ort_generic path=${target.absolutePath}; graph selected for generic ONNX Runtime API")
             }
             prefs.apply()
             refreshModelStatus()
@@ -870,7 +880,8 @@ class MainActivity : Activity() {
                 "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
                 "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
                 "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
-                "onnx" -> "Selected for direct ONNX Runtime detection. The app validates the image input and YOLO detection output; unsupported graph layouts show their tensor details in diagnostics."
+                "onnx" -> "Selected for direct ONNX Runtime detection. The app validates the image input and YOLO detection output; use Installed → INSPECT to examine all graph tensors."
+                "ort" -> "Selected for the generic ONNX Runtime graph API. Use Installed → INSPECT to view inputs/outputs; a task adapter is required to connect it to the live overlay."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
                 "pte" -> "ExecuTorch program saved. It needs the matching ExecuTorch Android runtime and input/output adapter."
                 "safetensors" -> "SafeTensors weights saved. They are weights, not a complete model; architecture/config is required for conversion."
@@ -878,7 +889,7 @@ class MainActivity : Activity() {
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
                 else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
-            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite" || extension == "onnx"}")
+            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite" || extension == "onnx" || extension == "ort"}")
             showStatus("Model file imported", "$safeName · ${copied / 1024} KB. $detail")
         } catch (e: Exception) {
             DebugLog.error("MODULE IMPORT_FAILED", e)
