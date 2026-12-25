@@ -42,7 +42,8 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
             val info = serviceInfo
             // Android routes requested SOURCE_MOUSE events to this service instead of the
             // foreground app. Keep this off by default so games retain normal mouse input.
-            info.setMotionEventSources(if (enabled) InputDevice.SOURCE_MOUSE else 0)
+            val mouseSources = InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_MOUSE_RELATIVE
+            info.setMotionEventSources(if (enabled) mouseSources else 0)
             serviceInfo = info
             if (enabled) {
                 DebugLog.warn("GLOBAL RMB CAPTURE ON: Android routes physical mouse events to 67_phone; foreground apps will not receive them.")
@@ -56,7 +57,10 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
     }
 
     override fun onMotionEvent(event: MotionEvent) {
-        if (Build.VERSION.SDK_INT < 34 || !event.isFromSource(InputDevice.SOURCE_MOUSE)) return
+        if (Build.VERSION.SDK_INT < 34) return
+        val isAbsoluteMouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
+        val isRelativeMouse = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+        if (!isAbsoluteMouse && !isRelativeMouse) return
 
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
         val mouseHoldEnabled = prefs.getBoolean("mouse_hold_enabled", true)
@@ -75,12 +79,12 @@ class GlobalMouseAccessibilityService : AccessibilityService() {
         // Track the real USB/Bluetooth pointer in display coordinates. The overlay
         // uses this for a live crosshair; no cursor warping or touch injection occurs.
         val pointerAction = event.actionMasked
-        if (pointerAction == MotionEvent.ACTION_HOVER_MOVE ||
+        if (isAbsoluteMouse && (pointerAction == MotionEvent.ACTION_HOVER_MOVE ||
             pointerAction == MotionEvent.ACTION_HOVER_ENTER ||
             pointerAction == MotionEvent.ACTION_MOVE ||
             pointerAction == MotionEvent.ACTION_BUTTON_PRESS ||
             pointerAction == MotionEvent.ACTION_BUTTON_RELEASE ||
-            pointerAction == MotionEvent.ACTION_HOVER_EXIT) {
+            pointerAction == MotionEvent.ACTION_HOVER_EXIT)) {
             val now = android.os.SystemClock.uptimeMillis()
             val isExit = pointerAction == MotionEvent.ACTION_HOVER_EXIT
             val isButtonEdge = pointerAction == MotionEvent.ACTION_BUTTON_PRESS ||
