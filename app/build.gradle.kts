@@ -84,4 +84,6 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite-gpu-api:2.16.1")
     // Native ONNX inference for imported .onnx detection models.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // ExecuTorch runtime for exported .pte programs (XNNPACK CPU backend by default).
+    implementation("org.pytorch:executorch-android:1.5.1")
 }
