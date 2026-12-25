@@ -679,7 +679,7 @@ class MainActivity : Activity() {
     }
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
-        GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
+        GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat(); setStroke(dp(1), Color.rgb(42, 34, 52)) }
 
     private fun pill(bg: Int, fg: Int): GradientDrawable =
         GradientDrawable().apply { setColor(bg); cornerRadius = dp(30).toFloat(); setStroke(dp(1), fg) }
