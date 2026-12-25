@@ -22,7 +22,10 @@ A portable module is a ZIP file with a root-level module.json, one model file, a
 | Adapter | Contract | Status |
 |---|---|---|
 | movenet_tflite | TFLite uint8 input [1,256,256,3], float32 output [1,6,56] | Available |
-| yolo_tflite | TFLite float32 NHWC image input and one float32 rank-3 detection output; current engine applies YOLO box decode + NMS | Available |\n| yolo_onnx | ONNX Runtime image input + supported YOLO rank-3 detection output; validated on load | Available |\n| onnx_generic | Direct ONNX Runtime session; exposes every graph input/output and a typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |\n| ort_generic | Direct ONNX Runtime ORT-format session; typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |
+| yolo_tflite | TFLite float32 NHWC image input and one float32 rank-3 detection output; current engine applies YOLO box decode + NMS | Available |
+| yolo_onnx | ONNX Runtime image input + supported YOLO rank-3 detection output; validated on load | Available |
+| onnx_generic | Direct ONNX Runtime session; exposes every graph input/output and a typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |
+| ort_generic | Direct ONNX Runtime ORT-format session; typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |
 | none | Any other validated/packageable format | Stored only; not selectable for live inference |
 
 The app does not infer a task from the file extension. The manifest declares an adapter and the model is validated again when loaded. `OnnxModelRuntime` provides direct ONNX/ORT session creation, full tensor-contract inspection, caller-supplied multi-input tensors, named output selection, model metadata, XNNPACK when available, and CPU fallback. It intentionally does not guess preprocessing or output decoding for arbitrary graphs. `yolo_onnx` connects supported YOLO exports to the live detection overlay; `onnx_generic` and `ort_generic` expose graph execution for task-specific adapters.
@@ -30,7 +33,8 @@ The app does not infer a task from the file extension. The manifest declares an 
 ## Formats the library can import/store
 
 - .tflite: LiteRT/TensorFlow Lite flatbuffer. Runtime contract determines whether it is usable.
-- .onnx: loaded directly by ONNX Runtime. Common YOLO image-detection exports connect to the live detector. Other graphs can be inspected and executed through the generic tensor API when the caller supplies correctly prepared tensors; app-specific tasks still require preprocessing/output adapters.\n- .ort: ONNX Runtime optimized format, loaded directly by ONNX Runtime with the ORT model-format flag; same task-adapter requirement.
+- .onnx: loaded directly by ONNX Runtime. Common YOLO image-detection exports connect to the live detector. Other graphs can be inspected and executed through the generic tensor API when the caller supplies correctly prepared tensors; app-specific tasks still require preprocessing/output adapters.
+- .ort: ONNX Runtime optimized format, loaded directly by ONNX Runtime with the ORT model-format flag; same task-adapter requirement.
 - .pt, .pth: PyTorch checkpoint; requires the exact model architecture/configuration to export safely.
 - .safetensors: safe tensor weights; still requires the model architecture/configuration.
 - .task: MediaPipe task archive; requires MediaPipe Tasks and the corresponding task adapter.
