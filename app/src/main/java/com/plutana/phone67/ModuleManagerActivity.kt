@@ -783,9 +783,13 @@ class ModuleManagerActivity : Activity() {
             modelFile.name.equals("PHI_AI_V3.tflite", true) ||
             modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
         val isGenericOnnx = (isBundle && adapter in setOf("onnx_generic", "ort_generic")) || (!isBundle && file.extension.equals("ort", true))
+        val isExecuTorch = (isBundle && adapter in setOf("executorch_generic", "executorch_pte")) ||
+            (!isBundle && file.extension.equals("pte", true))
         val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo" || file.extension.equals("onnx", true)
         val isSelected = if (isGenericOnnx) {
             prefs.getString("selected_generic_model_path", null) == modelFile.absolutePath
+        } else if (isExecuTorch) {
+            prefs.getString("selected_executorch_model_path", null) == modelFile.absolutePath
         } else if (isYolo) {
             prefs.getString("selected_yolo_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "yolo"
@@ -824,6 +828,7 @@ class ModuleManagerActivity : Activity() {
         details.addView(label("${displayFormat.uppercase(Locale.ROOT)}  ·  ${formatSize(displaySize)}"))
         details.addView(label(when {
             isSelected && isGenericOnnx -> "SELECTED GRAPH · GENERIC ONNX RUNTIME API"
+            isSelected && isExecuTorch -> "SELECTED GRAPH · EXECUTORCH RUNTIME"
             isSelected -> "ACTIVE MODEL"
             isPendingConversion -> "SELECTED · CONVERSION / ADAPTER REQUIRED"
             else -> "SAVED ON THIS DEVICE"
@@ -843,6 +848,7 @@ class ModuleManagerActivity : Activity() {
                 "yolo_onnx" -> "Direct ONNX Runtime YOLO adapter; image input and detection output contracts are validated on load."
                 "onnx_generic" -> "Direct ONNX Runtime graph API; inspect all inputs/outputs and execute with caller-prepared tensors. A task adapter is needed for overlay output."
                 "ort_generic" -> "Direct ONNX Runtime ORT graph API; inspect all inputs/outputs and execute with caller-prepared tensors. A task adapter is needed for overlay output."
+                "executorch_generic", "executorch_pte" -> "ExecuTorch Android runtime can load this exported .pte program and expose its forward API. A model-specific input/output adapter is still required for live overlay detection."
                 else -> "Package stored with all files; Android runtime adapter is not available yet."
             }
             "$description $status"
@@ -854,7 +860,7 @@ class ModuleManagerActivity : Activity() {
             file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
             file.extension.equals("onnx", true) -> "ONNX Runtime can load this graph directly. Inspect exposes its tensor contract; common YOLO exports connect to live detection, while other tasks need a matching adapter."
             file.extension.equals("ort", true) -> "ONNX Runtime can load this optimized graph directly. Inspect exposes its tensor contract; use the generic graph API until a task adapter is available."
-            file.extension.equals("pte", true) -> "ExecuTorch program saved locally. Requires the ExecuTorch Android runtime and compatible backend."
+            file.extension.equals("pte", true) -> "Exported ExecuTorch program. The Android runtime can load and execute it through the graph API; a task adapter is required for live overlay detection."
             file.extension.equals("safetensors", true) -> "SafeTensors weights saved locally. Requires matching architecture/configuration to build an executable model."
             file.extension.equals("param", true) || file.extension.equals("bin", true) -> "NCNN model files must be installed as a matching .param + .bin ZIP bundle."
             else -> "Stored locally. No compatible runtime is registered for this file yet."
@@ -871,12 +877,13 @@ class ModuleManagerActivity : Activity() {
             clipToPadding = false
             setPadding(0, dp(2), 0, dp(2))
         }
-        val canActivate = if (isGenericOnnx) false else if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
+        val canActivate = if (isGenericOnnx || isExecuTorch) false else if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
         row.addView(action(
             when {
-                isSelected && isGenericOnnx -> "✓ GRAPH SELECTED"
+                isSelected && (isGenericOnnx || isExecuTorch) -> "✓ GRAPH SELECTED"
                 isSelected -> "✓ ACTIVE"
                 isPendingConversion -> "✓ SELECTED"
+                isExecuTorch -> "VALIDATE + SELECT GRAPH"
                 canActivate -> "SELECT"
                 else -> "SELECT FOR CONVERSION"
             },
@@ -890,6 +897,8 @@ class ModuleManagerActivity : Activity() {
                 DebugLog.info("MODULE GENERIC_GRAPH_SELECTED: name=" + modelFile.name + " path=" + modelFile.absolutePath + "; available through OnnxModelRuntime tensor API, not wired to the overlay task")
                 android.widget.Toast.makeText(this, "Selected graph for the ONNX Runtime API. Inspect its tensors; a task adapter is still required for live overlay detection.", android.widget.Toast.LENGTH_LONG).show()
                 renderList()
+            } else if (isExecuTorch) {
+                selectExecuTorchModel(modelFile, manifest?.optString("name")?.takeIf { it.isNotBlank() } ?: modelFile.name)
             } else if (canActivate) {
                 if (isYolo) activateYolo(modelFile) else activate(modelFile)
                 prefs.edit().remove("pending_conversion_path").remove("pending_conversion_name").apply()
@@ -911,6 +920,12 @@ class ModuleManagerActivity : Activity() {
         row.getChildAt(0).isEnabled = !isSelected
         if (modelFile.extension.equals("onnx", true) || modelFile.extension.equals("ort", true)) {
             row.addView(action("INSPECT", false) { inspectOnnxModel(modelFile) },
+                LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
+        } else if (isExecuTorch) {
+            row.addView(action("INSPECT", false) { inspectExecuTorchModel(modelFile) },
+                LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
+        } else if (modelFile.extension.equals("pt", true) || modelFile.extension.equals("pth", true)) {
+            row.addView(action("CONVERT", false) { showPyTorchConversionGuide(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
         }
         row.addView(action("DELETE", false) { confirmDelete(file) },
@@ -950,6 +965,80 @@ class ModuleManagerActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun inspectExecuTorchModel(file: File) {
+        if (!file.isFile || file.length() <= 0L) {
+            AlertDialog.Builder(this).setTitle("Model unavailable")
+                .setMessage("The selected .pte file is missing or empty.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        DebugLog.info("EXECUTORCH_INSPECT_BEGIN file=${file.name} bytes=${file.length()}")
+        Thread {
+            try {
+                val info = ExecuTorchModelRuntime.inspect(file)
+                DebugLog.info("EXECUTORCH_INSPECT_OK file=${file.name}")
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("ExecuTorch program · ${file.name}")
+                        .setMessage(info.display())
+                        .setPositiveButton("OK", null).show()
+                }
+            } catch (e: Exception) {
+                DebugLog.error("EXECUTORCH_INSPECT_FAILED file=${file.name}", e)
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("ExecuTorch load failed")
+                        .setMessage(e.message ?: e.javaClass.simpleName)
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun selectExecuTorchModel(file: File, displayName: String) {
+        if (!file.isFile || file.length() <= 0L) {
+            AlertDialog.Builder(this).setTitle("Model unavailable")
+                .setMessage("The selected .pte file is missing or empty.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        Thread {
+            try {
+                val info = ExecuTorchModelRuntime.inspect(file)
+                getSharedPreferences("models", MODE_PRIVATE).edit()
+                    .putString("selected_executorch_model_path", file.absolutePath)
+                    .putString("selected_executorch_model_name", displayName)
+                    .apply()
+                DebugLog.info("EXECUTORCH_GRAPH_SELECTED file=${file.name}; loaded and validated, task adapter not connected to overlay")
+                runOnUiThread {
+                    renderList()
+                    AlertDialog.Builder(this).setTitle("ExecuTorch graph selected")
+                        .setMessage(info.display() + "\\n\\nThe graph is now selected and validated in the model library. It does not replace MoveNet or YOLO overlay detection until a task-specific adapter is added.")
+                        .setPositiveButton("OK", null).show()
+                }
+            } catch (e: Exception) {
+                DebugLog.error("EXECUTORCH_SELECT_FAILED file=${file.name}", e)
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Cannot select this PTE model")
+                        .setMessage(e.message ?: e.javaClass.simpleName)
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun showPyTorchConversionGuide(file: File) {
+        val family = if (file.extension.equals("pth", true)) {
+            "The existing converter supports RTMPose-Tiny AIC-COCO .pth checkpoints and exports an ONNX artifact. That ONNX output still needs the RTMPose SimCC task adapter before it can drive the live pose overlay."
+        } else {
+            "The existing converter supports Ultralytics YOLO .pt detection checkpoints and exports a validated TFLite model for the separate YOLO engine. Other .pt files require their original architecture and export recipe."
+        }
+        AlertDialog.Builder(this).setTitle("Convert ${file.name}")
+            .setMessage(family + "\\n\\nThe workflow accepts a direct HTTPS checkpoint URL. Host the exact file somewhere you control, then open the repository Actions → Convert AI model for Android workflow and choose the matching checkpoint family.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("OPEN CONVERTER") { _, _ ->
+                openExternal("https://github.com/Plutana-eng-hash/67_phone/actions/workflows/convert-model.yml")
+            }.show()
     }
 
     private fun download(module: Module) {
@@ -1151,7 +1240,7 @@ class ModuleManagerActivity : Activity() {
             type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
                 "application/onnx", "application/octet-stream", "application/x-pytorch",
-                "application/vnd.tensorflow.lite", "application/zip"
+                "application/vnd.tensorflow.lite", "application/vnd.pytorch.executorch", "application/zip"
             ))
         }
         startActivityForResult(intent, 905)
@@ -1160,7 +1249,7 @@ class ModuleManagerActivity : Activity() {
     private fun importDownloadedModel(uri: Uri) {
         val originalName = displayName(uri)
         val extension = originalName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        require(extension in setOf("onnx", "ort", "pt", "pth", "tflite", "task", "zip")) {
+        require(extension in setOf("onnx", "ort", "pt", "pth", "pte", "tflite", "task", "zip")) {
             "Unsupported file .$extension. Choose an ONNX (.onnx), ORT, TFLite, PyTorch, MediaPipe, or ZIP model."
         }
         val dir = File(filesDir, "models").apply { if (!exists() && !mkdirs()) error("Cannot create model storage") }
@@ -1197,7 +1286,13 @@ class ModuleManagerActivity : Activity() {
             .apply()
         DebugLog.info("MODULE_FILE_IMPORTED: name=${target.name} extension=$extension bytes=${target.length()} sha256=${sha256(target)}")
         renderList()
-        android.widget.Toast.makeText(this, "${target.name} imported. Open Installed, inspect its tensors, then select it if its ONNX output is compatible.", android.widget.Toast.LENGTH_LONG).show()
+        val importMessage = when (extension) {
+            "pte" -> "${target.name} imported. Open Installed, inspect it, then validate and select the ExecuTorch graph."
+            "pt" -> "${target.name} imported safely. Raw PyTorch files are not executed directly; use CONVERT for supported Ultralytics YOLO checkpoints."
+            "pth" -> "${target.name} imported safely. Raw weights need their matching architecture; use CONVERT for the supported RTMPose-Tiny checkpoint."
+            else -> "${target.name} imported. Open Installed, inspect its runtime contract, then select it only if a compatible task adapter exists."
+        }
+        android.widget.Toast.makeText(this, importMessage, android.widget.Toast.LENGTH_LONG).show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
