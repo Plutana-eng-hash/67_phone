@@ -36,10 +36,10 @@ The app does not infer a task from the file extension. The manifest declares an 
 - .tflite: LiteRT/TensorFlow Lite flatbuffer. Runtime contract determines whether it is usable.
 - .onnx: loaded directly by ONNX Runtime. Common YOLO image-detection exports connect to the live detector. Other graphs can be inspected and executed through the generic tensor API when the caller supplies correctly prepared tensors; app-specific tasks still require preprocessing/output adapters.
 - .ort: ONNX Runtime optimized format, loaded directly by ONNX Runtime with the ORT model-format flag; same task-adapter requirement.
-- .pt, .pth: PyTorch checkpoint; requires the exact model architecture/configuration to export safely.
+- .pt, .pth: Usually PyTorch checkpoint or TorchScript; raw checkpoints require the exact model architecture/configuration and are never unpickled by the Android app. If the file has the ExecuTorch `ET##` signature, it is treated as a PTE program regardless of the filename extension.
 - .safetensors: safe tensor weights; still requires the model architecture/configuration.
 - .task: MediaPipe task archive; requires MediaPipe Tasks and the corresponding task adapter.
-- .pte: ExecuTorch program; loads through the bundled ExecuTorch Android 1.5.1 runtime. The export backend/operators must match the packaged runtime; model-specific preprocessing and output decoding are still required for live overlay tasks.
+- .pte: ExecuTorch program; loads through the bundled ExecuTorch Android 1.5.1 runtime. The app also recognizes an ExecuTorch program renamed to `.pt` or `.pth` by checking the official `ET` + two-digit signature at byte offset 4; this avoids trying to execute ordinary PyTorch pickle checkpoints. The export backend/operators must match the packaged runtime; model-specific preprocessing and output decoding are still required for live overlay tasks.
 - .param + .bin: paired NCNN model files; import together in one ZIP bundle.
 - .pb, TorchScript and other recognized files are retained for conversion/research, not activated automatically.
 
