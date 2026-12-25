@@ -23,6 +23,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val sessionOptions: OrtSession.SessionOptions
+    private val backendName: String
     private val inputName: String
     private val inputWidth: Int
     private val inputHeight: Int
@@ -35,23 +36,61 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val featureCount: Int
     private val candidateCount: Int
     private val inputValues: FloatArray
+    private val inputBytes: ByteBuffer
+    private val inputFloats: FloatBuffer?
+    private val inputHalves: ShortBuffer?
+    private val inputTensor: OnnxTensor
+    private val zeroInputBytes: ByteArray
     private val sourceX: IntArray
     private val sourceY: IntArray
     private var mappedW = -1
     private var mappedH = -1
+    private var mappedSourceW = -1
+    private var mappedSourceH = -1
+    private var lastPerformanceLogMs = 0L
 
     init {
         require(file.isFile && file.length() > 0L) { "ONNX file is missing or empty" }
-        sessionOptions = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4))
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        // Keep a little CPU headroom for the game, screen capture and overlay.
+        // XNNPACK is attempted first for this floating-point image model; CPU remains
+        // the reliable fallback if the provider cannot initialize this graph.
+        val cpuThreads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 3)
+        var selectedOptions: OrtSession.SessionOptions? = null
+        var selectedSession: OrtSession? = null
+        var selectedBackend = "CPU"
+        val acceleratedOptions = OrtSession.SessionOptions()
+        try {
+            acceleratedOptions.setIntraOpNumThreads(cpuThreads)
+            acceleratedOptions.setInterOpNumThreads(1)
+            acceleratedOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            acceleratedOptions.setMemoryPatternOptimization(true)
+            val addXnnpack = acceleratedOptions.javaClass.getMethod("addXnnpack", Map::class.java)
+            addXnnpack.invoke(acceleratedOptions, mapOf("intra_op_num_threads" to cpuThreads.toString()))
+            selectedSession = env.createSession(file.absolutePath, acceleratedOptions)
+            selectedOptions = acceleratedOptions
+            selectedBackend = "XNNPACK + CPU fallback"
+        } catch (acceleratedError: Exception) {
+            try { selectedSession?.close() } catch (_: Exception) {}
+            try { acceleratedOptions.close() } catch (_: Exception) {}
+            DebugLog.warn("ONNX XNNPACK unavailable for ${file.name}; retrying optimized CPU: ${acceleratedError.cause?.message ?: acceleratedError.message}")
+            val cpuOptions = OrtSession.SessionOptions()
+            try {
+                cpuOptions.setIntraOpNumThreads(cpuThreads)
+                cpuOptions.setInterOpNumThreads(1)
+                cpuOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                cpuOptions.setMemoryPatternOptimization(true)
+                selectedSession = env.createSession(file.absolutePath, cpuOptions)
+                selectedOptions = cpuOptions
+                selectedBackend = "CPU"
+            } catch (cpuError: Exception) {
+                cpuOptions.close()
+                throw cpuError
+            }
         }
-        session = try {
-            env.createSession(file.absolutePath, sessionOptions)
-        } catch (e: Exception) {
-            sessionOptions.close()
-            throw e
-        }
+        sessionOptions = selectedOptions!!
+        session = selectedSession!!
+        backendName = selectedBackend
+        DebugLog.info("ONNX YOLO backend: model=${file.name} backend=$backendName intraThreads=$cpuThreads")
         try {
             require(session.inputNames.size == 1) {
                 "YOLO ONNX adapter requires exactly one input; found ${session.inputNames.size}"
@@ -101,10 +140,22 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 "Unrecognized YOLO detection tensor ${outputShape.contentToString()}"
             }
             inputValues = FloatArray(inputWidth * inputHeight * 3)
+            inputBytes = ByteBuffer.allocateDirect(inputValues.size * if (inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) 2 else 4)
+                .order(ByteOrder.nativeOrder())
+            zeroInputBytes = ByteArray(inputBytes.capacity())
+            if (inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
+                inputFloats = null
+                inputHalves = inputBytes.asShortBuffer()
+                inputTensor = OnnxTensor.createTensor(env, inputHalves, inputShapeFor(inputWidth, inputHeight, channelsFirst), ai.onnxruntime.OnnxJavaType.FLOAT16)
+            } else {
+                inputFloats = inputBytes.asFloatBuffer()
+                inputHalves = null
+                inputTensor = OnnxTensor.createTensor(env, inputFloats, inputShapeFor(inputWidth, inputHeight, channelsFirst))
+            }
             sourceX = IntArray(inputWidth)
             sourceY = IntArray(inputHeight)
             val postNmsRows = !outputChannelsFirst && featureCount == 6 && outputShape[1] in 1L..1000L
-            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} resolved=${inputWidth}x${inputHeight} output=${outputShape.contentToString()} type=$outputType layout=${if (outputChannelsFirst) "features-first" else "candidates-first"} postNmsRows=$postNmsRows")
+            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} resolved=${inputWidth}x${inputHeight} output=${outputShape.contentToString()} type=$outputType layout=${if (outputChannelsFirst) "features-first" else "candidates-first"} backend=$backendName postNmsRows=$postNmsRows")
         } catch (e: Exception) {
             try { session.close() } finally { sessionOptions.close() }
             throw e
@@ -120,10 +171,12 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
         val scaledH = (image.height * scale).toInt().coerceAtLeast(1)
         val offX = (inputWidth - scaledW) / 2
         val offY = (inputHeight - scaledH) / 2
-        if (mappedW != scaledW || mappedH != scaledH) {
+        val preprocessStarted = android.os.SystemClock.elapsedRealtimeNanos()
+        if (mappedW != scaledW || mappedH != scaledH || mappedSourceW != image.width || mappedSourceH != image.height) {
             for (x in 0 until scaledW) sourceX[x] = (x / scale).toInt().coerceIn(0, image.width - 1)
             for (y in 0 until scaledH) sourceY[y] = (y / scale).toInt().coerceIn(0, image.height - 1)
             mappedW = scaledW; mappedH = scaledH
+            mappedSourceW = image.width; mappedSourceH = image.height
         }
         java.util.Arrays.fill(inputValues, 0f)
         val base = src.position()
@@ -146,23 +199,22 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 }
             }
         }
-        val inputShape = longArrayOf(1L, if (channelsFirst) 3L else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3L)
-        val tensor = if (inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
-            val bytes = ByteBuffer.allocateDirect(inputValues.size * 2).order(ByteOrder.nativeOrder())
-            val half = bytes.asShortBuffer()
+        if (inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
+            val half = inputHalves!!
+            half.clear()
             for (value in inputValues) half.put(floatToHalf(value))
             half.rewind()
-            OnnxTensor.createTensor(env, half, inputShape, ai.onnxruntime.OnnxJavaType.FLOAT16)
         } else {
-            val bytes = ByteBuffer.allocateDirect(inputValues.size * 4).order(ByteOrder.nativeOrder())
-            val floats = bytes.asFloatBuffer()
+            val floats = inputFloats!!
+            floats.clear()
             floats.put(inputValues)
             floats.rewind()
-            OnnxTensor.createTensor(env, floats, inputShape)
         }
+        val preprocessMs = (android.os.SystemClock.elapsedRealtimeNanos() - preprocessStarted) / 1_000_000.0
+        val inferenceStarted = android.os.SystemClock.elapsedRealtimeNanos()
+        val result = session.run(mapOf(inputName to inputTensor))
+        val inferenceMs = (android.os.SystemClock.elapsedRealtimeNanos() - inferenceStarted) / 1_000_000.0
         try {
-            val result = session.run(mapOf(inputName to tensor))
-            try {
                 val out = result[outputName].orElseThrow() as OnnxTensor
                 val floatValues = if (outputType == ai.onnxruntime.OnnxJavaType.FLOAT) out.floatBuffer else null
                 val halfValues = if (outputType == ai.onnxruntime.OnnxJavaType.FLOAT16) out.shortBuffer else null
@@ -219,10 +271,21 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                     if (kept.none { iou(it, box) > .45f }) kept.add(box)
                     if (kept.size == 6) break
                 }
+                val finished = android.os.SystemClock.elapsedRealtimeNanos()
+                val postprocessMs = (finished - inferenceStarted) / 1_000_000.0 - inferenceMs
+                val nowMs = android.os.SystemClock.elapsedRealtime()
+                if (nowMs - lastPerformanceLogMs >= 5000L) {
+                    val totalMs = preprocessMs + inferenceMs + postprocessMs
+                    val estimatedFps = if (totalMs > 0.0) 1000.0 / totalMs else 0.0
+                    DebugLog.info("ONNX YOLO PERFORMANCE model=${session.toString().take(80)} backend=$backendName preprocess=${"%.2f".format(java.util.Locale.US, preprocessMs)}ms inference=${"%.2f".format(java.util.Locale.US, inferenceMs)}ms postprocess=${"%.2f".format(java.util.Locale.US, postprocessMs)}ms estimatedPipelineFPS=${"%.1f".format(java.util.Locale.US, estimatedFps)} detections=${kept.size}")
+                    lastPerformanceLogMs = nowMs
+                }
                 return kept
             } finally { result.close() }
-        } finally { tensor.close() }
     }
+
+    private fun inputShapeFor(width: Int, height: Int, nchw: Boolean): LongArray =
+        longArrayOf(1L, if (nchw) 3L else height.toLong(), if (nchw) height.toLong() else width.toLong(), if (nchw) width.toLong() else 3L)
 
     private fun halfToFloat(value: Short): Float {
         val h = value.toInt() and 0xffff
@@ -283,5 +346,5 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
         val union = (a.right-a.left)*(a.bottom-a.top)+(b.right-b.left)*(b.bottom-b.top)-intersection
         return if (union > 0f) intersection/union else 0f
     }
-    override fun close() { try { session.close() } finally { sessionOptions.close() } }
+    override fun close() { try { inputTensor.close() } finally { try { session.close() } finally { sessionOptions.close() } } }
 }
