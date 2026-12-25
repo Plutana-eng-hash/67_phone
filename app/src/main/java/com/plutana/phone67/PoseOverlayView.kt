@@ -136,6 +136,9 @@ class PoseOverlayView(context: Context) : View(context) {
     }
 
     // MoveNet keypoint index pairs.
+    private val annotatedJointIndices = intArrayOf(0, 5, 6, 11, 12)
+    private val annotatedJointNames = arrayOf("HEAD", "L-SHOULDER", "R-SHOULDER", "L-HIP", "R-HIP")
+
     private val bones = arrayOf(
         // Fine, single-pass skeleton lines following the body's joints.
         intArrayOf(5, 6),
@@ -539,14 +542,12 @@ class PoseOverlayView(context: Context) : View(context) {
                     }
                     if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius * 1.25f, jointPaint)
                     if (showJointLabels) {
-                        val jointNames = arrayOf("HEAD", "L-SHOULDER", "R-SHOULDER", "L-HIP", "R-HIP")
-                        val jointIndices = intArrayOf(0, 5, 6, 11, 12)
                         textPaint.textSize = 8.5f * density
                         textPaint.color = linePaint.color
-                        for (i in jointIndices.indices) {
-                            val point = points[jointIndices[i]]
+                        for (i in annotatedJointIndices.indices) {
+                            val point = points[annotatedJointIndices[i]]
                             if (point.confidence >= .55f) {
-                                canvas.drawText(jointNames[i], (point.x * w + 5f * density).coerceAtMost(w - 55f * density),
+                                canvas.drawText(annotatedJointNames[i], (point.x * w + 5f * density).coerceAtMost(w - 55f * density),
                                     (point.y * h - 5f * density).coerceAtLeast(10f * density), textPaint)
                             }
                         }
