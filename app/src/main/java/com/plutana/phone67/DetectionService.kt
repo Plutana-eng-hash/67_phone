@@ -243,7 +243,7 @@ class DetectionService : Service() {
 
     private fun createCompatibleInterpreter(bytes: ByteArray): Interpreter {
         DebugLog.info("Creating TensorFlow Lite interpreter; model bytes=${bytes.size}")
-        val threadCount = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
+        val threadCount = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1).coerceAtMost(4)
         fun newModelBuffer() = ByteBuffer.allocateDirect(bytes.size)
             .order(ByteOrder.nativeOrder()).put(bytes).apply { rewind() }
         fun validate(candidate: Interpreter) {
@@ -356,7 +356,10 @@ class DetectionService : Service() {
             return START_NOT_STICKY
         }
         val initializationFailure = modelInitializationError
-        if (initializationFailure != null || interpreter == null || (yoloTargetMode && yoloEngine == null)) {
+        // Pose and YOLO are independent runtimes: YOLO mode intentionally has no
+        // MoveNet interpreter, so validate only the engine selected by the user.
+        val selectedRuntimeReady = if (yoloTargetMode) yoloEngine != null else interpreter != null
+        if (initializationFailure != null || !selectedRuntimeReady) {
             val reason = initializationFailure ?: if (yoloTargetMode) "Selected YOLO engine is not initialized" else "Pose interpreter is not initialized"
             DebugLog.error("Service cannot start because model runtime is unavailable: $reason")
             publishStatus("Detection model unavailable", "$reason. Check MORE → diagnostics, choose a compatible model, and retry. Screen capture was not started.")
