@@ -423,17 +423,24 @@ class DetectionService : Service() {
                     // to about 11-12 updates/sec when the device can keep up.
                     if (yoloTargetMode && frameTime - lastYoloRunMs >= 50L) {
                         lastYoloRunMs = frameTime
-                        runYolo(image)
+                        try {
+                            runYolo(image)
+                        } catch (e: Exception) {
+                            DebugLog.error("MODULE YOLO_INFERENCE_FAILED: selected=${getSharedPreferences("models", MODE_PRIVATE).getString("selected_yolo_tflite", "<unknown>")}", e)
+                            publishStatus("Enemy detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
+                        }
                     }
                     // Keep the separate MoveNet skeleton fresh without letting it delay
                     // the faster Enemy scan. Normal pose-only mode still runs every frame.
                     if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 220L) {
                         lastMoveNetRunMs = frameTime
-                        runPose(image)
+                        try {
+                            runPose(image)
+                        } catch (e: Exception) {
+                            DebugLog.error("MODULE POSE_INFERENCE_FAILED: model=$loadedPoseModuleName", e)
+                            publishStatus("Pose detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
+                        }
                     }
-                } catch (e: Exception) {
-                    DebugLog.error("MODULE POSE_INFERENCE_FAILED: model=$loadedPoseModuleName", e)
-                    publishStatus("Detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
                 } finally {
                     image.close()
                     inferenceBusy.set(false)
