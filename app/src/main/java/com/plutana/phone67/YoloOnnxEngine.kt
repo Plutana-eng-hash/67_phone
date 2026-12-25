@@ -1,0 +1,172 @@
+package com.plutana.phone67
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.media.Image
+import java.io.Closeable
+import java.io.File
+import java.nio.FloatBuffer
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Direct ONNX Runtime adapter for common YOLO detection exports.
+ * Supports one float32 RGB image input [1,3,H,W] or [1,H,W,3] and one
+ * float32 detection output [1,features,candidates] / [1,candidates,features].
+ * This is intentionally strict: arbitrary ONNX graphs are not assumed to be YOLO.
+ */
+class YoloOnnxEngine(file: File) : Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val session: OrtSession
+    private val inputName: String
+    private val inputWidth: Int
+    private val inputHeight: Int
+    private val channelsFirst: Boolean
+    private val outputName: String
+    private val outputShape: LongArray
+    private val outputChannelsFirst: Boolean
+    private val featureCount: Int
+    private val candidateCount: Int
+    private val inputValues: FloatArray
+    private val sourceX: IntArray
+    private val sourceY: IntArray
+    private var mappedW = -1
+    private var mappedH = -1
+
+    init {
+        require(file.isFile && file.length() > 0L) { "ONNX file is missing or empty" }
+        val options = OrtSession.SessionOptions().apply {
+            setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4))
+            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        }
+        session = env.createSession(file.absolutePath, options)
+        options.close()
+        try {
+            require(session.inputNames.size == 1) {
+                "YOLO ONNX adapter requires exactly one input; found ${session.inputNames.size}"
+            }
+            inputName = session.inputNames.first()
+            val inputInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
+                ?: error("ONNX input '$inputName' is not a tensor")
+            val shape = inputInfo.shape
+            require(shape.size == 4 && shape[0] == 1L) {
+                "Expected one image input [1,3,H,W] or [1,H,W,3], got ${shape.contentToString()}"
+            }
+            channelsFirst = shape[1] == 3L
+            require(channelsFirst || shape[3] == 3L) {
+                "Expected RGB image input; ONNX input shape is ${shape.contentToString()}"
+            }
+            inputHeight = (if (channelsFirst) shape[2] else shape[1]).toInt()
+            inputWidth = (if (channelsFirst) shape[3] else shape[2]).toInt()
+            require(inputWidth in 160..1280 && inputHeight in 160..1280) {
+                "Unsupported ONNX image size ${inputWidth}x${inputHeight}"
+            }
+            require(inputInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT) {
+                "YOLO ONNX input must be float32; found ${inputInfo.type}"
+            }
+            require(session.outputNames.isNotEmpty()) { "ONNX model has no outputs" }
+            outputName = session.outputNames.first()
+            val outInfo = session.outputInfo[outputName]?.info as? ai.onnxruntime.TensorInfo
+                ?: error("ONNX output '$outputName' is not a tensor")
+            outputShape = outInfo.shape
+            require(outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT && outputShape.size == 3 && outputShape[0] == 1L) {
+                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=${outInfo.type}; expected float32 rank-3 output"
+            }
+            outputChannelsFirst = outputShape[1] in 5L..256L && outputShape[2] > outputShape[1]
+            featureCount = (if (outputChannelsFirst) outputShape[1] else outputShape[2]).toInt()
+            candidateCount = (if (outputChannelsFirst) outputShape[2] else outputShape[1]).toInt()
+            require(featureCount >= 5 && candidateCount >= 100) {
+                "Unrecognized YOLO detection tensor ${outputShape.contentToString()}"
+            }
+            inputValues = FloatArray(inputWidth * inputHeight * 3)
+            sourceX = IntArray(inputWidth)
+            sourceY = IntArray(inputHeight)
+            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "NCHW" else "NHWC"}")
+        } catch (e: Exception) {
+            session.close()
+            throw e
+        }
+    }
+
+    @Synchronized
+    fun detect(image: Image, threshold: Float = .25f): List<YoloBox> {
+        val plane = image.planes[0]
+        val src = plane.buffer
+        val scale = min(inputWidth.toFloat() / image.width, inputHeight.toFloat() / image.height)
+        val scaledW = (image.width * scale).toInt().coerceAtLeast(1)
+        val scaledH = (image.height * scale).toInt().coerceAtLeast(1)
+        val offX = (inputWidth - scaledW) / 2
+        val offY = (inputHeight - scaledH) / 2
+        if (mappedW != scaledW || mappedH != scaledH) {
+            for (x in 0 until scaledW) sourceX[x] = (x / scale).toInt().coerceIn(0, image.width - 1)
+            for (y in 0 until scaledH) sourceY[y] = (y / scale).toInt().coerceIn(0, image.height - 1)
+            mappedW = scaledW; mappedH = scaledH
+        }
+        java.util.Arrays.fill(inputValues, 0f)
+        val base = src.position()
+        for (y in 0 until scaledH) {
+            val row = base + sourceY[y] * plane.rowStride
+            for (x in 0 until scaledW) {
+                val p = row + sourceX[x] * plane.pixelStride
+                val r = (src.get(p).toInt() and 255) / 255f
+                val g = (src.get(p + 1).toInt() and 255) / 255f
+                val b = (src.get(p + 2).toInt() and 255) / 255f
+                val dx = x + offX; val dy = y + offY
+                if (channelsFirst) {
+                    val at = dy * inputWidth + dx
+                    inputValues[at] = r
+                    inputValues[inputWidth * inputHeight + at] = g
+                    inputValues[2 * inputWidth * inputHeight + at] = b
+                } else {
+                    val at = (dy * inputWidth + dx) * 3
+                    inputValues[at] = r; inputValues[at + 1] = g; inputValues[at + 2] = b
+                }
+            }
+        }
+        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), longArrayOf(1, if (channelsFirst) 3 else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3))
+        try {
+            val result = session.run(mapOf(inputName to tensor))
+            try {
+                val out = result[outputName].orElseThrow() as OnnxTensor
+                val values = out.floatBuffer
+                fun v(feature: Int, candidate: Int): Float {
+                    val index = if (outputChannelsFirst) feature * candidateCount + candidate else candidate * featureCount + feature
+                    return values.get(index)
+                }
+                val boxes = ArrayList<YoloBox>()
+                for (i in 0 until candidateCount) {
+                    var score = 0f
+                    for (f in 4 until featureCount) score = max(score, v(f, i))
+                    if (!score.isFinite() || score < threshold.coerceIn(.10f, .95f)) continue
+                    var cx = v(0, i); var cy = v(1, i); var w = v(2, i); var h = v(3, i)
+                    if (max(max(kotlin.math.abs(cx), kotlin.math.abs(w)), max(kotlin.math.abs(cy), kotlin.math.abs(h))) > 2f) {
+                        cx /= inputWidth; w /= inputWidth; cy /= inputHeight; h /= inputHeight
+                    }
+                    val l = ((cx - w * .5f) * inputWidth - offX) / scaledW
+                    val r = ((cx + w * .5f) * inputWidth - offX) / scaledW
+                    val t = ((cy - h * .5f) * inputHeight - offY) / scaledH
+                    val b = ((cy + h * .5f) * inputHeight - offY) / scaledH
+                    val box = YoloBox(l.coerceIn(0f,1f), t.coerceIn(0f,1f), r.coerceIn(0f,1f), b.coerceIn(0f,1f), score)
+                    if (box.right - box.left >= .008f && box.bottom - box.top >= .008f) boxes.add(box)
+                }
+                boxes.sortByDescending { it.confidence }
+                val kept = ArrayList<YoloBox>(6)
+                for (box in boxes) {
+                    if (kept.none { iou(it, box) > .45f }) kept.add(box)
+                    if (kept.size == 6) break
+                }
+                return kept
+            } finally { result.close() }
+        } finally { tensor.close() }
+    }
+
+    private fun iou(a: YoloBox, b: YoloBox): Float {
+        val w = (min(a.right,b.right)-max(a.left,b.left)).coerceAtLeast(0f)
+        val h = (min(a.bottom,b.bottom)-max(a.top,b.top)).coerceAtLeast(0f)
+        val intersection = w*h
+        val union = (a.right-a.left)*(a.bottom-a.top)+(b.right-b.left)*(b.bottom-b.top)-intersection
+        return if (union > 0f) intersection/union else 0f
+    }
+    override fun close() { session.close() }
+}
