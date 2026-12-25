@@ -798,10 +798,8 @@ class DetectionService : Service() {
     }
     private fun refreshOverlaySettings() {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .5f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
-        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
-        // Report the detector that is actually driving the MOVE target, not merely
-        // a model runtime that happens to be initialized for skeleton rendering.
+        // Resolve the active model's unique settings namespace before reading overlay switches.
+        // The selected target detector may differ from the pose companion used for skeletons.
         val modelPrefs = getSharedPreferences("models", MODE_PRIVATE)
         val activePath = if (yoloTargetMode && yoloEngine != null) {
             modelPrefs.getString("selected_yolo_tflite", null)
@@ -819,6 +817,8 @@ class DetectionService : Service() {
             else -> "module_$settingsStem"
         }
         overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null, settingsPrefix)
+        overlay?.setPoints(prefs.getFloat("drag_x", .5f), prefs.getFloat("drag_y", .72f), prefs.getFloat("move_x", .5f), prefs.getFloat("move_y", .5f))
+        overlay?.setOptions(prefs.getBoolean("show_markers", true), prefs.getBoolean("show_boxes", false), prefs.getBoolean("show_skeleton", true), fpsVisible = prefs.getBoolean("show_fps", true), dragLabelVisible = prefs.getBoolean("show_drag_label", true), moveLabelVisible = prefs.getBoolean("show_move_label", true))
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 160))
         holdControlParams?.let { lp ->
