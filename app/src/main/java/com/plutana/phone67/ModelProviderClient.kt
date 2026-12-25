@@ -36,7 +36,7 @@ object ModelProviderClient {
             "MossyModels" -> {
                 require(!apiKey.isNullOrBlank()) { "MossyModels API search requires an API key. Sign in on MossyModels and provide an authorized key. Protected downloads may additionally require Turnstile verification." }
                 val game = if (q.contains("fortnite", true)) "&game_slug=fortnite" else ""
-                "https://dev.mossymodels.com/v1/models?search=$encoded&file_type=onnx$game&page=1&limit=25" to mapOf("Authorization" to "Bearer $apiKey")
+                "https://dev.mossymodels.com/v1/models?search=$encoded&file_type=onnx$game&page=1&page_size=25&sort=downloads" to mapOf("X-API-Key" to apiKey)
             }
             else -> error("Provider '$provider' has no implemented public catalog API.")
         }
@@ -122,12 +122,13 @@ object ModelProviderClient {
                 }
                 "MossyModels" -> {
                     val id = item.opt("id")?.toString() ?: item.optString("model_id")
-                    val name = item.optString("name", item.optString("title", "Model $id"))
+                    val name = item.optString("title", item.optString("name", "Model $id"))
                     if (id.isBlank()) continue
-                    val page = item.optString("url", "https://mossymodels.com/model/$id")
-                    out += ModelResult(provider, name, item.optString("author", item.optString("uploader", "Community")),
+                    val page = item.optString("site_url", item.optString("url", "https://mossymodels.com/model/$id"))
+                    val extension = item.optString("file_extension", item.optString("file_type", "onnx"))
+                    out += ModelResult(provider, name, item.optString("uploader", item.optString("author", "Community")),
                         item.optString("description", "Community ONNX model"),
-                        page, null, item.optString("file_type", "ONNX"), item.opt("downloads")?.toString() ?: "—", id)
+                        page, null, extension.uppercase(Locale.ROOT), item.opt("downloads")?.toString() ?: "—", id)
                 }
             }
         }
