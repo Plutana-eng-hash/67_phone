@@ -737,7 +737,15 @@ class MainActivity : Activity() {
                 "Selected graph API: ${execFile.name} · PTE · ExecuTorch runtime; task adapter required for overlay"
             else -> "SELECTED EXECUTORCH FILE MISSING: $execPath"
         }
-        modelStatus.text = listOfNotNull(poseStatus, targetStatus, genericStatus, execStatus).joinToString("\n")
+        val pendingPath = prefs.getString("pending_conversion_path", null)
+        val pendingFile = pendingPath?.let { File(it) }
+        val pendingStatus = when {
+            pendingPath.isNullOrBlank() -> null
+            pendingFile?.isFile == true && pendingFile.length() > 0L ->
+                "Selected conversion target: ${pendingFile.name} · ${pendingFile.extension.uppercase(Locale.ROOT)} · stored safely; not active for live detection"
+            else -> "SELECTED CONVERSION FILE MISSING: $pendingPath"
+        }
+        modelStatus.text = listOfNotNull(poseStatus, targetStatus, genericStatus, execStatus, pendingStatus).joinToString("\n")
     }
 
     private fun displayName(uri: Uri): String {
@@ -818,9 +826,21 @@ class MainActivity : Activity() {
                 temp.delete()
                 throw e
             }
+            val isExecuTorchProgram = extension == "pte" ||
+                (extension in setOf("pt", "pth") && ExecuTorchModelRuntime.hasProgramMagic(target))
             val prefs = getSharedPreferences("models", MODE_PRIVATE).edit()
                 .putString("last_imported_name", safeName)
                 .putString("last_imported_path", target.absolutePath)
+            when {
+                isExecuTorchProgram -> prefs
+                    .putString("selected_executorch_model_path", target.absolutePath)
+                    .putString("selected_executorch_model_name", safeName)
+                    .remove("pending_conversion_path")
+                    .remove("pending_conversion_name")
+                extension in setOf("pt", "pth", "safetensors") -> prefs
+                    .putString("pending_conversion_path", target.absolutePath)
+                    .putString("pending_conversion_name", safeName)
+            }
             if (extension == "tflite") {
                 val isKnownYolo = safeName.equals("PHI_AI_V3.tflite", true) ||
                     safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)
@@ -850,8 +870,9 @@ class MainActivity : Activity() {
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
             val detail = when (extension) {
                 "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
-                "pt" -> if (ExecuTorchModelRuntime.hasProgramMagic(target)) "ExecuTorch PTE program signature detected inside this .pt file. Open Module Center → Installed to validate and select it." else "PyTorch checkpoint saved. Convert it with the Python workflow; raw checkpoints do not run directly on Android."
-                "pth" -> if (ExecuTorchModelRuntime.hasProgramMagic(target)) "ExecuTorch PTE program signature detected inside this .pth file. Open Module Center → Installed to validate and select it." else "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
+                "pt" -> if (isExecuTorchProgram) "ExecuTorch program detected and selected in the graph library. It can be inspected/loaded by the bundled runtime, but still needs a task adapter for live overlay detection." else "PyTorch .pt checkpoint saved and selected as the conversion target. It is not the active detector; conversion requires its exact model architecture and export recipe."
+                "pth" -> if (isExecuTorchProgram) "ExecuTorch program detected and selected in the graph library. It can be inspected/loaded by the bundled runtime, but still needs a task adapter for live overlay detection." else "PyTorch .pth checkpoint saved and selected as the conversion target. It is not the active detector; conversion requires its exact model architecture and configuration. The RTMPose converter only applies to matching RTMPose-Tiny checkpoints."
+                "pte" -> "ExecuTorch program saved and selected in the graph library. It can be loaded/inspected, but a task-specific adapter is still needed for live overlay detection."
                 "onnx" -> "Saved to the generic ONNX Runtime graph library without assuming it is YOLO. Open Module Center → Installed → INSPECT; use TRY YOLO only if it passes the YOLO tensor contract."
                 "ort" -> "Selected for the generic ONNX Runtime graph API. Use Installed → INSPECT to view inputs/outputs; a task adapter is required to connect it to the live overlay."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
@@ -861,8 +882,18 @@ class MainActivity : Activity() {
                 "pb" -> "TensorFlow GraphDef saved. Convert it to LiteRT/TFLite with a compatible graph and op set before activation."
                 else -> "File saved locally. A compatible Android runtime and task-specific preprocessing/postprocessing adapter are required."
             }
-            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension selected=${extension == "tflite" || extension == "onnx" || extension == "ort"}")
-            showStatus("Model file imported", "$safeName · ${copied / 1024} KB. $detail")
+            val activeForOverlay = extension == "tflite" && !isExecuTorchProgram
+            val selectedForConversion = extension in setOf("pt", "pth", "safetensors") && !isExecuTorchProgram
+            val selectedGraph = isExecuTorchProgram
+            DebugLog.info("MODULE IMPORT_COMPLETE: $safeName bytes=$copied extension=$extension activeForOverlay=$activeForOverlay conversionTarget=$selectedForConversion graphSelected=$selectedGraph")
+            showStatus(
+                when {
+                    selectedForConversion -> "Checkpoint selected for conversion"
+                    selectedGraph -> "ExecuTorch graph selected"
+                    else -> "Model file imported"
+                },
+                "$safeName · ${copied / 1024} KB. $detail"
+            )
         } catch (e: Exception) {
             DebugLog.error("MODULE IMPORT_FAILED", e)
             modelStatus.text = "Import failed: ${e.message ?: e.javaClass.simpleName}"
