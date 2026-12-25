@@ -93,11 +93,23 @@ object ModelBundleImporter {
             if (!model.canonicalPath.startsWith(staging.canonicalPath + File.separator) ||
                 !model.isFile || model.length() == 0L) error("The model file declared by module.json is missing or empty")
             val adapter = json.optString("android_adapter", "none").lowercase(Locale.ROOT)
-            if (adapter !in setOf("none", "movenet_tflite", "yolo_tflite")) {
+            if (adapter !in setOf("none", "movenet_tflite", "yolo_tflite", "yolo_onnx", "onnx_generic", "ort_generic", "executorch_pte", "mediapipe_task")) {
                 error("Unknown Android adapter '$adapter'. This app version cannot activate it.")
             }
             if (adapter.endsWith("_tflite") && !model.name.endsWith(".tflite", true)) {
                 error("The $adapter adapter requires a .tflite model file")
+            }
+            if ((adapter == "yolo_onnx" || adapter == "onnx_generic") && !model.name.endsWith(".onnx", true)) {
+                error("The $adapter adapter requires an .onnx model file")
+            }
+            if (adapter == "ort_generic" && !model.name.endsWith(".ort", true)) {
+                error("The ort_generic adapter requires an .ort model file")
+            }
+            if (adapter == "executorch_pte" && !model.name.endsWith(".pte", true)) {
+                error("The executorch_pte adapter requires a .pte model file")
+            }
+            if (adapter == "mediapipe_task" && !model.name.endsWith(".task", true)) {
+                error("The mediapipe_task adapter requires a .task model file")
             }
             val expectedHash = json.optString("model_sha256").trim()
             if (expectedHash.isNotBlank() && !sha256(model).equals(expectedHash, true)) {
