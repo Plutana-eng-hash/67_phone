@@ -136,8 +136,11 @@ class YoloOnnxEngine(file: File) : Closeable {
                 }
                 val boxes = ArrayList<YoloBox>()
                 for (i in 0 until candidateCount) {
-                    var score = 0f
-                    for (f in 4 until featureCount) score = max(score, v(f, i))
+                    var classScore = 0f
+                    val firstClass = if (featureCount == 85) 5 else 4
+                    for (f in firstClass until featureCount) classScore = max(classScore, v(f, i))
+                    // YOLOv5 exports include objectness at channel 4; YOLOv8/11 do not.
+                    val score = if (featureCount == 85) v(4, i) * classScore else classScore
                     if (!score.isFinite() || score < threshold.coerceIn(.10f, .95f)) continue
                     var cx = v(0, i); var cy = v(1, i); var w = v(2, i); var h = v(3, i)
                     if (max(max(kotlin.math.abs(cx), kotlin.math.abs(w)), max(kotlin.math.abs(cy), kotlin.math.abs(h))) > 2f) {
