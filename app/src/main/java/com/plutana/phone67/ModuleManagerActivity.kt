@@ -785,7 +785,8 @@ class ModuleManagerActivity : Activity() {
         val isGenericOnnx = (isBundle && adapter in setOf("onnx_generic", "ort_generic")) ||
             (!isBundle && (file.extension.equals("onnx", true) || file.extension.equals("ort", true)))
         val isExecuTorch = (isBundle && adapter in setOf("executorch_generic", "executorch_pte")) ||
-            (!isBundle && file.extension.equals("pte", true))
+            (!isBundle && (file.extension.equals("pte", true) ||
+                (file.extension.lowercase(Locale.ROOT) in setOf("pt", "pth") && ExecuTorchModelRuntime.hasProgramMagic(file))))
         val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo"
         val isSelected = if (isGenericOnnx) {
             prefs.getString("selected_generic_model_path", null) == modelFile.absolutePath
@@ -854,6 +855,7 @@ class ModuleManagerActivity : Activity() {
             }
             "$description $status"
         } else when {
+            isExecuTorch -> "ExecuTorch program detected from its ET file signature. The bundled runtime can load it; this is not a raw Python checkpoint."
             isYolo -> if (modelFile.extension.equals("onnx", true)) "ONNX Runtime detector. Common YOLO ONNX image-detection exports are supported; other ONNX graph types need a task-specific adapter." else "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
             module?.compatible == true -> "Compatible with the built-in TFLite pose engine. Select to apply it to active detection."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
@@ -929,7 +931,7 @@ class ModuleManagerActivity : Activity() {
         } else if (isExecuTorch) {
             row.addView(action("INSPECT", false) { inspectExecuTorchModel(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
-        } else if (modelFile.extension.equals("pt", true) || modelFile.extension.equals("pth", true)) {
+        } else if (!isExecuTorch && (modelFile.extension.equals("pt", true) || modelFile.extension.equals("pth", true))) {
             row.addView(action("CONVERT", false) { showPyTorchConversionGuide(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
         }
@@ -1321,10 +1323,11 @@ class ModuleManagerActivity : Activity() {
         importPrefs.apply()
         DebugLog.info("MODULE_FILE_IMPORTED: name=${target.name} extension=$extension bytes=${target.length()} sha256=${sha256(target)}")
         renderList()
-        val importMessage = when (extension) {
-            "pte" -> "${target.name} imported. Open Installed, inspect it, then validate and select the ExecuTorch graph."
-            "pt" -> "${target.name} imported safely. Raw PyTorch files are not executed directly; use CONVERT for supported Ultralytics YOLO checkpoints."
-            "pth" -> "${target.name} imported safely. Raw weights need their matching architecture; use CONVERT for the supported RTMPose-Tiny checkpoint."
+        val isPteProgram = ExecuTorchModelRuntime.hasProgramMagic(target)
+        val importMessage = when {
+            extension == "pte" || isPteProgram -> "${target.name} imported. Its ExecuTorch program signature was recognized; open Installed to validate and select the graph."
+            extension == "pt" -> "${target.name} imported safely. Raw PyTorch files are not executed directly; use CONVERT for supported Ultralytics YOLO checkpoints."
+            extension == "pth" -> "${target.name} imported safely. Raw weights need their matching architecture; use CONVERT for the supported RTMPose-Tiny checkpoint."
             else -> "${target.name} imported. Open Installed, inspect its runtime contract, then select it only if a compatible task adapter exists."
         }
         android.widget.Toast.makeText(this, importMessage, android.widget.Toast.LENGTH_LONG).show()
