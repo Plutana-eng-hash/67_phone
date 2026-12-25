@@ -1220,6 +1220,9 @@ class DetectionService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
+        // Detach the callback before shutting down the executor so no new frame can
+        // be submitted after the cleanup barrier has been queued.
+        try { reader?.setOnImageAvailableListener(null, null) } catch (_: Exception) {}
         // Stop frame production first; the worker owns Images until its finally block.
         virtualDisplay?.release()
         projection?.stop()
