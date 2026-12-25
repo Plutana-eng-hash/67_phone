@@ -717,6 +717,7 @@ class ModuleManagerActivity : Activity() {
             file.extension.equals("pth", true) -> "PyTorch checkpoint. Use the Python conversion workflow with the matching architecture/config; a raw .pth is not an Android inference model."
             file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
             file.extension.equals("onnx", true) -> "ONNX Runtime can load this graph directly. Inspect exposes its tensor contract; common YOLO exports connect to live detection, while other tasks need a matching adapter."
+            file.extension.equals("ort", true) -> "ONNX Runtime can load this optimized graph directly. Inspect exposes its tensor contract; use the generic graph API until a task adapter is available."
             file.extension.equals("pte", true) -> "ExecuTorch program saved locally. Requires the ExecuTorch Android runtime and compatible backend."
             file.extension.equals("safetensors", true) -> "SafeTensors weights saved locally. Requires matching architecture/configuration to build an executable model."
             file.extension.equals("param", true) || file.extension.equals("bin", true) -> "NCNN model files must be installed as a matching .param + .bin ZIP bundle."
