@@ -491,7 +491,6 @@ class ModuleManagerActivity : Activity() {
                 })
                 mainContent.addView(hero)
             }
-            "browse" -> {            }
             "browse" -> {
                 val installed = installedFiles().map { it.name }.toSet()
                 val shown = modules.filter {
