@@ -97,14 +97,14 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(0, 0, 0)
         applyImmersiveNavigationBar()
 
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(6)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(7, 7, 9), Color.rgb(15, 13, 19))) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(6)); background = rounded(Color.rgb(8, 7, 11), 0) }
         // Rebuilt shell: brand header, page title, scrollable page content, fixed bottom navigation.
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(3), dp(5), dp(3), dp(12)) }
         val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandColumn.addView(TextView(this).apply { text = "67_phone"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif", Typeface.BOLD) })
-        brandColumn.addView(TextView(this).apply { text = "VISION  /  TRACKING  /  CONTROL"; textSize = 9f; letterSpacing = .16f; setTextColor(Color.rgb(143, 132, 158)) })
+        brandColumn.addView(TextView(this).apply { text = "67_phone"; textSize = 23f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif", Typeface.BOLD) })
+        brandColumn.addView(TextView(this).apply { text = "VISION  /  TRACKING"; textSize = 9f; letterSpacing = .12f; setTextColor(Color.rgb(166, 151, 184)) })
         header.addView(brandColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(TextView(this).apply { text = "67"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); background = GradientDrawable().apply { cornerRadius = dp(15).toFloat(); setColor(Color.rgb(77, 43, 112)); setStroke(dp(1), Color.rgb(130, 91, 170)) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        header.addView(TextView(this).apply { text = "67"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); background = rounded(Color.rgb(111, 67, 163), dp(10)) }, LinearLayout.LayoutParams(dp(42), dp(42)))
         root.addView(header)
         pageTitle = TextView(this).apply { text = "Dashboard"; textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(Color.rgb(247, 244, 250)); setPadding(dp(2), dp(2), dp(2), 0) }
         pageSubtitle = TextView(this).apply { text = "Your live detection workspace"; textSize = 12f; setTextColor(Color.rgb(151, 143, 160)); setPadding(dp(2), dp(2), dp(2), dp(12)) }
@@ -115,8 +115,8 @@ class MainActivity : Activity() {
         pages.forEach { (tab, page) -> page.visibility = if (tab == "HOME") View.VISIBLE else View.GONE; contentFrame.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
         val contentScroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false; setPadding(0, 0, 0, dp(8)); overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS; addView(contentFrame) }
         root.addView(contentScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(7), dp(3), dp(4)); background = GradientDrawable().apply { cornerRadius = dp(21).toFloat(); setColor(Color.rgb(19, 18, 23)); setStroke(dp(1), Color.rgb(43, 39, 49)) } }
-        val navItems = listOf("HOME" to "⌂", "DETECT" to "◎", "CONTROL" to "⌖", "STYLE" to "✧", "MORE" to "•••")
+        val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(6), dp(3), dp(4)); background = rounded(Color.rgb(17, 14, 22), dp(14)) }
+        val navItems = listOf("HOME" to "⌂", "DETECT" to "◉", "CONTROL" to "⌖", "STYLE" to "▤", "MORE" to "⋯")
         navItems.forEach { (tab, glyph) -> val button = TextView(this).apply { text = glyph + "\n" + tab; gravity = Gravity.CENTER; textSize = 9f; letterSpacing = .025f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(2), dp(5), dp(2), dp(5)); minHeight = dp(54); setOnClickListener { selectTab(tab) } }; tabButtons[tab] = button; tabBar.addView(button, LinearLayout.LayoutParams(0, dp(58), 1f).apply { leftMargin = dp(2); rightMargin = dp(2) }) }
         root.addView(tabBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         selectTab("HOME")
@@ -144,15 +144,6 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(tabPages.getValue("HOME")) {
-            addHeading(this, "Quick launch", "Jump straight to the tools you use most.")
-            val shortcuts = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            listOf(Triple("MODELS", "DETECT", Color.rgb(65, 48, 89)), Triple("AIM", "CONTROL", Color.rgb(48, 68, 62)), Triple("OVERLAY", "STYLE", Color.rgb(65, 55, 43))).forEach { item ->
-                val shortcut = TextView(this@MainActivity).apply { text = item.first; gravity = Gravity.CENTER; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); background = rounded(item.third, dp(13)); setOnClickListener { selectTab(item.second) } }
-                shortcuts.addView(shortcut, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-            }
-            addView(shortcuts)
-        }
         addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Main errors & module diagnostics", "Shows all recorded events, not just errors: active module names, model changes, downloads, validation, runtime status, warnings, and full failures.")
             val terminal = TextView(this@MainActivity).apply {
@@ -162,7 +153,7 @@ class MainActivity : Activity() {
                 typeface = Typeface.MONOSPACE
                 setTextColor(Color.rgb(235, 205, 205))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(Color.rgb(7, 7, 7), dp(14))
+                background = rounded(Color.rgb(10, 9, 13), dp(10))
                 maxHeight = dp(190)
                 setTextIsSelectable(true)
             }
@@ -193,7 +184,7 @@ class MainActivity : Activity() {
                 textSize = 13f
                 setTextColor(Color.rgb(180, 180, 180))
                 setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(Color.rgb(29, 29, 29), dp(14))
+                background = rounded(Color.rgb(25, 21, 31), dp(10))
             })
             globalMouseStatus = TextView(this@MainActivity).apply {
                 textSize = 12f
@@ -244,34 +235,6 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(tabPages.getValue("STYLE")) {
-            addHeading(this, "Detection display", "Choose which live detection layers appear over the captured screen.")
-            val visOptions = listOf(
-                "DETECTION BOXES" to ("show_boxes" to false),
-                "SKELETON LINES" to ("show_skeleton" to true),
-                "POSE MESH" to ("show_mesh" to false),
-                "JOINT DOTS" to ("draw_show_joints" to true),
-                "PERSON LABELS" to ("draw_show_names" to true),
-                "CONFIDENCE" to ("show_confidence" to false),
-                "DETECTED COUNT" to ("show_detection_count" to true),
-                "MODULE NAME" to ("show_module_status" to true),
-                "JOINT ANNOTATIONS" to ("show_joint_labels" to false)
-            )
-            visOptions.chunked(2).forEach { pair ->
-                val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                pair.forEachIndexed { index, option ->
-                    row.addView(createMiniToggle(option.first, option.second.first, option.second.second),
-                        LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (index == 0) rightMargin = dp(5) else leftMargin = dp(5) })
-                }
-                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, dp(48), 1f))
-                addView(row)
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = "The mesh is a lightweight 2D surface guide derived from the detected pose landmarks. It adds no model inference and does not replace the AI model."
-                textSize = 11f; setTextColor(Color.rgb(145,145,145)); setPadding(0,dp(9),0,0)
-            })
-        }
-
         addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Mouse aim control", "The floating MOUSE button enables target guidance while held. It does not swipe, tap, or drag the phone screen.")
             val hold = Button(this@MainActivity).apply {
@@ -279,7 +242,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 15f
                 setTextColor(Color.WHITE)
-                background = rounded(Color.rgb(76, 42, 112), dp(18))
+                background = rounded(Color.rgb(111, 67, 163), dp(12))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(8) }
                 setOnTouchListener { view, event ->
                     val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
@@ -299,7 +262,7 @@ class MainActivity : Activity() {
                             prefs.edit().putBoolean("mouse_assist_active", true).apply()
                             view.isPressed = true
                             view.alpha = 0.82f
-                            view.background = rounded(Color.rgb(28, 116, 78), dp(18))
+                            view.background = rounded(Color.rgb(142, 92, 201), dp(12))
                             DebugLog.info("AIM page button DOWN; source=${event.source}, pointer=${event.getPointerId(0)}")
                             showStatus("Mouse aim guidance active", "Button held. The detected target is shown as a visual guide.")
                             true
@@ -389,80 +352,60 @@ class MainActivity : Activity() {
         }
 
         addCard(tabPages.getValue("STYLE")) {
-            addHeading(this, "Overlay controls & style", "Choose exactly what is drawn over other apps. FPS is shown in the small overlay HUD.")
-            val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
-            rowOne.addView(createMiniToggle("SKELETON", "show_skeleton", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            addView(rowOne)
-            val rowTwo = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            rowTwo.addView(createMiniToggle("POINT MARKERS", "show_markers", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
-            rowTwo.addView(createMiniToggle("FLOATING HOLD", "show_hold", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            addView(rowTwo)
-            val detectionTuneRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            detectionTuneRow.addView(createMiniToggle("POSE MESH", "show_mesh", false), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            detectionTuneRow.addView(createMiniToggle("CONFIDENCE %", "show_confidence", false), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(detectionTuneRow)
-            val annotationRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
-            annotationRow.addView(createMiniToggle("BOX CORNERS", "show_box_corners", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            annotationRow.addView(createMiniToggle("BOX FILL", "show_box_fill", false), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(annotationRow)
-            val targetRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
-            targetRow.addView(createMiniToggle("TARGET RETICLE", "show_target_marker", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            targetRow.addView(createMiniToggle("LABEL BACKGROUND", "show_label_background", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(targetRow)
-            val nameRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
-            nameRow.addView(createMiniToggle("ENEMY / PERSON NAMES", "draw_show_names", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            nameRow.addView(createMiniToggle("TRACK IDS", "show_track_id", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(nameRow)
-            addView(createMiniToggle("SHOW DETECTED CLASS NAME", "show_enemy_class", true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(7) })
-            addView(createMiniToggle("JOINT NAME ANNOTATIONS", "show_joint_labels", false), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(7) })
-            val predictionRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
-            predictionRow.addView(createNumberSetting("PREDICTION MIN", "prediction_confidence_percent", 10, 95, 25, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            predictionRow.addView(createNumberSetting("MESH JOINT MIN", "mesh_confidence_percent", 10, 95, 28, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(predictionRow)
-            addView(createNumberSetting("DETECTION BOX SIZE", "detection_box_scale_percent", 50, 180, 100, "%"), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(7) })
-            val labelRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            labelRow.addView(createMiniToggle("DRAG LABEL", "show_drag_label", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
-            labelRow.addView(createMiniToggle("MOVE LABEL", "show_move_label", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            addView(labelRow)
-            val trackingRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
-            trackingRow.addView(createMiniToggle("TRACK PERSON", "track_person", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
-            trackingRow.addView(createMiniToggle("FPS HUD", "show_fps", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
-            addView(trackingRow)
-            addView(TextView(this@MainActivity).apply {
-                text = "HOLD button appearance"
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(225, 225, 225))
-                setPadding(0, dp(14), 0, dp(5))
-            })
-            val styleRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            styleRow.addView(createNumberSetting("SIZE", "hold_size_dp", 48, 160, 64, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            styleRow.addView(createNumberSetting("OPACITY", "hold_opacity", 0, 100, 78, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
-            styleRow.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(styleRow)
-            addView(TextView(this@MainActivity).apply { text="DRAW CUSTOMIZATION"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(225,225,225)); setPadding(0,dp(14),0,dp(5)) })
-            val drawRow = LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL }
-            drawRow.addView(createCycleSetting("BONE COLOR","draw_color",intArrayOf(0,1,2,3),arrayOf("White","Purple","Mint","Red")),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
-            drawRow.addView(createCycleSetting("THICKNESS","draw_thickness",intArrayOf(1,2,3,4),arrayOf("Thin","Normal","Bold","Heavy")),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
-            addView(drawRow)
-            val markerSizeRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
-            markerSizeRow.addView(createNumberSetting("MOVE DOT SIZE", "move_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            markerSizeRow.addView(createNumberSetting("DRAG DOT SIZE", "drag_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(markerSizeRow)
-            val centerRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
-            centerRow.addView(createMiniToggle("CENTER MARKER", "show_center_marker", true), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-            centerRow.addView(createNumberSetting("CENTER SIZE", "center_marker_size_dp", 4, 80, 18, " dp"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-            addView(centerRow)
-            addActionButton(this, "Open custom color picker", false) { showDrawColorPicker() }
-            addActionButton(this, "Reset to preset color", false) {
-                getSharedPreferences("screen_points", MODE_PRIVATE).edit().remove("draw_color_custom").apply()
-                sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+            addHeading(this, "Overlay appearance", "Global HUD controls live here. Model-specific boxes, names, skeletons and annotations are configured on each model card.")
+            val globalRows = listOf(
+                "POINT MARKERS" to ("show_markers" to true),
+                "FLOATING HOLD" to ("show_hold" to true),
+                "DRAG LABEL" to ("show_drag_label" to true),
+                "MOVE LABEL" to ("show_move_label" to true),
+                "TRACK PERSON" to ("track_person" to true),
+                "FPS HUD" to ("show_fps" to true)
+            )
+            globalRows.chunked(2).forEach { pair ->
+                val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                pair.forEachIndexed { index, option ->
+                    row.addView(createMiniToggle(option.first, option.second.first, option.second.second),
+                        LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (index == 0) rightMargin = dp(4) else leftMargin = dp(4) })
+                }
+                addView(row)
             }
-            val drawRow2=LinearLayout(this@MainActivity).apply { orientation=LinearLayout.HORIZONTAL;setPadding(0,dp(7),0,0) }
-            drawRow2.addView(createMiniToggle("JOINT DOTS","draw_show_joints",true),LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin=dp(5) })
-            drawRow2.addView(createMiniToggle("PERSON LABELS","draw_show_names",true),LinearLayout.LayoutParams(0,dp(48),1f).apply { leftMargin=dp(5) })
-            addView(drawRow2)
+            addView(TextView(this@MainActivity).apply {
+                text = "THRESHOLDS & SIZE"
+                textSize = 11f; letterSpacing = .08f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(190, 155, 245)); setPadding(0, dp(16), 0, dp(7))
+            })
+            val predictionRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            predictionRow.addView(createNumberSetting("PREDICTION MIN", "prediction_confidence_percent", 10, 95, 25, "%"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            predictionRow.addView(createNumberSetting("MESH JOINT MIN", "mesh_confidence_percent", 10, 95, 28, "%"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            addView(predictionRow)
+            addView(createNumberSetting("DETECTION BOX SIZE", "detection_box_scale_percent", 50, 180, 100, "%"), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(8) })
+            addView(TextView(this@MainActivity).apply {
+                text = "HOLD CONTROL"
+                textSize = 11f; letterSpacing = .08f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(190, 155, 245)); setPadding(0, dp(16), 0, dp(7))
+            })
+            val holdStyle = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            holdStyle.addView(createNumberSetting("SIZE", "hold_size_dp", 48, 160, 64, " dp"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            holdStyle.addView(createNumberSetting("OPACITY", "hold_opacity", 0, 100, 78, "%"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+            holdStyle.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            addView(holdStyle)
+            addView(TextView(this@MainActivity).apply {
+                text = "DRAW STYLE"
+                textSize = 11f; letterSpacing = .08f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(190, 155, 245)); setPadding(0, dp(16), 0, dp(7))
+            })
+            val drawStyle = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            drawStyle.addView(createCycleSetting("LINE COLOR", "draw_color", intArrayOf(0, 1, 2, 3), arrayOf("White", "Purple", "Mint", "Red")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            drawStyle.addView(createCycleSetting("THICKNESS", "draw_thickness", intArrayOf(1, 2, 3, 4), arrayOf("Thin", "Normal", "Bold", "Heavy")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            addView(drawStyle)
+            val markerSizeRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+            markerSizeRow.addView(createNumberSetting("MOVE DOT SIZE", "move_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            markerSizeRow.addView(createNumberSetting("DRAG DOT SIZE", "drag_dot_size_dp", 3, 60, 13, " dp"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            addView(markerSizeRow)
+            val centerRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+            centerRow.addView(createMiniToggle("CENTER MARKER", "show_center_marker", true), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            centerRow.addView(createNumberSetting("CENTER SIZE", "center_marker_size_dp", 4, 80, 18, " dp"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            addView(centerRow)
         }
 
         addCard(tabPages.getValue("MORE")) {
@@ -529,21 +472,20 @@ class MainActivity : Activity() {
         tabPages.forEach { (name, page) -> page.visibility = if (name == tab) View.VISIBLE else View.GONE }
         tabButtons.forEach { (name, button) ->
             val selected = name == tab
-            button.setTextColor(if (selected) Color.WHITE else Color.rgb(139, 133, 148))
-            button.background = rounded(if (selected) Color.rgb(78, 46, 111) else Color.TRANSPARENT, dp(15))
+            button.setTextColor(if (selected) Color.rgb(224, 205, 255) else Color.rgb(145, 139, 154))
+            button.background = rounded(if (selected) Color.rgb(57, 35, 79) else Color.TRANSPARENT, dp(10))
         }
     }
 
     private fun addCard(parent: LinearLayout, build: LinearLayout.() -> Unit) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(17), dp(17), dp(17), dp(17))
-            background = rounded(Color.rgb(21, 21, 21), dp(22))
-            elevation = dp(3).toFloat()
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            background = rounded(Color.rgb(19, 16, 24), dp(14))
         }
         card.build()
         parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(14)
+            bottomMargin = dp(9)
         })
     }
 
@@ -568,7 +510,7 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 14f
             setTextColor(if (primary) Color.WHITE else Color.rgb(225, 225, 225))
-            background = rounded(if (primary) Color.rgb(42, 42, 42) else Color.rgb(39, 39, 39), dp(15))
+            background = rounded(if (primary) Color.rgb(111, 67, 163) else Color.rgb(27, 23, 33), dp(10))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(49)).apply { topMargin = dp(7) }
             setOnClickListener { action() }
         }
@@ -580,8 +522,8 @@ class MainActivity : Activity() {
         fun render(view: TextView) {
             val enabled = prefs.getBoolean(key, defaultValue)
             view.text = "$label  ·  ${if (enabled) "ON" else "OFF"}"
-            view.setTextColor(if (enabled) Color.rgb(225, 225, 225) else Color.rgb(150, 150, 150))
-            view.background = rounded(if (enabled) Color.rgb(35, 35, 35) else Color.rgb(29, 29, 29), dp(13))
+            view.setTextColor(if (enabled) Color.rgb(236, 226, 250) else Color.rgb(151, 145, 160))
+            view.background = rounded(if (enabled) Color.rgb(65, 43, 88) else Color.rgb(25, 22, 30), dp(9))
         }
         return TextView(this).apply {
             gravity = Gravity.CENTER
@@ -611,7 +553,7 @@ class MainActivity : Activity() {
             letterSpacing = .02f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(225, 225, 225))
-            background = rounded(Color.rgb(35, 35, 35), dp(12))
+            background = rounded(Color.rgb(27, 23, 33), dp(9))
             render(this)
             setOnClickListener {
                 val picker = android.widget.NumberPicker(this@MainActivity).apply {
