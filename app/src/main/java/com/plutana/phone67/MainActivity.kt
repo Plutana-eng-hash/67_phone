@@ -843,15 +843,25 @@ class MainActivity : Activity() {
                 .putString("last_imported_name", safeName)
                 .putString("last_imported_path", target.absolutePath)
             if (extension == "tflite") {
-                prefs.putString("selected_name", safeName)
-                    .putString("selected_tflite", target.absolutePath)
-                    .putString("selected_detector", "pose")
+                val isKnownYolo = safeName.equals("PHI_AI_V3.tflite", true) ||
+                    safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)
+                if (isKnownYolo) {
+                    prefs.putString("selected_name", safeName)
+                        .putString("selected_yolo_tflite", target.absolutePath)
+                        .putString("selected_detector", "yolo")
+                    DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=yolo_tflite path=${target.absolutePath}")
+                } else {
+                    prefs.putString("selected_name", safeName)
+                        .putString("selected_tflite", target.absolutePath)
+                        .putString("selected_detector", "pose")
+                    DebugLog.info("MODULE IMPORT_ADAPTER_RESOLVED: name=$safeName adapter=pose_tflite path=${target.absolutePath}; generic TFLite requires a MoveNet-compatible tensor contract")
+                }
             }
             prefs.apply()
             refreshModelStatus()
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
             val detail = when (extension) {
-                "tflite" -> "The built-in pose adapter will inspect input/output tensor contracts before activation. YOLO TFLite files should be imported as a module ZIP with android_adapter=yolo_tflite."
+                "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
                 "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
                 "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
                 "onnx" -> "ONNX model saved. ONNX Runtime is a separate runtime and a task-specific adapter is still required before live detection."
