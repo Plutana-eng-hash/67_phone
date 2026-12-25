@@ -1318,10 +1318,9 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-}
-
     override fun onDestroy() {
         pendingSearchRender?.let(searchRenderHandler::removeCallbacks)
         pendingSearchRender = null
         super.onDestroy()
     }
+}
