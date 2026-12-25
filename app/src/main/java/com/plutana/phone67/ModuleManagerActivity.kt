@@ -646,7 +646,7 @@ class ModuleManagerActivity : Activity() {
             file.name.equals("phi-ai-v3-enemy-yolo.tflite", true) ||
             modelFile.name.equals("PHI_AI_V3.tflite", true) ||
             modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
-        val isYolo = if (isBundle) adapter == "yolo_tflite" else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo"
+        val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo" || file.extension.equals("onnx", true)
         val isSelected = if (isYolo) {
             prefs.getString("selected_yolo_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "yolo"
@@ -704,7 +704,7 @@ class ModuleManagerActivity : Activity() {
             }
             "$description $status"
         } else when {
-            isYolo -> "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
+            isYolo -> if (modelFile.extension.equals("onnx", true)) "ONNX Runtime detector. Common YOLO ONNX image-detection exports are supported; other ONNX graph types need a task-specific adapter." else "YOLO Enemy detector. Drives the MOVE target while MoveNet remains available for skeletons."
             module?.compatible == true -> "Compatible with the built-in TFLite pose engine. Select to apply it to active detection."
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
             file.extension.equals("pth", true) -> "PyTorch checkpoint. Use the Python conversion workflow with the matching architecture/config; a raw .pth is not an Android inference model."
@@ -724,7 +724,7 @@ class ModuleManagerActivity : Activity() {
             clipToPadding = false
             setPadding(0, dp(2), 0, dp(2))
         }
-        val canActivate = if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
+        val canActivate = if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
         row.addView(action(
             when {
                 isSelected -> "✓ ACTIVE"
@@ -888,7 +888,7 @@ class ModuleManagerActivity : Activity() {
             .apply()
         DebugLog.info("MODULE SELECTED_LOCAL_YOLO: name=${file.name} path=${file.absolutePath} exists=${file.isFile} bytes=${file.length()}")
         sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
-        android.widget.Toast.makeText(this, "Selected local YOLO model: ${file.name}. Applying it now.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(this, "Selected local ${if (file.extension.equals("onnx", true)) "ONNX YOLO" else "YOLO TFLite"} model: ${file.name}. Applying it now.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun confirmDelete(file: File) {
