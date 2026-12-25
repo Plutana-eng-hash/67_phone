@@ -827,7 +827,7 @@ class DetectionService : Service() {
                 lp.height = size
             }
             lp.alpha = prefs.getInt("hold_opacity", 78).coerceIn(0, 100) / 100f
-            val colors = intArrayOf(Color.rgb(80, 80, 80), Color.rgb(104, 104, 104), Color.rgb(114, 114, 114), Color.rgb(57, 57, 57))
+            val colors = intArrayOf(Color.rgb(103, 66, 145), Color.rgb(20, 17, 25))
             val tint = colors[prefs.getInt("hold_color", 0).coerceIn(0, colors.lastIndex)]
             (holdControl?.background as? GradientDrawable)?.setColor(Color.argb(205, Color.red(tint), Color.green(tint), Color.blue(tint)))
             try { holdControl?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(it, lp) } } catch (e: Exception) { DebugLog.error("Could not apply floating HOLD appearance", e) }
