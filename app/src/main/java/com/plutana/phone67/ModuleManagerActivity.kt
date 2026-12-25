@@ -640,7 +640,6 @@ class ModuleManagerActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(if (module.compatible) Color.rgb(150, 205, 170) else Color.rgb(215, 175, 125))
         })
-        if (module.compatible) addModuleOverlayControls(card, module)
         if (module.id in busyIds) {
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
@@ -698,12 +697,6 @@ class ModuleManagerActivity : Activity() {
             stem.contains("movenet") -> "module_movenet_multipose_lightning"
             else -> "module_${stem.ifBlank { "custom_model" }}"
         }
-    }
-
-    private fun addModuleOverlayControls(parent: LinearLayout, module: Module) {
-        addOverlaySettings(parent, overlayPrefsPrefix(fileName(module)), module.id,
-            module.id == "phi-ai-v3-enemy-yolo",
-            if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY ANNOTATIONS" else "POSE ANNOTATIONS")
     }
 
     private fun addInstalledOverlayControls(parent: LinearLayout, modelFile: File, isEnemy: Boolean) {
@@ -931,7 +924,9 @@ class ModuleManagerActivity : Activity() {
             else -> "Stored locally. No compatible runtime is registered for this file yet."
         }
         card.addView(label(runtimeNote).apply { setPadding(0, dp(9), 0, dp(8)) })
-        if (isYolo || (module?.compatible == true && !isGenericOnnx)) addInstalledOverlayControls(card, modelFile, isYolo)
+        if (isYolo || file.extension.equals("tflite", true) || module?.compatible == true) {
+            addInstalledOverlayControls(card, modelFile, isYolo)
+        }
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
