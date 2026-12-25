@@ -145,7 +145,11 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             half.rewind()
             OnnxTensor.createTensor(env, half, inputShape, ai.onnxruntime.OnnxJavaType.FLOAT16)
         } else {
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), inputShape)
+            val bytes = ByteBuffer.allocateDirect(inputValues.size * 4).order(ByteOrder.nativeOrder())
+            val floats = bytes.asFloatBuffer()
+            floats.put(inputValues)
+            floats.rewind()
+            OnnxTensor.createTensor(env, floats, inputShape)
         }
         try {
             val result = session.run(mapOf(inputName to tensor))
