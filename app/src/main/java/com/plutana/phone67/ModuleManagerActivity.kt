@@ -646,7 +646,7 @@ class ModuleManagerActivity : Activity() {
             file.name.equals("phi-ai-v3-enemy-yolo.tflite", true) ||
             modelFile.name.equals("PHI_AI_V3.tflite", true) ||
             modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
-        val isGenericOnnx = isBundle && adapter in setOf("onnx_generic", "ort_generic")
+        val isGenericOnnx = (isBundle && adapter in setOf("onnx_generic", "ort_generic")) || (!isBundle && file.extension.equals("ort", true))
         val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo" || file.extension.equals("onnx", true)
         val isSelected = if (isGenericOnnx) {
             prefs.getString("selected_generic_model_path", null) == modelFile.absolutePath
@@ -704,6 +704,9 @@ class ModuleManagerActivity : Activity() {
             val status = when (adapter) {
                 "movenet_tflite" -> "MoveNet TFLite adapter available; exact tensor contract is checked on load."
                 "yolo_tflite" -> "YOLO TFLite adapter available; exact tensor contract is checked on load."
+                "yolo_onnx" -> "Direct ONNX Runtime YOLO adapter; image input and detection output contracts are validated on load."
+                "onnx_generic" -> "Direct ONNX Runtime graph API; inspect all inputs/outputs and execute with caller-prepared tensors. A task adapter is needed for overlay output."
+                "ort_generic" -> "Direct ONNX Runtime ORT graph API; inspect all inputs/outputs and execute with caller-prepared tensors. A task adapter is needed for overlay output."
                 else -> "Package stored with all files; Android runtime adapter is not available yet."
             }
             "$description $status"
@@ -713,7 +716,7 @@ class ModuleManagerActivity : Activity() {
             file.extension.equals("pt", true) -> "PyTorch .pt file stored locally. It needs a compatible Android runtime and model adapter before it can run."
             file.extension.equals("pth", true) -> "PyTorch checkpoint. Use the Python conversion workflow with the matching architecture/config; a raw .pth is not an Android inference model."
             file.extension.equals("task", true) -> "MediaPipe task bundle stored locally. Requires the MediaPipe Tasks runtime and coordinate adapter."
-            file.extension.equals("onnx", true) -> "ONNX graph saved locally. Requires ONNX Runtime and a task-specific input/output adapter before activation."
+            file.extension.equals("onnx", true) -> "ONNX Runtime can load this graph directly. Inspect exposes its tensor contract; common YOLO exports connect to live detection, while other tasks need a matching adapter."
             file.extension.equals("pte", true) -> "ExecuTorch program saved locally. Requires the ExecuTorch Android runtime and compatible backend."
             file.extension.equals("safetensors", true) -> "SafeTensors weights saved locally. Requires matching architecture/configuration to build an executable model."
             file.extension.equals("param", true) || file.extension.equals("bin", true) -> "NCNN model files must be installed as a matching .param + .bin ZIP bundle."
@@ -958,6 +961,9 @@ class ModuleManagerActivity : Activity() {
                 }
                 if (prefs.getString("selected_yolo_tflite", null) == bundleModelPath) {
                     prefs.edit().remove("selected_yolo_tflite").remove("selected_name").apply()
+                }
+                if (prefs.getString("selected_generic_model_path", null) == bundleModelPath) {
+                    prefs.edit().remove("selected_generic_model_path").remove("selected_generic_model_name").apply()
                 }
                 if (prefs.getString("pending_conversion_path", null) == bundleModelPath ||
                     prefs.getString("pending_conversion_path", null) == file.absolutePath) {
