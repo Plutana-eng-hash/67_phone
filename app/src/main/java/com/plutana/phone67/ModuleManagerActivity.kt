@@ -654,6 +654,9 @@ class ModuleManagerActivity : Activity() {
             prefs.getString("selected_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "pose"
         }
+        // A pending conversion target is a saved choice, never a claim of active inference.
+        val isPendingConversion = !isSelected &&
+            prefs.getString("pending_conversion_path", null) == modelFile.absolutePath
         val card = card().apply {
             background = rounded(Color.rgb(20, 20, 23))
             setPadding(dp(13), dp(13), dp(13), dp(13))
@@ -680,10 +683,14 @@ class ModuleManagerActivity : Activity() {
         val displayFormat = manifest?.optString("format")?.takeIf { it.isNotBlank() } ?: file.extension.ifBlank { "bundle" }
         val displaySize = if (file.isDirectory) folderSize(file) else file.length()
         details.addView(label("${displayFormat.uppercase(Locale.ROOT)}  ·  ${formatSize(displaySize)}"))
-        details.addView(label(if (isSelected) "ACTIVE MODEL" else "SAVED ON THIS DEVICE").apply {
+        details.addView(label(when {
+            isSelected -> "ACTIVE MODEL"
+            isPendingConversion -> "SELECTED · CONVERSION / ADAPTER REQUIRED"
+            else -> "SAVED ON THIS DEVICE"
+        }).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(if (isSelected) Color.rgb(165, 220, 180) else Color.rgb(160, 160, 170))
+            setTextColor(if (isSelected) Color.rgb(165, 220, 180) else if (isPendingConversion) Color.rgb(220, 185, 130) else Color.rgb(160, 160, 170))
         })
         header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(header)
@@ -721,23 +728,31 @@ class ModuleManagerActivity : Activity() {
         row.addView(action(
             when {
                 isSelected -> "✓ ACTIVE"
+                isPendingConversion -> "✓ SELECTED"
                 canActivate -> "SELECT"
-                else -> "SELECT · UNSUPPORTED"
+                else -> "SELECT FOR CONVERSION"
             },
-            canActivate && !isSelected
+            !isSelected
         ) {
             if (canActivate) {
                 if (isYolo) activateYolo(modelFile) else activate(modelFile)
+                prefs.edit().remove("pending_conversion_path").remove("pending_conversion_name").apply()
                 renderList()
             } else {
+                prefs.edit()
+                    .putString("pending_conversion_path", modelFile.absolutePath)
+                    .putString("pending_conversion_name", manifest?.optString("name")?.takeIf { it.isNotBlank() } ?: file.name)
+                    .apply()
+                DebugLog.warn("MODULE SELECTED_FOR_CONVERSION: name=${file.name} format=${file.extension} path=${modelFile.absolutePath}; not active until a compatible Android adapter is installed")
                 android.widget.Toast.makeText(
                     this,
-                    "This file is saved, but its model runtime is not supported yet.",
+                    "Selected ${file.name} as the conversion target. It is saved as your choice, but cannot run until its matching Android runtime/adapter is available.",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
+                renderList()
             }
         }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
-        row.getChildAt(0).isEnabled = canActivate && !isSelected
+        row.getChildAt(0).isEnabled = !isSelected
         row.addView(action("DELETE", false) { confirmDelete(file) },
             LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(4) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
