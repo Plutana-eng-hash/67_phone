@@ -126,6 +126,7 @@ class ModuleManagerActivity : Activity() {
     private var busyIds = mutableSetOf<String>()
     private val downloadProgress = mutableMapOf<String, Int>()
     private val progressViews = mutableMapOf<String, Pair<ProgressBar, TextView>>()
+    private val expandedOverlayIds = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -675,6 +676,7 @@ class ModuleManagerActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(if (module.compatible) Color.rgb(150, 205, 170) else Color.rgb(215, 175, 125))
         })
+        if (module.compatible) addModuleOverlayControls(card, module)
         if (module.id in busyIds) {
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
@@ -722,6 +724,65 @@ class ModuleManagerActivity : Activity() {
             rightMargin = dp(1)
         })
         addAnimatedCard(card)
+    }
+
+    private fun addModuleOverlayControls(parent: LinearLayout, module: Module) {
+        val isEnemy = module.id == "phi-ai-v3-enemy-yolo"
+        val prefix = if (isEnemy) "phi" else "movenet"
+        val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+        val expanded = expandedOverlayIds.contains(module.id)
+        parent.addView(action(if (expanded) "HIDE MODULE OVERLAY SETTINGS  −" else "CUSTOMIZE THIS MODULE  +", false) {
+            if (expandedOverlayIds.contains(module.id)) expandedOverlayIds.remove(module.id) else expandedOverlayIds.add(module.id)
+            renderList()
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
+        if (!expanded) return
+        parent.addView(label(if (isEnemy) "ENEMY ANNOTATIONS · These settings apply when this YOLO detector is active." else "POSE ANNOTATIONS · These settings apply when MoveNet is active.").apply {
+            textSize = 10f
+            setTextColor(Color.rgb(190, 165, 255))
+            setPadding(0, dp(7), 0, dp(5))
+        })
+        val options = if (isEnemy) listOf(
+            Triple("BOXES", "${prefix}_show_boxes", true),
+            Triple("NAMES", "${prefix}_show_names", true),
+            Triple("CONFIDENCE", "${prefix}_show_confidence", true),
+            Triple("CORNER HIGHLIGHTS", "${prefix}_show_box_corners", true),
+            Triple("TARGET RETICLE", "${prefix}_show_target_marker", true),
+            Triple("BOX FILL", "${prefix}_show_box_fill", false)
+        ) else listOf(
+            Triple("SKELETON", "${prefix}_show_skeleton", true),
+            Triple("PERSON NAMES", "${prefix}_show_names", true),
+            Triple("CONFIDENCE", "${prefix}_show_confidence", false),
+            Triple("JOINT DOTS", "${prefix}_show_joints", true),
+            Triple("POSE MESH", "${prefix}_show_mesh", false),
+            Triple("PERSON BOXES", "${prefix}_show_boxes", false)
+        )
+        options.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { index, option ->
+                val enabled = prefs.getBoolean(option.second, option.third)
+                val control = TextView(this).apply {
+                    gravity = Gravity.CENTER
+                    textSize = 9f
+                    typeface = Typeface.DEFAULT_BOLD
+                    minHeight = dp(44)
+                    text = "${option.first} · ${if (enabled) "ON" else "OFF"}"
+                    setTextColor(if (enabled) Color.WHITE else Color.rgb(145, 145, 145))
+                    background = rounded(if (enabled) Color.rgb(49, 37, 64) else Color.rgb(27, 27, 30))
+                    setOnClickListener {
+                        val next = !prefs.getBoolean(option.second, option.third)
+                        prefs.edit().putBoolean(option.second, next).apply()
+                        DebugLog.info("MODULE_OVERLAY_SETTING module=${module.id} key=${option.second} enabled=$next")
+                        sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
+                        renderList()
+                    }
+                }
+                row.addView(control, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                    if (index == 0) rightMargin = dp(5) else leftMargin = dp(5)
+                })
+            }
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(44), 1f))
+            parent.addView(row, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
+        }
     }
 
     private fun addAnimatedCard(view: View) {
