@@ -42,6 +42,7 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
     private var mappedHeight = -1
     private val featureCount: Int
     private val candidateCount: Int
+    private val postNmsRows: Boolean
 
     init {
         require(modelFile.isFile && modelFile.length() > 0L) { "YOLO TFLite model is missing or empty" }
@@ -88,7 +89,9 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
             channelsFirst = outputShape[1] <= 256 && outputShape[2] > outputShape[1]
             featureCount = if (channelsFirst) outputShape[1] else outputShape[2]
             candidateCount = if (channelsFirst) outputShape[2] else outputShape[1]
-            require(featureCount >= 5 && candidateCount >= 100) { "Unrecognized YOLO detection output: ${outputShape.contentToString()}" }
+            require(featureCount >= 5 && candidateCount >= 1) { "Unrecognized YOLO detection output: ${outputShape.contentToString()}" }
+            postNmsRows = !channelsFirst && featureCount == 6 && candidateCount <= 1000
+            require(candidateCount >= 100 || postNmsRows) { "Unrecognized YOLO detection output: ${outputShape.contentToString()}" }
             inputBuffer = ByteBuffer.allocateDirect(inputWidth * inputHeight * 3 * 4).order(ByteOrder.nativeOrder())
             zeroInput = ByteArray(inputWidth * inputHeight * 3 * 4)
             sourceXMap = IntArray(inputWidth)
@@ -144,7 +147,7 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
                     try { cpuCandidate?.close() } catch (_: Exception) {}
                 }
             }
-            android.util.Log.i("67_phone", "YOLO TFLite ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "channels-first" else "channels-last"}")
+            android.util.Log.i("67_phone", "YOLO TFLite ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "features-first" else "candidates-first"} postNmsRows=$postNmsRows")
         } catch (e: Exception) {
             interpreter.close()
             throw e
@@ -202,22 +205,42 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
         }
         val candidates = ArrayList<YoloBox>()
         for (i in 0 until candidateCount) {
-            var confidence = 0f
-            for (c in 4 until featureCount) confidence = max(confidence, value(c, i))
-            if (!confidence.isFinite() || confidence < confidenceThreshold.coerceIn(0.10f, 0.95f)) continue
-            var cx = value(0, i)
-            var cy = value(1, i)
-            var width = value(2, i)
-            var height = value(3, i)
-            // Some exporters expose pixel coordinates, while normalized exports stay in 0..1.
-            if (max(max(kotlin.math.abs(cx), kotlin.math.abs(width)), max(kotlin.math.abs(cy), kotlin.math.abs(height))) > 2f) {
-                cx /= inputWidth; width /= inputWidth
-                cy /= inputHeight; height /= inputHeight
+            val confidence: Float
+            val left: Float
+            val top: Float
+            val right: Float
+            val bottom: Float
+            if (postNmsRows) {
+                // Exported NMS tensor: [1, detections, 6] = x1,y1,x2,y2,score,class_id.
+                confidence = value(4, i)
+                if (!confidence.isFinite() || confidence < confidenceThreshold.coerceIn(0.10f, 0.95f)) continue
+                var x1 = value(0, i); var y1 = value(1, i)
+                var x2 = value(2, i); var y2 = value(3, i)
+                if (max(max(kotlin.math.abs(x1), kotlin.math.abs(x2)), max(kotlin.math.abs(y1), kotlin.math.abs(y2))) > 2f) {
+                    x1 /= inputWidth; x2 /= inputWidth
+                    y1 /= inputHeight; y2 /= inputHeight
+                }
+                left = (x1 * inputWidth - offsetX) / scaledWidth
+                right = (x2 * inputWidth - offsetX) / scaledWidth
+                top = (y1 * inputHeight - offsetY) / scaledHeight
+                bottom = (y2 * inputHeight - offsetY) / scaledHeight
+            } else {
+                var classScore = 0f
+                val firstClass = if (featureCount == 85) 5 else 4
+                for (c in firstClass until featureCount) classScore = max(classScore, value(c, i))
+                confidence = if (featureCount == 85) value(4, i) * classScore else classScore
+                if (!confidence.isFinite() || confidence < confidenceThreshold.coerceIn(0.10f, 0.95f)) continue
+                var cx = value(0, i); var cy = value(1, i)
+                var width = value(2, i); var height = value(3, i)
+                if (max(max(kotlin.math.abs(cx), kotlin.math.abs(width)), max(kotlin.math.abs(cy), kotlin.math.abs(height))) > 2f) {
+                    cx /= inputWidth; width /= inputWidth
+                    cy /= inputHeight; height /= inputHeight
+                }
+                left = ((cx - width * .5f) * inputWidth - offsetX) / scaledWidth
+                right = ((cx + width * .5f) * inputWidth - offsetX) / scaledWidth
+                top = ((cy - height * .5f) * inputHeight - offsetY) / scaledHeight
+                bottom = ((cy + height * .5f) * inputHeight - offsetY) / scaledHeight
             }
-            val left = ((cx - width * .5f) * inputWidth - offsetX) / scaledWidth
-            val right = ((cx + width * .5f) * inputWidth - offsetX) / scaledWidth
-            val top = ((cy - height * .5f) * inputHeight - offsetY) / scaledHeight
-            val bottom = ((cy + height * .5f) * inputHeight - offsetY) / scaledHeight
             val box = YoloBox(left.coerceIn(0f, 1f), top.coerceIn(0f, 1f), right.coerceIn(0f, 1f), bottom.coerceIn(0f, 1f), confidence)
             if (box.right - box.left >= .008f && box.bottom - box.top >= .008f) candidates.add(box)
         }
