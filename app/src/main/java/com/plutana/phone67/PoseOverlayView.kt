@@ -195,7 +195,7 @@ class PoseOverlayView(context: Context) : View(context) {
         showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
         showMouseGuideLine = stylePrefs.getBoolean("mouse_line_enabled", true)
         showCenterMarker = stylePrefs.getBoolean("show_center_marker", true)
-        val colors = intArrayOf(Color.rgb(238,238,238), Color.rgb(183,112,255), Color.rgb(83,238,177), Color.rgb(255,104,104))
+        val colors = intArrayOf(Color.rgb(238, 232, 246), Color.rgb(183, 135, 245))
         val drawColor = if (stylePrefs.contains("draw_color_custom")) stylePrefs.getInt("draw_color_custom", Color.WHITE)
             else colors[stylePrefs.getInt("draw_color", 0).coerceIn(0, colors.lastIndex)]
         val thickness = floatArrayOf(.9f, 1.25f, 1.75f, 2.35f)[stylePrefs.getInt("draw_thickness", 1).coerceIn(1, 4) - 1] * density
