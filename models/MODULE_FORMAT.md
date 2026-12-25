@@ -26,6 +26,7 @@ A portable module is a ZIP file with a root-level module.json, one model file, a
 | yolo_onnx | ONNX Runtime image input + supported YOLO rank-3 detection output; validated on load | Available |
 | onnx_generic | Direct ONNX Runtime session; exposes every graph input/output and a typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |
 | ort_generic | Direct ONNX Runtime ORT-format session; typed tensor run API; task adapter required for app overlay | Available API; no generic task decoder |
+| executorch_generic / executorch_pte | ExecuTorch Android loads exported `.pte` programs; `forward(EValue...)` and single-input float32 helper are available; task adapter required for overlay | Available graph runtime; no generic task decoder |
 | none | Any other validated/packageable format | Stored only; not selectable for live inference |
 
 The app does not infer a task from the file extension. The manifest declares an adapter and the model is validated again when loaded. `OnnxModelRuntime` provides direct ONNX/ORT session creation, full tensor-contract inspection, caller-supplied multi-input tensors, named output selection, model metadata, XNNPACK when available, and CPU fallback. It intentionally does not guess preprocessing or output decoding for arbitrary graphs. `yolo_onnx` connects supported YOLO exports to the live detection overlay; `onnx_generic` and `ort_generic` expose graph execution for task-specific adapters.
@@ -38,7 +39,7 @@ The app does not infer a task from the file extension. The manifest declares an 
 - .pt, .pth: PyTorch checkpoint; requires the exact model architecture/configuration to export safely.
 - .safetensors: safe tensor weights; still requires the model architecture/configuration.
 - .task: MediaPipe task archive; requires MediaPipe Tasks and the corresponding task adapter.
-- .pte: ExecuTorch program; requires compatible runtime operators/backend and an input/output adapter.
+- .pte: ExecuTorch program; loads through the bundled ExecuTorch Android 1.5.1 runtime. The export backend/operators must match the packaged runtime; model-specific preprocessing and output decoding are still required for live overlay tasks.
 - .param + .bin: paired NCNN model files; import together in one ZIP bundle.
 - .pb, TorchScript and other recognized files are retained for conversion/research, not activated automatically.
 
@@ -46,7 +47,7 @@ The app does not infer a task from the file extension. The manifest declares an 
 
 Open GitHub Actions → Build 67_phone model module. Choose the source format, provide a direct HTTPS URL, and give the module a display name. The workflow downloads with a size limit, performs format-specific checks/conversion, records hashes and tensor metadata, then publishes a .67module.zip artifact.
 
-The Ultralytics YOLO checkpoint route exports to TFLite and marks the bundle with yolo_tflite only after checking its input/output tensor contract. The RTMPose route exports to ONNX and deliberately marks it none until an Android RTMPose/SimCC adapter is implemented. Generic ONNX and ORT bundles can declare `onnx_generic` / `ort_generic` for graph inspection and direct tensor execution. MediaPipe, ExecuTorch, SafeTensors, PyTorch and NCNN bundles are preserved with metadata but are not falsely labelled as live-overlay compatible until their runtime and task adapters are integrated.
+The Ultralytics YOLO checkpoint route exports to TFLite and marks the bundle with yolo_tflite only after checking its input/output tensor contract. The RTMPose route exports to ONNX and deliberately marks it none until an Android RTMPose/SimCC adapter is implemented. Generic ONNX and ORT bundles can declare `onnx_generic` / `ort_generic` for graph inspection and direct tensor execution. MediaPipe, ExecuTorch, SafeTensors, PyTorch and NCNN bundles are preserved with metadata but are not falsely labelled as live-overlay compatible until their runtime and task adapters are integrated. ExecuTorch `.pte` graphs can be loaded and selected independently, but selecting a graph does not replace the MoveNet or YOLO detector.
 
 ## Safety and compatibility
 
