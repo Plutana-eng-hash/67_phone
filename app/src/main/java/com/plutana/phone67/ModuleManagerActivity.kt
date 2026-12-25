@@ -120,6 +120,8 @@ class ModuleManagerActivity : Activity() {
     private lateinit var mainContent: LinearLayout
     private val tabButtons = linkedMapOf<String, Button>()
     private var selectedSource = "Built-in catalog"
+    @Volatile private var providerApiKey: String? = null
+    private var providerFetchBusy = false
     private var selectedTab = "main"
     private var busyIds = mutableSetOf<String>()
     private val downloadProgress = mutableMapOf<String, Int>()
@@ -231,8 +233,12 @@ class ModuleManagerActivity : Activity() {
         }
         keywordScroll.addView(keywordRow)
         searchPanel.addView(keywordScroll)
-        searchPanel.addView(action("SEARCH / OPEN WEBSITE", true) { openSelectedSource() },
+        searchPanel.addView(action("FETCH LIVE MODEL CATALOG", true) { fetchProviderCatalog() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
+        searchPanel.addView(action("OPEN PROVIDER WEBSITE", false) { openSelectedSource() },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
+        searchPanel.addView(action("PROVIDER API KEY / ACCESS", false) { configureProviderAccess() },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
         searchPanel.addView(action("OPEN FORTNITE ONNX MODELS", false) {
             selectedSource = "MossyModels"
             val index = (0 until sourcePicker.count).firstOrNull { sourcePicker.getItemAtPosition(it).toString() == "MossyModels" } ?: 0
@@ -253,6 +259,124 @@ class ModuleManagerActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(7) })
         setContentView(root)
         renderList()
+    }
+
+    private var providerResults: List<ModelProviderClient.ModelResult> = emptyList()
+
+    private fun configureProviderAccess() {
+        val needsKey = selectedSource == "MossyModels" || selectedSource == "Roboflow Universe"
+        if (!needsKey) {
+            AlertDialog.Builder(this).setTitle("Provider access")
+                .setMessage("$selectedSource supports public catalog access without an API key for basic searches.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = if (selectedSource == "MossyModels") "MossyModels API key" else "Roboflow API key"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("$selectedSource access")
+            .setMessage("Enter your own provider key. It is kept only in this activity's memory and is not uploaded to 67_phone. Downloads may require additional provider authorization or Turnstile verification.")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("USE KEY") { _, _ ->
+                providerApiKey = input.text.toString().trim().takeIf { it.isNotBlank() }
+                DebugLog.info("PROVIDER_CREDENTIAL_SET provider=$selectedSource present=${providerApiKey != null} persistence=memory_only")
+                android.widget.Toast.makeText(this, if (providerApiKey != null) "Provider key set for this session." else "Provider key cleared.", android.widget.Toast.LENGTH_SHORT).show()
+            }.show()
+    }
+
+    private fun fetchProviderCatalog() {
+        val query = search.text.toString().trim()
+        if (query.isBlank()) {
+            search.error = "Enter a model, game, or category"
+            return
+        }
+        if (providerFetchBusy) return
+        val provider = selectedSource
+        providerFetchBusy = true
+        providerResults = emptyList()
+        DebugLog.info("PROVIDER_UI_FETCH_REQUEST provider=$provider query=$query")
+        summary.text = "Fetching $provider catalog…"
+        renderList()
+        Thread {
+            val result = try {
+                ModelProviderClient.search(provider, query, providerApiKey)
+            } catch (e: Exception) {
+                DebugLog.error("PROVIDER_FETCH_EXCEPTION provider=$provider query=$query", e)
+                ModelProviderClient.SearchResult(emptyList(), -1, e.message ?: e.javaClass.simpleName)
+            }
+            runOnUiThread {
+                providerFetchBusy = false
+                providerResults = result.models
+                if (result.status !in 200..299) {
+                    DebugLog.error("PROVIDER_UI_ERROR provider=$provider status=${result.status} message=${result.message}")
+                    AlertDialog.Builder(this)
+                        .setTitle("$provider fetch failed")
+                        .setMessage("Status: ${result.status}\n${result.message}\n\nFull details were written to MORE → diagnostics.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    DebugLog.info("PROVIDER_UI_RESULTS provider=$provider count=${result.models.size}")
+                    if (result.models.isEmpty()) DebugLog.warn("PROVIDER_EMPTY_RESULTS provider=$provider query=$query")
+                }
+                renderList()
+            }
+        }.start()
+    }
+
+    private fun addProviderResultCard(model: ModelProviderClient.ModelResult) {
+        val c = card()
+        c.addView(title(model.title))
+        c.addView(label("${model.provider} · ${model.format} · by ${model.author}"))
+        c.addView(label(model.description))
+        c.addView(label("Downloads / stars: ${model.downloads}"))
+        c.addView(action("OPEN ORIGINAL MODEL PAGE", true) { openExternal(model.pageUrl) },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
+        model.downloadUrl?.let { url ->
+            c.addView(action("DOWNLOAD ONNX FILE", false) {
+                downloadProviderArtifact(model, url)
+            }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
+        }
+        addAnimatedCard(c)
+    }
+
+    private fun downloadProviderArtifact(model: ModelProviderClient.ModelResult, address: String) {
+        val safeName = model.rawId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(70)
+        val target = File(filesDir, "models/${safeName}.onnx")
+        val temp = File(target.parentFile, target.name + ".download")
+        Thread {
+            try {
+                target.parentFile?.mkdirs()
+                DebugLog.info("PROVIDER_DOWNLOAD_BEGIN provider=${model.provider} id=${model.rawId} url=$address")
+                val conn = (URL(address).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000; readTimeout = 90000; instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "67_phone-Android/1.0")
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) error("HTTP $code: ${conn.errorStream?.bufferedReader()?.use { it.readText().take(800) }.orEmpty()}")
+                    val length = conn.contentLengthLong
+                    require(length <= 500L * 1024L * 1024L) { "File exceeds 500 MB safety limit." }
+                    conn.inputStream.use { input -> temp.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024); var total = 0L
+                        while (true) { val n = input.read(buffer); if (n < 0) break; total += n
+                            require(total <= 500L * 1024L * 1024L) { "File exceeds 500 MB safety limit." }; output.write(buffer, 0, n) }
+                        require(total > 0) { "Downloaded file is empty." }
+                    } }
+                } finally { conn.disconnect() }
+                require(temp.renameTo(target)) { "Could not finalize downloaded file." }
+                DebugLog.info("PROVIDER_DOWNLOAD_OK provider=${model.provider} file=${target.name} bytes=${target.length()} sha256=${sha256(target)}")
+                runOnUiThread { renderList(); AlertDialog.Builder(this).setTitle("Model downloaded")
+                    .setMessage("${target.name} downloaded. Inspect it in Installed before activation.")
+                    .setPositiveButton("OPEN INSTALLED") { _, _ -> selectTab("installed") }.setNegativeButton("OK", null).show() }
+            } catch (e: Exception) {
+                temp.delete()
+                DebugLog.error("PROVIDER_DOWNLOAD_FAILED provider=${model.provider} id=${model.rawId}", e)
+                runOnUiThread { AlertDialog.Builder(this).setTitle("Model download failed")
+                    .setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show() }
+            }
+        }.start()
     }
 
     private fun updateSourceHint() {
@@ -340,7 +464,7 @@ class ModuleManagerActivity : Activity() {
         sourcePicker.visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
         if (searchPanel.childCount > 2) searchPanel.getChildAt(2).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
         if (searchPanel.childCount > 3) searchPanel.getChildAt(3).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
-        if (searchPanel.childCount > 4) searchPanel.getChildAt(4).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
+        for (i in 2 until searchPanel.childCount) searchPanel.getChildAt(i).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
 
         when (selectedTab) {
             "main" -> {
@@ -420,8 +544,10 @@ class ModuleManagerActivity : Activity() {
                             research.forEach { module -> addModuleCard(module, installed.contains(fileName(module))) }
                         }
                     }
+                } else if (providerResults.isEmpty()) {
+                    emptyState("Tap FETCH LIVE MODEL CATALOG to query the real ${selectedSource} API. Provider errors and HTTP responses are recorded in MORE → diagnostics.")
                 } else {
-                    emptyState("Tap SEARCH / OPEN WEBSITE to search ${selectedSource} in your browser. Download a model there, then import its file into Installed.")
+                    providerResults.forEach { result -> addProviderResultCard(result) }
                 }
             }
             "installed" -> {
