@@ -67,6 +67,7 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var mousePointerY = .5f
     @Volatile private var moduleLabel = "MOVENET"
     @Volatile private var moduleLoaded = false
+    @Volatile private var moduleSettingsPrefix = "module_movenet_multipose_lightning"
 
     private val density = context.resources.displayMetrics.density
     private val meshFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -145,9 +146,10 @@ class PoseOverlayView(context: Context) : View(context) {
         intArrayOf(12, 14), intArrayOf(14, 16)
     )
 
-    fun setModuleStatus(label: String, loaded: Boolean) {
+    fun setModuleStatus(label: String, loaded: Boolean, settingsPrefix: String = "module_movenet_multipose_lightning") {
         moduleLabel = label.substringBeforeLast('.').replace('_', ' ').trim().ifBlank { "Model" }
         moduleLoaded = loaded
+        moduleSettingsPrefix = settingsPrefix
         postInvalidateOnAnimation()
     }
 
@@ -165,7 +167,7 @@ class PoseOverlayView(context: Context) : View(context) {
     }
 
     fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true, fpsValue: Float? = null) {
-        val modulePrefix = if (moduleLabel.contains("PHI", true) || moduleLabel.contains("YOLO", true) || moduleLabel.contains("ENEMY", true)) "phi" else "movenet"
+        val modulePrefix = moduleSettingsPrefix
         showMarkers = markers
         showBoxes = boxes || stylePrefs.getBoolean("${modulePrefix}_show_boxes", false)
         showSkeleton = skeleton && stylePrefs.getBoolean("${modulePrefix}_show_skeleton", true)
