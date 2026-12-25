@@ -296,6 +296,12 @@ class ModuleManagerActivity : Activity() {
         }
         if (providerFetchBusy) return
         val provider = selectedSource
+        if ((provider == "Roboflow Universe" || provider == "MossyModels") && providerApiKey.isNullOrBlank()) {
+            DebugLog.warn("PROVIDER_CONFIGURATION_REQUIRED provider=$provider reason=api_key_missing")
+            summary.text = "$provider needs an API key before it can search. Add your key in Provider API Key / Access."
+            configureProviderAccess()
+            return
+        }
         providerFetchBusy = true
         providerResults = emptyList()
         DebugLog.info("PROVIDER_UI_FETCH_REQUEST provider=$provider query=$query")
