@@ -7,6 +7,9 @@ import android.media.Image
 import java.io.Closeable
 import java.io.File
 import java.nio.FloatBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.ShortBuffer
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,6 +27,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val inputWidth: Int
     private val inputHeight: Int
     private val channelsFirst: Boolean
+    private val inputType: ai.onnxruntime.OnnxJavaType
     private val outputName: String
     private val outputShape: LongArray
     private val outputChannelsFirst: Boolean
@@ -67,16 +71,20 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             require(inputWidth in 160..1280 && inputHeight in 160..1280) {
                 "Unsupported ONNX image size ${inputWidth}x${inputHeight}"
             }
-            require(inputInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT) {
-                "YOLO ONNX input must be float32; found ${inputInfo.type}"
+            inputType = inputInfo.type
+            require(inputType == ai.onnxruntime.OnnxJavaType.FLOAT ||
+                inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
+                "YOLO ONNX image input must be FLOAT32 or FLOAT16; found $inputType"
             }
             require(session.outputNames.isNotEmpty()) { "ONNX model has no outputs" }
             outputName = session.outputNames.first()
             val outInfo = session.outputInfo[outputName]?.info as? ai.onnxruntime.TensorInfo
                 ?: error("ONNX output '$outputName' is not a tensor")
             outputShape = outInfo.shape
-            require(outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT && outputShape.size == 3 && outputShape[0] == 1L) {
-                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=${outInfo.type}; expected float32 rank-3 output"
+            require((outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT ||
+                outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT16) &&
+                outputShape.size == 3 && outputShape[0] == 1L) {
+                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=${outInfo.type}; expected FLOAT32/FLOAT16 rank-3 output"
             }
             outputChannelsFirst = outputShape[1] in 5L..256L && outputShape[2] > outputShape[1]
             featureCount = (if (outputChannelsFirst) outputShape[1] else outputShape[2]).toInt()
@@ -129,7 +137,16 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 }
             }
         }
-        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), longArrayOf(1L, if (channelsFirst) 3L else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3L))
+        val inputShape = longArrayOf(1L, if (channelsFirst) 3L else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3L)
+        val tensor = if (inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
+            val bytes = ByteBuffer.allocateDirect(inputValues.size * 2).order(ByteOrder.nativeOrder())
+            val half = bytes.asShortBuffer()
+            for (value in inputValues) half.put(floatToHalf(value))
+            half.rewind()
+            OnnxTensor.createTensor(env, half, inputShape, ai.onnxruntime.OnnxJavaType.FLOAT16)
+        } else {
+            OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), inputShape)
+        }
         try {
             val result = session.run(mapOf(inputName to tensor))
             try {
@@ -167,6 +184,38 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 return kept
             } finally { result.close() }
         } finally { tensor.close() }
+    }
+
+    /** IEEE-754 binary16 conversion; keeps FP16 graph inputs native without rewriting the model. */
+    private fun floatToHalf(value: Float): Short {
+        val bits = java.lang.Float.floatToIntBits(value)
+        val sign = (bits ushr 16) and 0x8000
+        var exponent = ((bits ushr 23) and 0xff) - 127 + 15
+        var mantissa = bits and 0x7fffff
+        val half = when {
+            ((bits ushr 23) and 0xff) == 0xff -> sign or 0x7c00 or if (mantissa != 0) 0x0200 else 0
+            exponent <= 0 -> {
+                if (exponent < -10) sign
+                else {
+                    mantissa = mantissa or 0x800000
+                    val shift = 14 - exponent
+                    var rounded = mantissa ushr shift
+                    if (((mantissa ushr (shift - 1)) and 1) != 0) rounded++
+                    sign or rounded
+                }
+            }
+            exponent >= 31 -> sign or 0x7c00
+            else -> {
+                var rounded = mantissa ushr 13
+                if ((mantissa and 0x1000) != 0) rounded++
+                if (rounded == 0x400) {
+                    rounded = 0
+                    exponent++
+                }
+                if (exponent >= 31) sign or 0x7c00 else sign or (exponent shl 10) or rounded
+            }
+        }
+        return half.toShort()
     }
 
     private fun iou(a: YoloBox, b: YoloBox): Float {
