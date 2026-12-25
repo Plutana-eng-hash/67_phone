@@ -168,8 +168,9 @@ class PoseOverlayView(context: Context) : View(context) {
 
     fun setOptions(markers: Boolean, boxes: Boolean, skeleton: Boolean = true, detected: List<DetectedPose> = poses, fpsVisible: Boolean = true, dragLabelVisible: Boolean = true, moveLabelVisible: Boolean = true, fpsValue: Float? = null) {
         val modulePrefix = moduleSettingsPrefix
+        val enemyModule = !modulePrefix.contains("movenet")
         showMarkers = markers
-        showBoxes = boxes || stylePrefs.getBoolean("${modulePrefix}_show_boxes", false)
+        showBoxes = stylePrefs.getBoolean("${modulePrefix}_show_boxes", boxes || enemyModule)
         showSkeleton = skeleton && stylePrefs.getBoolean("${modulePrefix}_show_skeleton", true)
         showFps = fpsVisible
         showDragLabel = dragLabelVisible
@@ -179,7 +180,7 @@ class PoseOverlayView(context: Context) : View(context) {
         showMesh = stylePrefs.getBoolean("${modulePrefix}_show_mesh", stylePrefs.getBoolean("show_mesh", false))
         meshConfidence = stylePrefs.getInt("mesh_confidence_percent", 28).coerceIn(10, 95) / 100f
         detectionBoxScale = stylePrefs.getInt("detection_box_scale_percent", 100).coerceIn(50, 180) / 100f
-        showConfidence = stylePrefs.getBoolean("${modulePrefix}_show_confidence", stylePrefs.getBoolean("show_confidence", false))
+        showConfidence = stylePrefs.getBoolean("${modulePrefix}_show_confidence", stylePrefs.getBoolean("show_confidence", enemyModule))
         showBoxCorners = stylePrefs.getBoolean("${modulePrefix}_show_box_corners", stylePrefs.getBoolean("show_box_corners", true))
         showBoxFill = stylePrefs.getBoolean("${modulePrefix}_show_box_fill", stylePrefs.getBoolean("show_box_fill", false))
         showTargetMarker = stylePrefs.getBoolean("${modulePrefix}_show_target_marker", stylePrefs.getBoolean("show_target_marker", true))
