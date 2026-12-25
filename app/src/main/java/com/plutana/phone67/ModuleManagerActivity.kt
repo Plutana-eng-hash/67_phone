@@ -657,7 +657,7 @@ class ModuleManagerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(76), dp(76)).apply { rightMargin = dp(12) })
+        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(84), dp(84)).apply { rightMargin = dp(12) })
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         details.addView(title(module.name))
         details.addView(label(module.category))
@@ -671,6 +671,20 @@ class ModuleManagerActivity : Activity() {
         header.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(header)
         card.addView(label(module.description).apply { setPadding(0, dp(10), 0, dp(5)) })
+        val technical = when (module.id) {
+            "phi-ai-v3-enemy-yolo" -> "TASK  ·  Enemy / object detection     INPUT  ·  320 × 320 RGB\nOUTPUT  ·  YOLO boxes + confidence     ENGINE  ·  TFLite"
+            "movenet-multipose-lightning" -> "TASK  ·  Multi-person pose     INPUT  ·  256 × 256 RGB\nOUTPUT  ·  Up to 6 people × 17 keypoints     ENGINE  ·  TFLite"
+            "mediapipe-pose-landmarker-lite" -> "TASK  ·  Human pose landmarks     OUTPUT  ·  33 landmarks\nENGINE  ·  MediaPipe Tasks required"
+            "mediapipe-pose-landmarker-full" -> "TASK  ·  Full human pose landmarks     OUTPUT  ·  33 landmarks\nENGINE  ·  MediaPipe Tasks required"
+            "rtmpose-tiny-aic-coco" -> "TASK  ·  Human pose estimation     INPUT  ·  256 × 192\nOUTPUT  ·  SimCC coordinates     ENGINE  ·  MMDeploy adapter required"
+            else -> "${module.category}  ·  ${module.version}"
+        }
+        card.addView(label(technical).apply {
+            textSize = 10f
+            setTextColor(Color.rgb(185, 185, 195))
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = rounded(Color.rgb(29, 28, 33), dp(10))
+        })
         card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY TARGET · YOLO detector; pose skeletons remain available." else if (module.compatible) "COMPATIBLE RUNTIME · Model is checked again when loaded." else "NOT ACTIVATABLE YET · Requires its matching Android runtime/adapter.").apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
@@ -754,6 +768,7 @@ class ModuleManagerActivity : Activity() {
             Triple("CONFIDENCE", "${prefix}_show_confidence", false),
             Triple("JOINT DOTS", "${prefix}_show_joints", true),
             Triple("POSE MESH", "${prefix}_show_mesh", false),
+            Triple("JOINT ANNOTATIONS", "${prefix}_show_joint_labels", false),
             Triple("PERSON BOXES", "${prefix}_show_boxes", false)
         )
         options.chunked(2).forEach { pair ->
