@@ -55,7 +55,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
         // Keep a little CPU headroom for the game, screen capture and overlay.
         // XNNPACK is attempted first for this floating-point image model; CPU remains
         // the reliable fallback if the provider cannot initialize this graph.
-        val cpuThreads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 3)
+        val cpuThreads = (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 3)
         var selectedOptions: OrtSession.SessionOptions? = null
         var selectedSession: OrtSession? = null
         var selectedBackend = "CPU"
@@ -123,7 +123,9 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 inputType == ai.onnxruntime.OnnxJavaType.FLOAT16) {
                 "YOLO ONNX image input must be FLOAT32 or FLOAT16; found $inputType"
             }
-            require(session.outputNames.isNotEmpty()) { "ONNX model has no outputs" }
+            require(session.outputNames.size == 1) {
+                "YOLO object detection adapter requires exactly one detection output; found ${session.outputNames.size}. This model needs a task-specific adapter and will not be treated as YOLO."
+            }
             outputName = session.outputNames.first()
             val outInfo = session.outputInfo[outputName]?.info as? ai.onnxruntime.TensorInfo
                 ?: error("ONNX output '$outputName' is not a tensor")
