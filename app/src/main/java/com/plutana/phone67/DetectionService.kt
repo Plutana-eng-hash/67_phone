@@ -401,9 +401,9 @@ class DetectionService : Service() {
                 try {
                     val frameTime = SystemClock.elapsedRealtime()
                     // In Enemy mode, prioritize the target detector on each eligible
-                    // capture frame. A shorter 85 ms cadence raises the screen scan ceiling
-                    // to about 11-12 updates/sec when the device can keep up.
-                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 50L) {
+                    // capture frame. A 33 ms target permits up to 30 detector updates/sec;
+                    // if inference is slower, the busy gate drops stale frames automatically.
+                    if (yoloTargetMode && frameTime - lastYoloRunMs >= 33L) {
                         lastYoloRunMs = frameTime
                         try {
                             runYolo(image)
