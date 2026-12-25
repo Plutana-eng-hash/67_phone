@@ -683,7 +683,7 @@ class ModuleManagerActivity : Activity() {
             textSize = 10f
             setTextColor(Color.rgb(185, 185, 195))
             setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = rounded(Color.rgb(29, 28, 33), dp(10))
+            background = rounded(Color.rgb(29, 28, 33))
         })
         card.addView(label(if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY TARGET · YOLO detector; pose skeletons remain available." else if (module.compatible) "COMPATIBLE RUNTIME · Model is checked again when loaded." else "NOT ACTIVATABLE YET · Requires its matching Android runtime/adapter.").apply {
             textSize = 10f
