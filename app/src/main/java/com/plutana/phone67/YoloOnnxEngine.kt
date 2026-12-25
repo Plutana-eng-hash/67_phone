@@ -60,15 +60,21 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             val inputInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
                 ?: error("ONNX input '$inputName' is not a tensor")
             val shape = inputInfo.shape
-            require(shape.size == 4 && shape[0] == 1L) {
-                "Expected one image input [1,3,H,W] or [1,H,W,3], got ${shape.contentToString()}"
+            require(shape.size == 4 && (shape[0] == 1L || shape[0] == -1L)) {
+                "Expected one image input [1,3,H,W] or [1,H,W,3] (dynamic batch is allowed), got ${shape.contentToString()}"
             }
             channelsFirst = shape[1] == 3L
             require(channelsFirst || shape[3] == 3L) {
                 "Expected RGB image input; ONNX input shape is ${shape.contentToString()}"
             }
-            inputHeight = (if (channelsFirst) shape[2] else shape[1]).toInt()
-            inputWidth = (if (channelsFirst) shape[3] else shape[2]).toInt()
+            // Many community YOLO exports use dynamic height/width. Choose a
+            // conservative square inference size when the graph leaves them dynamic.
+            // A filename hint of 320 is honored for the common lightweight exports.
+            val fallbackSize = if (file.name.contains("320", ignoreCase = true)) 320 else 640
+            val declaredHeight = (if (channelsFirst) shape[2] else shape[1]).toInt()
+            val declaredWidth = (if (channelsFirst) shape[3] else shape[2]).toInt()
+            inputHeight = if (declaredHeight in 160..1280) declaredHeight else fallbackSize
+            inputWidth = if (declaredWidth in 160..1280) declaredWidth else fallbackSize
             require(inputWidth in 160..1280 && inputHeight in 160..1280) {
                 "Unsupported ONNX image size ${inputWidth}x${inputHeight}"
             }
@@ -97,7 +103,8 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             inputValues = FloatArray(inputWidth * inputHeight * 3)
             sourceX = IntArray(inputWidth)
             sourceY = IntArray(inputHeight)
-            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "NCHW" else "NHWC"}")
+            val postNmsRows = !outputChannelsFirst && featureCount == 6 && outputShape[1] in 1L..1000L
+            DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} resolved=${inputWidth}x${inputHeight} output=${outputShape.contentToString()} layout=${if (channelsFirst) "NCHW" else "NHWC"} postNmsRows=$postNmsRows")
         } catch (e: Exception) {
             try { session.close() } finally { sessionOptions.close() }
             throw e
@@ -165,20 +172,44 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 }
                 val boxes = ArrayList<YoloBox>()
                 for (i in 0 until candidateCount) {
-                    var classScore = 0f
-                    val firstClass = if (featureCount == 85) 5 else 4
-                    for (f in firstClass until featureCount) classScore = max(classScore, v(f, i))
-                    // YOLOv5 exports include objectness at channel 4; YOLOv8/11 do not.
-                    val score = if (featureCount == 85) v(4, i) * classScore else classScore
-                    if (!score.isFinite() || score < threshold.coerceIn(.10f, .95f)) continue
-                    var cx = v(0, i); var cy = v(1, i); var w = v(2, i); var h = v(3, i)
-                    if (max(max(kotlin.math.abs(cx), kotlin.math.abs(w)), max(kotlin.math.abs(cy), kotlin.math.abs(h))) > 2f) {
-                        cx /= inputWidth; w /= inputWidth; cy /= inputHeight; h /= inputHeight
+                    val score: Float
+                    val l: Float
+                    val t: Float
+                    val r: Float
+                    val b: Float
+                    if (!outputChannelsFirst && featureCount == 6 && outputShape[1] in 1L..1000L) {
+                        // End-to-end/exported-NMS YOLO: [1, detections, 6] =
+                        // x1,y1,x2,y2,confidence,class_id. Coordinates may be
+                        // normalized or expressed in input pixels.
+                        score = v(4, i)
+                        if (!score.isFinite() || score < threshold.coerceIn(.10f, .95f)) continue
+                        var x1 = v(0, i); var y1 = v(1, i)
+                        var x2 = v(2, i); var y2 = v(3, i)
+                        if (max(max(kotlin.math.abs(x1), kotlin.math.abs(x2)), max(kotlin.math.abs(y1), kotlin.math.abs(y2))) > 2f) {
+                            x1 /= inputWidth; x2 /= inputWidth
+                            y1 /= inputHeight; y2 /= inputHeight
+                        }
+                        l = (x1 * inputWidth - offX) / scaledW
+                        r = (x2 * inputWidth - offX) / scaledW
+                        t = (y1 * inputHeight - offY) / scaledH
+                        b = (y2 * inputHeight - offY) / scaledH
+                    } else {
+                        var classScore = 0f
+                        val firstClass = if (featureCount == 85) 5 else 4
+                        for (f in firstClass until featureCount) classScore = max(classScore, v(f, i))
+                        // YOLOv5 COCO exports include objectness at channel 4;
+                        // YOLOv8/11 exports expose class scores from channel 4.
+                        score = if (featureCount == 85) v(4, i) * classScore else classScore
+                        if (!score.isFinite() || score < threshold.coerceIn(.10f, .95f)) continue
+                        var cx = v(0, i); var cy = v(1, i); var w = v(2, i); var h = v(3, i)
+                        if (max(max(kotlin.math.abs(cx), kotlin.math.abs(w)), max(kotlin.math.abs(cy), kotlin.math.abs(h))) > 2f) {
+                            cx /= inputWidth; w /= inputWidth; cy /= inputHeight; h /= inputHeight
+                        }
+                        l = ((cx - w * .5f) * inputWidth - offX) / scaledW
+                        r = ((cx + w * .5f) * inputWidth - offX) / scaledW
+                        t = ((cy - h * .5f) * inputHeight - offY) / scaledH
+                        b = ((cy + h * .5f) * inputHeight - offY) / scaledH
                     }
-                    val l = ((cx - w * .5f) * inputWidth - offX) / scaledW
-                    val r = ((cx + w * .5f) * inputWidth - offX) / scaledW
-                    val t = ((cy - h * .5f) * inputHeight - offY) / scaledH
-                    val b = ((cy + h * .5f) * inputHeight - offY) / scaledH
                     val box = YoloBox(l.coerceIn(0f,1f), t.coerceIn(0f,1f), r.coerceIn(0f,1f), b.coerceIn(0f,1f), score)
                     if (box.right - box.left >= .008f && box.bottom - box.top >= .008f) boxes.add(box)
                 }
