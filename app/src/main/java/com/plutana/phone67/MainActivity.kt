@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.util.DisplayMetrics
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -57,6 +58,8 @@ class MainActivity : Activity() {
     private var showingFullDebugLog = false
     private val tabPages = linkedMapOf<String, LinearLayout>()
     private val tabButtons = linkedMapOf<String, TextView>()
+    private var pageTitle: TextView? = null
+    private var pageSubtitle: TextView? = null
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -96,49 +99,31 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
 
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(28))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(8, 8, 8), Color.rgb(13, 13, 13)))
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(8), dp(4), dp(18))
-        }
-        val brand = TextView(this).apply {
-            text = "67_phone"
-            textSize = 29f
-            setTextColor(Color.rgb(248, 248, 248))
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        }
-        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(6)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(7, 7, 9), Color.rgb(15, 13, 19))) }
+        // Rebuilt shell: brand header, page title, scrollable page content, fixed bottom navigation.
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(3), dp(5), dp(3), dp(12)) }
+        val brandColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandColumn.addView(TextView(this).apply { text = "67_phone"; textSize = 25f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif", Typeface.BOLD) })
+        brandColumn.addView(TextView(this).apply { text = "VISION  /  TRACKING  /  CONTROL"; textSize = 9f; letterSpacing = .16f; setTextColor(Color.rgb(143, 132, 158)) })
+        header.addView(brandColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(this).apply { text = "67"; gravity = Gravity.CENTER; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); background = GradientDrawable().apply { cornerRadius = dp(15).toFloat(); setColor(Color.rgb(77, 43, 112)); setStroke(dp(1), Color.rgb(130, 91, 170)) } }, LinearLayout.LayoutParams(dp(42), dp(42)))
         root.addView(header)
-
-        val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(14)) }
+        pageTitle = TextView(this).apply { text = "Dashboard"; textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(Color.rgb(247, 244, 250)); setPadding(dp(2), dp(2), dp(2), 0) }
+        pageSubtitle = TextView(this).apply { text = "Your live detection workspace"; textSize = 12f; setTextColor(Color.rgb(151, 143, 160)); setPadding(dp(2), dp(2), dp(2), dp(12)) }
+        root.addView(pageTitle); root.addView(pageSubtitle)
         val pages = linkedMapOf<String, LinearLayout>()
-        listOf("VIS", "AIM", "MOUSE", "DRAW", "MORE").forEach { tab ->
-            val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            pages[tab] = page
-            tabPages[tab] = page
-        }
-        val tabScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabBar) }
-        pages.keys.forEach { tab ->
-            val button = TextView(this).apply {
-                text = tab; gravity = Gravity.CENTER; textSize = 11f; typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(17), dp(12), dp(17), dp(12))
-                setOnClickListener { selectTab(tab) }
-            }
-            tabButtons[tab] = button
-            tabBar.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { rightMargin = dp(6) })
-        }
-        root.addView(tabScroll)
-        pages.forEach { (tab, page) -> page.visibility = if (tab == "VIS") View.VISIBLE else View.GONE; root.addView(page) }
-        selectTab("VIS")
+        listOf("HOME", "DETECT", "CONTROL", "STYLE", "MORE").forEach { tab -> val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(1), dp(4), dp(1), dp(18)) }; pages[tab] = page; tabPages[tab] = page }
+        val contentFrame = FrameLayout(this)
+        pages.forEach { (tab, page) -> page.visibility = if (tab == "HOME") View.VISIBLE else View.GONE; contentFrame.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+        val contentScroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false; setPadding(0, 0, 0, dp(8)); overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS; addView(contentFrame) }
+        root.addView(contentScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val tabBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(7), dp(3), dp(4)); background = GradientDrawable().apply { cornerRadius = dp(21).toFloat(); setColor(Color.rgb(19, 18, 23)); setStroke(dp(1), Color.rgb(43, 39, 49)) } }
+        val navItems = listOf("HOME" to "⌂", "DETECT" to "◎", "CONTROL" to "⌖", "STYLE" to "✧", "MORE" to "•••")
+        navItems.forEach { (tab, glyph) -> val button = TextView(this).apply { text = glyph + "\n" + tab; gravity = Gravity.CENTER; textSize = 9f; letterSpacing = .025f; typeface = Typeface.DEFAULT_BOLD; setPadding(dp(2), dp(5), dp(2), dp(5)); minHeight = dp(54); setOnClickListener { selectTab(tab) } }; tabButtons[tab] = button; tabBar.addView(button, LinearLayout.LayoutParams(0, dp(58), 1f).apply { leftMargin = dp(2); rightMargin = dp(2) }) }
+        root.addView(tabBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+        selectTab("HOME")
 
-        addCard(tabPages.getValue("VIS")) {
+        addCard(tabPages.getValue("HOME")) {
             addHeading(this, "Screen detection", "Capture is analyzed on this device. Nothing is uploaded.")
             status = TextView(this@MainActivity).apply {
                 text = "Ready to start"
@@ -161,6 +146,15 @@ class MainActivity : Activity() {
             }
         }
 
+        addCard(tabPages.getValue("HOME")) {
+            addHeading(this, "Quick launch", "Jump straight to the tools you use most.")
+            val shortcuts = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            listOf(Triple("MODELS", "DETECT", Color.rgb(65, 48, 89)), Triple("AIM", "CONTROL", Color.rgb(48, 68, 62)), Triple("OVERLAY", "STYLE", Color.rgb(65, 55, 43))).forEach { item ->
+                val shortcut = TextView(this@MainActivity).apply { text = item.first; gravity = Gravity.CENTER; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); background = rounded(item.third, dp(13)); setOnClickListener { selectTab(item.second) } }
+                shortcuts.addView(shortcut, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
+            }
+            addView(shortcuts)
+        }
         addCard(tabPages.getValue("MORE")) {
             addHeading(this, "Main errors & module diagnostics", "Shows all recorded events, not just errors: active module names, model changes, downloads, validation, runtime status, warnings, and full failures.")
             val terminal = TextView(this@MainActivity).apply {
@@ -194,7 +188,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(tabPages.getValue("MORE")) {
+        addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Global mouse RMB detection", "Optional Android Accessibility service for detecting a right-button hold anywhere, including over another app.")
             addView(TextView(this@MainActivity).apply {
                 text = "When enabled on Android 14 or newer, Android routes physical mouse events to 67_phone globally. This lets the app detect RMB press and release even when a game is in front. IMPORTANT: Android does not forward those captured mouse events to the game while this service is listening, so the game's mouse controls may stop responding. This service requests only SOURCE_MOUSE events. It does not read window text/content, watch touchscreen input, inject clicks, move the cursor, or control phone settings. Turn the service off in Android Accessibility settings to restore normal mouse delivery."
@@ -218,7 +212,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(tabPages.getValue("VIS")) {
+        addCard(tabPages.getValue("HOME")) {
             addHeading(this, "Live screen points", "Square 320 × 320 preview with a circular guide. Purple is the saved drag start; green follows the live target.")
             pointPreview = ScreenPointPreviewView(this@MainActivity)
             getSharedPreferences("screen_points", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(pointPrefsListener)
@@ -234,7 +228,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("VIS")) {
+        addCard(tabPages.getValue("DETECT")) {
             addHeading(this, "Detection model", "Built-in MoveNet MultiPose Lightning")
             modelStatus = TextView(this@MainActivity).apply {
                 textSize = 13f
@@ -252,7 +246,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addCard(tabPages.getValue("VIS")) {
+        addCard(tabPages.getValue("STYLE")) {
             addHeading(this, "Detection display", "Choose which live detection layers appear over the captured screen.")
             val visOptions = listOf(
                 "DETECTION BOXES" to ("show_boxes" to false),
@@ -279,7 +273,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("AIM")) {
+        addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Mouse aim control", "The floating MOUSE button enables target guidance while held. It does not swipe, tap, or drag the phone screen.")
             val hold = Button(this@MainActivity).apply {
                 text = "MOUSE AIM  ·  hold to enable"
@@ -347,7 +341,7 @@ class MainActivity : Activity() {
             addView(hold)
         }
 
-        addCard(tabPages.getValue("AIM")) {
+        addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Aim point", "Choose the screen point followed by MOVE. Settings are saved automatically.")
             addView(createCycleSetting("TARGET", "aim_point", intArrayOf(0,1,2,3), arrayOf("Head + upper chest","Head center","Upper chest","Torso center")), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
             addView(createCycleSetting("RESPONSE", "aim_response", intArrayOf(0,1,2,3), arrayOf("Smooth / slow","Balanced","Fast","Maximum / direct")), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { topMargin = dp(7) })
@@ -357,7 +351,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("MORE")) {
+        addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Touch + controller", "Use both at the same time — touchscreen and physical gamepad stay independent.")
             addView(TextView(this@MainActivity).apply {
                 text = "You can tap, swipe, and use the phone touchscreen while using your Xbox, PS5 DualSense, or PS4 DualShock controller. Controller sticks, triggers, bumpers, D-pad, and face buttons pass directly through Android to games that support gamepads; 67_phone does not capture or remap them. Screen detection also runs independently. The floating MOUSE control only enables target guidance; 67_phone does not inject touchscreen gestures or move the hardware cursor globally. Connect the controller through Android Bluetooth or USB settings, then enable gamepad support in your game if needed."
@@ -367,7 +361,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("MOUSE")) {
+        addCard(tabPages.getValue("CONTROL")) {
             addHeading(this, "Physical mouse", "Use a USB or Bluetooth mouse with the phone.")
             addView(TextView(this@MainActivity).apply {
                 text = "With GLOBAL MOUSE AIM enabled, 67_phone tracks your real USB/Bluetooth cursor anywhere and draws a live crosshair. Hold physical RMB to turn it green and activate aim; release RMB to stop. Android routes captured mouse events to Accessibility instead of the foreground game, so the game will not receive mouse movement or clicks while this mode is on. Turn it OFF to restore normal game mouse input; then mouse input is only available to controls inside 67_phone."
@@ -395,7 +389,7 @@ class MainActivity : Activity() {
             })
         }
 
-        addCard(tabPages.getValue("DRAW")) {
+        addCard(tabPages.getValue("STYLE")) {
             addHeading(this, "Overlay controls & style", "Choose exactly what is drawn over other apps. FPS is shown in the small overlay HUD.")
             val rowOne = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             rowOne.addView(createMiniToggle("PERSON BOXES", "show_boxes", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) })
@@ -483,18 +477,11 @@ class MainActivity : Activity() {
             }
         }
 
-        root.addView(TextView(this).apply {
-            text = "Privacy: screen frames are processed locally while detection is running. No Accessibility gesture service, touchscreen injection, or phone-control permission is used."
-            textSize = 11f
-            setTextColor(Color.rgb(145, 145, 145))
-            setPadding(dp(8), dp(6), dp(8), dp(8))
-        })
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(0, 0, 0, dp(18))
-            addView(root)
-        })
+        addCard(tabPages.getValue("MORE")) {
+            addHeading(this, "Privacy & permissions", "Screen analysis stays on this device.")
+            addView(TextView(this@MainActivity).apply { text = "Screen frames are processed locally while detection is running. The app does not upload captured frames, inject touchscreen gestures, or use phone-management permissions."; textSize = 12f; setTextColor(Color.rgb(164, 157, 172)) })
+        }
+        setContentView(root)
         showStatus("Ready to start", "Tap Start screen detection and approve the Android screen-capture prompt.")
     }
 
@@ -516,11 +503,21 @@ class MainActivity : Activity() {
     }
 
     private fun selectTab(tab: String) {
-        tabPages.forEach { (name,page) -> page.visibility = if (name==tab) View.VISIBLE else View.GONE }
-        tabButtons.forEach { (name,button) ->
-            val selected=name==tab
-            button.setTextColor(if(selected) Color.WHITE else Color.rgb(145,145,145))
-            button.background=rounded(if(selected) Color.rgb(73,42,105) else Color.rgb(24,24,24),dp(14))
+        val titles = mapOf(
+            "HOME" to ("Dashboard" to "Your live detection workspace"),
+            "DETECT" to ("Detection & models" to "Choose the active AI runtime and manage model files"),
+            "CONTROL" to ("Input & aiming" to "Mouse, aim guidance, and controller behavior"),
+            "STYLE" to ("Overlay studio" to "Customize what appears on screen and how it looks"),
+            "MORE" to ("System & diagnostics" to "Logs, permissions, backups, and app information")
+        )
+        val info = titles[tab] ?: titles.getValue("HOME")
+        pageTitle?.text = info.first
+        pageSubtitle?.text = info.second
+        tabPages.forEach { (name, page) -> page.visibility = if (name == tab) View.VISIBLE else View.GONE }
+        tabButtons.forEach { (name, button) ->
+            val selected = name == tab
+            button.setTextColor(if (selected) Color.WHITE else Color.rgb(139, 133, 148))
+            button.background = rounded(if (selected) Color.rgb(78, 46, 111) else Color.TRANSPARENT, dp(15))
         }
     }
 
