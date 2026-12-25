@@ -27,11 +27,11 @@ Screen analysis runs locally on the device. Android displays its screen-capture 
 | --- | --- |
 | `.tflite` | Runs when compatible with a supported model engine and tensor layout. |
 | `.onnx` | Can be imported and stored; needs a compatible ONNX Runtime integration and model adapter to run. |
-| `.pte` | Loads and can be selected through the bundled ExecuTorch Android graph runtime; live overlay use still needs a model-specific task adapter. |
-| `.pt`, `.pth` | Can be imported safely. Supported Ultralytics YOLO `.pt` and RTMPose-Tiny `.pth` checkpoints have conversion workflows; other checkpoints need their original architecture and export recipe. |
+| `.pte` | Loads and can be selected through the bundled ExecuTorch Android graph runtime; `.pt` / `.pth` files with the official PTE signature are recognized too. Live overlay use still needs a model-specific task adapter. |
+| `.pt`, `.pth` | Can be imported safely. PTE files renamed `.pt` / `.pth` are detected by signature; supported Ultralytics YOLO `.pt` and RTMPose-Tiny `.pth` checkpoints have conversion workflows. Other raw checkpoints need their original architecture and export recipe. |
 | `.ort` | Can be imported and stored; needs a compatible ONNX Runtime package. |
 
-Importing a file does not automatically mean it can run. `.pte` programs are validated by ExecuTorch when selected; generic graph selection does not add an overlay task adapter. Raw `.pt` / `.pth` checkpoints are never unpickled or executed inside Android. Unsupported or incompatible models remain in the library but are not activated.
+Importing a file does not automatically mean it can run. `.pte` programs are validated by ExecuTorch when selected; generic graph selection does not add an overlay task adapter. Raw `.pt` / `.pth` checkpoints are never unpickled or executed inside Android; only files carrying the ExecuTorch PTE signature are loaded as programs. Unsupported or incompatible models remain in the library but are not activated.
 
 **Default human-pose model:** MoveNet MultiPose Lightning (TFLite).
 
