@@ -89,7 +89,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             sourceY = IntArray(inputHeight)
             DebugLog.info("ONNX YOLO ready: input=${shape.contentToString()} output=${outputShape.contentToString()} layout=${if (channelsFirst) "NCHW" else "NHWC"}")
         } catch (e: Exception) {
-            session.close()
+            try { session.close() } finally { sessionOptions.close() }
             throw e
         }
     }
