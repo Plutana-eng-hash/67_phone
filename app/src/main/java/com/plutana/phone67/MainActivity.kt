@@ -401,6 +401,19 @@ class MainActivity : Activity() {
             detectionTuneRow.addView(createMiniToggle("POSE MESH", "show_mesh", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
             detectionTuneRow.addView(createMiniToggle("CONFIDENCE %", "show_confidence", false), LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
             addView(detectionTuneRow)
+            val annotationRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
+            annotationRow.addView(createMiniToggle("BOX CORNERS", "show_box_corners", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            annotationRow.addView(createMiniToggle("BOX FILL", "show_box_fill", false), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+            addView(annotationRow)
+            val targetRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
+            targetRow.addView(createMiniToggle("TARGET RETICLE", "show_target_marker", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            targetRow.addView(createMiniToggle("LABEL BACKGROUND", "show_label_background", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+            addView(targetRow)
+            val nameRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
+            nameRow.addView(createMiniToggle("ENEMY / PERSON NAMES", "draw_show_names", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+            nameRow.addView(createMiniToggle("TRACK IDS", "show_track_id", true), LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+            addView(nameRow)
+            addView(createMiniToggle("SHOW DETECTED CLASS NAME", "show_enemy_class", true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(7) })
             val predictionRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
             predictionRow.addView(createNumberSetting("PREDICTION MIN", "prediction_confidence_percent", 10, 95, 25, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
             predictionRow.addView(createNumberSetting("MESH JOINT MIN", "mesh_confidence_percent", 10, 95, 28, "%"), LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
