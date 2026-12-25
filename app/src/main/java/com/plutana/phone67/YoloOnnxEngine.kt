@@ -124,7 +124,7 @@ class YoloOnnxEngine(file: File) : Closeable {
                 }
             }
         }
-        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), longArrayOf(1, if (channelsFirst) 3 else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3))
+        val tensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(inputValues), longArrayOf(1L, if (channelsFirst) 3L else inputHeight.toLong(), if (channelsFirst) inputHeight.toLong() else inputWidth.toLong(), if (channelsFirst) inputWidth.toLong() else 3L))
         try {
             val result = session.run(mapOf(inputName to tensor))
             try {
