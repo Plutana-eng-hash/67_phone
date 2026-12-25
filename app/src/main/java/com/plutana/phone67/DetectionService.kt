@@ -573,6 +573,31 @@ class DetectionService : Service() {
                 setStroke(dp(1), Color.argb(210, 222, 222, 222))
             }
             elevation = dp(8).toFloat()
+            setOnGenericMotionListener { _, event ->
+                val mouseSource = event.isFromSource(InputDevice.SOURCE_MOUSE) ||
+                    event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+                if (!mouseSource) return@setOnGenericMotionListener false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_BUTTON_PRESS -> {
+                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
+                            pointPrefs.getBoolean("mouse_hold_enabled", true)) {
+                            pointPrefs.edit().putBoolean("mouse_assist_active", true).apply()
+                            setHoldButtonVisual(true)
+                            DebugLog.info("Floating MOUSE generic-motion RMB DOWN; source=" + event.source + ", deviceId=" + event.deviceId)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_BUTTON_RELEASE -> {
+                        if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
+                            pointPrefs.edit().putBoolean("mouse_assist_active", false).apply()
+                            setHoldButtonVisual(false)
+                            DebugLog.info("Floating MOUSE generic-motion RMB UP; source=" + event.source + ", deviceId=" + event.deviceId)
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
