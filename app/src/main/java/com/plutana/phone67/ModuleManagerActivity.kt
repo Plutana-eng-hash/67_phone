@@ -183,8 +183,7 @@ class ModuleManagerActivity : Activity() {
         searchPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sourcePicker = Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
-                "Built-in catalog", "Hugging Face", "MossyModels", "TensorFlow Hub",
-                "ONNX Model Zoo", "ExecuTorch", "OpenMMLab", "Roboflow Universe", "GitHub", "Kaggle", "Ultralytics"
+                "Built-in catalog", "MossyModels", "Hugging Face", "Roboflow Universe", "GitHub"
             ))
             setSelection(0)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
