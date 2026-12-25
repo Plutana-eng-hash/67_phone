@@ -49,67 +49,15 @@ class ModuleManagerActivity : Activity() {
         val sizeLabel: String
     )
 
+    // Only modules with implemented Android inference paths are offered.
     private val modules = listOf(
-        Module(
-            "mediapipe-pose-landmarker-lite",
-            "MediaPipe Pose Landmarker · Lite",
-            "33-point pose · research module",
-            "33-landmark pose bundle. Stored for research until its dedicated MediaPipe adapter is available.",
-            "BlazePose GHUM · FP16 · 33 landmarks",
-            "task",
-            "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task",
-            "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
-            false,
-            "5.8 MB"
-        ),
-        Module(
-            "mediapipe-pose-landmarker-full",
-            "MediaPipe Pose Landmarker · Full",
-            "33-point pose · research module",
-            "Higher-capacity 33-landmark pose bundle. Requires the MediaPipe Tasks runtime and coordinate adapter.",
-            "BlazePose GHUM · FP16 · 33 landmarks",
-            "task",
-            "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full/resolve/main/pose_landmarker_full.task",
-            "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
-            false,
-            "9.4 MB"
-        ),
-        Module(
-            "phi-ai-v3-enemy-yolo",
-            "PHI AI V3 · Enemy Detector",
-            "Object detection · YOLO11s",
-            "Android-ready enemy detector. Uses the upper-center of each detected box as its target; MoveNet can remain the separate pose companion.",
-            "YOLO11s · 320 × 320 · FP32",
-            "tflite",
-            "https://github.com/Plutana-eng-hash/67_phone/releases/download/M/PHI_AI_V3.tflite",
-            "",
-            true,
-            "FP32 · release build"
-        ),
-        Module(
-            "movenet-multipose-lightning",
-            "MoveNet MultiPose Lightning",
-            "Pose detection",
-            "Built-in-compatible multi-person pose model for person tracking and skeleton overlays.",
-            "1 · Float16 TFLite",
-            "tflite",
+        Module("phi-ai-v3-enemy-yolo", "PHI AI V3 · Object Detector", "Object detection · YOLO11s",
+            "Android-ready TFLite detector using the existing YOLO pipeline.", "YOLO11s · 320 × 320 · FP32", "tflite",
+            "https://github.com/Plutana-eng-hash/67_phone/releases/download/M/PHI_AI_V3.tflite", "", true, "Release model"),
+        Module("movenet-multipose-lightning", "MoveNet MultiPose Lightning", "Multi-person pose detection",
+            "Built-in-compatible TFLite pose model for person tracking and skeleton overlays.", "Float16 · 256 × 256", "tflite",
             "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite",
-            "d4489f89e6bd6777a8b9a1a16189832131f84ff90d82fae729e670b84d7948dd",
-            true,
-            "Approx. 5 MB"
-        ),
-        Module(
-            "rtmpose-tiny-aic-coco",
-            "RTMPose-Tiny AIC-COCO",
-            "Pose checkpoint",
-            "Compact pose checkpoint. Requires the RTMPose SimCC adapter before live inference.",
-            "PyTorch checkpoint",
-            "pth",
-            "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-tiny_simcc-aic-coco_pt-aic-coco_420e-256x192-cfc8f33d_20230126.pth",
-            "e84eb5b9ee9432259bdd19d6a01156604ba27139ca6373ddb4ee7aa290d528e9",
-            false,
-            "Approx. 17 MB"
-        )
+            "d4489f89e6bd6777a8b9a1a16189832131f84ff90d82fae729e670b84d7948dd", true, "Approx. 5 MB")
     )
 
     private lateinit var content: LinearLayout
@@ -119,7 +67,7 @@ class ModuleManagerActivity : Activity() {
     private lateinit var searchPanel: LinearLayout
     private lateinit var mainContent: LinearLayout
     private val tabButtons = linkedMapOf<String, Button>()
-    private var selectedSource = "Built-in catalog"
+    private var selectedSource = "Hugging Face"
     @Volatile private var providerApiKey: String? = null
     private var providerFetchBusy = false
     private var selectedTab = "main"
@@ -168,7 +116,7 @@ class ModuleManagerActivity : Activity() {
             setPadding(0, dp(12), 0, dp(8))
         }
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val tabs = listOf("main" to "HOME", "browse" to "LIBRARY", "installed" to "INSTALLED", "sources" to "SOURCES", "settings" to "INFO")
+        val tabs = listOf("main" to "HOME", "browse" to "DISCOVER", "installed" to "INSTALLED")
         tabs.forEach { (key, caption) ->
             val tab = action(caption, key == selectedTab) { selectTab(key) }
             tab.textSize = 9f
@@ -198,9 +146,10 @@ class ModuleManagerActivity : Activity() {
                 }
             }
         }
-        searchPanel.addView(sourcePicker, LinearLayout.LayoutParams(-1, dp(46)))
+        sourcePicker.visibility = View.GONE
+        searchPanel.addView(sourcePicker, LinearLayout.LayoutParams(0, 0))
         search = EditText(this).apply {
-            hint = "Search modules by name or category"
+            hint = "Search public ONNX models (e.g. YOLO, pose, Fortnite)"
             setHintTextColor(Color.rgb(135, 135, 135))
             setTextColor(Color.WHITE)
             textSize = 14f
@@ -235,14 +184,8 @@ class ModuleManagerActivity : Activity() {
         }
         keywordScroll.addView(keywordRow)
         searchPanel.addView(keywordScroll)
-        searchPanel.addView(action("FETCH LIVE MODEL CATALOG", true) { fetchProviderCatalog() },
-            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
-        searchPanel.addView(action("OPEN PROVIDER WEBSITE", false) { openSelectedSource() },
-            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
-        searchPanel.addView(action("PROVIDER API KEY / ACCESS", false) { configureProviderAccess() },
-            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(6) })
-        searchPanel.addView(label("Open a model site, sign in if required, and use its normal Download button. Then import the downloaded .onnx file here. Downloads protected by account or Cloudflare checks stay on the provider's official flow."),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+        searchPanel.addView(action("SEARCH ONNX MODELS", true) { fetchProviderCatalog() },
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
         root.addView(searchPanel)
 
         val scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false }
@@ -328,29 +271,24 @@ class ModuleManagerActivity : Activity() {
         val c = card()
         c.addView(title(model.title))
         c.addView(label("${model.provider} · ${model.format} · by ${model.author}"))
+        c.addView(label(model.artifactName))
         c.addView(label(model.description))
-        c.addView(label("Downloads / stars: ${model.downloads}"))
+        c.addView(label("Downloads: ${model.downloads}" + if (model.fileBytes > 0L) " · ${formatSize(model.fileBytes)}" else " · size not reported"))
         c.addView(action("OPEN ORIGINAL MODEL PAGE", true) { openExternal(model.pageUrl) },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
-        if (model.provider == "MossyModels") {
-            c.addView(action("DOWNLOAD ON OFFICIAL WEBSITE", false) {
-                DebugLog.info("PROVIDER_EXTERNAL_DOWNLOAD provider=MossyModels id=${model.rawId} page=${model.pageUrl} reason=Turnstile_required")
-                openExternal(model.pageUrl)
+        model.downloadUrl?.let { url ->
+            c.addView(action("DOWNLOAD ONNX FILE", false) {
+                downloadProviderArtifact(model, url)
             }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
-            c.addView(label("MossyModels requires a valid Turnstile token for every API file download. Download on its official page, then import the file here."))
-        } else {
-            model.downloadUrl?.let { url ->
-                c.addView(action("DOWNLOAD ONNX FILE", false) {
-                    downloadProviderArtifact(model, url)
-                }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
-            }
         }
         addAnimatedCard(c)
     }
 
     private fun downloadProviderArtifact(model: ModelProviderClient.ModelResult, address: String) {
-        val safeName = model.rawId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(70)
-        val target = File(filesDir, "models/${safeName}.onnx")
+        val repoName = model.rawId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(55)
+        val artifactName = model.artifactName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(70)
+        val safeName = "${repoName}_${artifactName}".take(120)
+        val target = File(filesDir, "models/$safeName")
         val temp = File(target.parentFile, target.name + ".download")
         Thread {
             try {
@@ -470,9 +408,7 @@ class ModuleManagerActivity : Activity() {
         progressViews.clear()
         val query = if (::search.isInitialized) search.text.toString().trim().lowercase(Locale.ROOT) else ""
         searchPanel.visibility = if (selectedTab == "browse" || selectedTab == "installed") View.VISIBLE else View.GONE
-        sourcePicker.visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
-        if (searchPanel.childCount > 2) searchPanel.getChildAt(2).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
-        if (searchPanel.childCount > 3) searchPanel.getChildAt(3).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
+        sourcePicker.visibility = View.GONE
         for (i in 2 until searchPanel.childCount) searchPanel.getChildAt(i).visibility = if (selectedTab == "browse") View.VISIBLE else View.GONE
 
         when (selectedTab) {
@@ -496,7 +432,7 @@ class ModuleManagerActivity : Activity() {
                 val shown = modules.filter {
                     query.isBlank() || listOf(it.name, it.category, it.description, it.format).any { value -> value.lowercase(Locale.ROOT).contains(query) }
                 }
-                summary.text = if (selectedSource == "Built-in catalog") "${shown.size} of ${modules.size} catalog modules · ${installed.size} installed" else "Search ${selectedSource} and inspect available models"
+                summary.text = if (providerResults.isEmpty()) "Public ONNX search · no key required · ${installed.size} installed locally" else "${providerResults.size} ONNX files found · ${installed.size} installed locally"
                 if (selectedSource == "Built-in catalog") {
                     if (shown.isEmpty()) {
                         emptyState("No modules match your search.")
@@ -513,7 +449,7 @@ class ModuleManagerActivity : Activity() {
                         }
                     }
                 } else if (providerResults.isEmpty()) {
-                    emptyState("Tap FETCH LIVE MODEL CATALOG to query the real ${selectedSource} API. Provider errors and HTTP responses are recorded in MORE → diagnostics.")
+                    emptyState(if (providerFetchBusy) "Searching public repositories for actual .onnx files…" else "Search by model, game, or task, then tap SEARCH ONNX MODELS. Only repositories with a discovered .onnx file appear here.")
                 } else {
                     providerResults.forEach { result -> addProviderResultCard(result) }
                 }
