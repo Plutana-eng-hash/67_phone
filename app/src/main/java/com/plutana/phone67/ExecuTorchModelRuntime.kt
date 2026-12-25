@@ -79,8 +79,11 @@ class ExecuTorchModelRuntime private constructor(
             require(file.isFile && file.length() > 0L) {
                 "ExecuTorch model is missing or empty: ${file.absolutePath}"
             }
-            require(file.extension.equals("pte", true)) {
-                "ExecuTorch accepts exported .pte programs, not raw .pt/.pth checkpoints."
+            val extension = file.extension.lowercase(java.util.Locale.ROOT)
+            val isExecuTorchFile = extension == "pte" ||
+                (extension in setOf("pt", "pth") && hasProgramMagic(file))
+            require(isExecuTorchFile) {
+                "This is not an ExecuTorch program. Raw .pt/.pth checkpoints need their original architecture and cannot be executed as PTE files."
             }
             DebugLog.info("EXECUTORCH_LOAD_BEGIN file=${file.name} bytes=${file.length()}")
             try {
@@ -94,6 +97,31 @@ class ExecuTorchModelRuntime private constructor(
                     e
                 )
             }
+        }
+
+        /**
+         * ExecuTorch PTE files carry the "ET" + two ASCII digits identifier at
+         * byte offset 4. This lets us recognize PTE programs renamed to .pt/.pth
+         * without attempting to deserialize arbitrary PyTorch pickle files.
+         */
+        @JvmStatic
+        fun hasProgramMagic(file: File): Boolean {
+            if (!file.isFile || file.length() < 8L) return false
+            return try {
+                val header = ByteArray(8)
+                file.inputStream().use { input ->
+                    var offset = 0
+                    while (offset < header.size) {
+                        val count = input.read(header, offset, header.size - offset)
+                        if (count < 0) return false
+                        offset += count
+                    }
+                }
+                header[4] == 'E'.code.toByte() &&
+                    header[5] == 'T'.code.toByte() &&
+                    header[6].toInt().toChar().isDigit() &&
+                    header[7].toInt().toChar().isDigit()
+            } catch (_: Exception) { false }
         }
 
         @JvmStatic
