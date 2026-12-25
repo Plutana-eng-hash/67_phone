@@ -646,8 +646,11 @@ class ModuleManagerActivity : Activity() {
             file.name.equals("phi-ai-v3-enemy-yolo.tflite", true) ||
             modelFile.name.equals("PHI_AI_V3.tflite", true) ||
             modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
+        val isGenericOnnx = isBundle && adapter in setOf("onnx_generic", "ort_generic")
         val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo" || file.extension.equals("onnx", true)
-        val isSelected = if (isYolo) {
+        val isSelected = if (isGenericOnnx) {
+            prefs.getString("selected_generic_model_path", null) == modelFile.absolutePath
+        } else if (isYolo) {
             prefs.getString("selected_yolo_tflite", null) == modelFile.absolutePath &&
                 prefs.getString("selected_detector", "pose") == "yolo"
         } else {
@@ -684,6 +687,7 @@ class ModuleManagerActivity : Activity() {
         val displaySize = if (file.isDirectory) folderSize(file) else file.length()
         details.addView(label("${displayFormat.uppercase(Locale.ROOT)}  ·  ${formatSize(displaySize)}"))
         details.addView(label(when {
+            isSelected && isGenericOnnx -> "SELECTED GRAPH · GENERIC ONNX RUNTIME API"
             isSelected -> "ACTIVE MODEL"
             isPendingConversion -> "SELECTED · CONVERSION / ADAPTER REQUIRED"
             else -> "SAVED ON THIS DEVICE"
@@ -724,9 +728,10 @@ class ModuleManagerActivity : Activity() {
             clipToPadding = false
             setPadding(0, dp(2), 0, dp(2))
         }
-        val canActivate = if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
+        val canActivate = if (isGenericOnnx) false else if (isBundle) adapter in setOf("movenet_tflite", "yolo_tflite", "yolo_onnx") && modelFile.isFile && modelFile.length() > 0L else module?.compatible == true || isYolo
         row.addView(action(
             when {
+                isSelected && isGenericOnnx -> "✓ GRAPH SELECTED"
                 isSelected -> "✓ ACTIVE"
                 isPendingConversion -> "✓ SELECTED"
                 canActivate -> "SELECT"
@@ -734,7 +739,15 @@ class ModuleManagerActivity : Activity() {
             },
             !isSelected
         ) {
-            if (canActivate) {
+            if (isGenericOnnx) {
+                prefs.edit()
+                    .putString("selected_generic_model_path", modelFile.absolutePath)
+                    .putString("selected_generic_model_name", manifest?.optString("name")?.takeIf { it.isNotBlank() } ?: modelFile.name)
+                    .apply()
+                DebugLog.info("MODULE GENERIC_GRAPH_SELECTED: name=" + modelFile.name + " path=" + modelFile.absolutePath + "; available through OnnxModelRuntime tensor API, not wired to the overlay task")
+                android.widget.Toast.makeText(this, "Selected graph for the ONNX Runtime API. Inspect its tensors; a task adapter is still required for live overlay detection.", android.widget.Toast.LENGTH_LONG).show()
+                renderList()
+            } else if (canActivate) {
                 if (isYolo) activateYolo(modelFile) else activate(modelFile)
                 prefs.edit().remove("pending_conversion_path").remove("pending_conversion_name").apply()
                 renderList()
