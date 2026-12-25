@@ -850,8 +850,8 @@ class MainActivity : Activity() {
             sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
             val detail = when (extension) {
                 "tflite" -> if (safeName.equals("PHI_AI_V3.tflite", true) || safeName.equals("phi-ai-v3-enemy-yolo.tflite", true)) "Recognized PHI AI V3 as the YOLO Enemy detector and selected the YOLO adapter. MoveNet remains the separate pose/skeleton model." else "TFLite file saved and selected for the pose adapter. Only MoveNet-compatible pose tensor contracts can run here; other architectures must be imported in a module ZIP declaring the correct Android adapter."
-                "pt" -> "PyTorch checkpoint saved. Convert it with the Python workflow; the original checkpoint does not run directly on Android."
-                "pth" -> "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
+                "pt" -> if (ExecuTorchModelRuntime.hasProgramMagic(target)) "ExecuTorch PTE program signature detected inside this .pt file. Open Module Center → Installed to validate and select it." else "PyTorch checkpoint saved. Convert it with the Python workflow; raw checkpoints do not run directly on Android."
+                "pth" -> if (ExecuTorchModelRuntime.hasProgramMagic(target)) "ExecuTorch PTE program signature detected inside this .pth file. Open Module Center → Installed to validate and select it." else "PyTorch checkpoint saved. Conversion needs the exact model architecture and configuration; RTMPose has a dedicated workflow."
                 "onnx" -> "Saved to the generic ONNX Runtime graph library without assuming it is YOLO. Open Module Center → Installed → INSPECT; use TRY YOLO only if it passes the YOLO tensor contract."
                 "ort" -> "Selected for the generic ONNX Runtime graph API. Use Installed → INSPECT to view inputs/outputs; a task adapter is required to connect it to the live overlay."
                 "task" -> "MediaPipe task bundle saved. It needs the MediaPipe Tasks runtime and pose-landmark adapter."
