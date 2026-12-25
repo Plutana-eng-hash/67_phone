@@ -740,17 +740,36 @@ class ModuleManagerActivity : Activity() {
         addAnimatedCard(card)
     }
 
+    private fun overlayPrefsPrefix(name: String): String {
+        val stem = name.substringBeforeLast('.').lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        return when {
+            stem.contains("phi_ai_v3") || stem.contains("phi_ai_v3_enemy_yolo") -> "module_phi_ai_v3_enemy_yolo"
+            stem.contains("movenet") -> "module_movenet_multipose_lightning"
+            else -> "module_${stem.ifBlank { "custom_model" }}"
+        }
+    }
+
     private fun addModuleOverlayControls(parent: LinearLayout, module: Module) {
-        val isEnemy = module.id == "phi-ai-v3-enemy-yolo"
-        val prefix = if (isEnemy) "phi" else "movenet"
+        addOverlaySettings(parent, overlayPrefsPrefix(fileName(module)), module.id,
+            module.id == "phi-ai-v3-enemy-yolo",
+            if (module.id == "phi-ai-v3-enemy-yolo") "ENEMY ANNOTATIONS" else "POSE ANNOTATIONS")
+    }
+
+    private fun addInstalledOverlayControls(parent: LinearLayout, modelFile: File, isEnemy: Boolean) {
+        addOverlaySettings(parent, overlayPrefsPrefix(modelFile.name), modelFile.name, isEnemy,
+            if (isEnemy) "ENEMY ANNOTATIONS" else "POSE ANNOTATIONS")
+    }
+
+    private fun addOverlaySettings(parent: LinearLayout, prefix: String, identity: String, isEnemy: Boolean, heading: String) {
         val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
-        val expanded = expandedOverlayIds.contains(module.id)
+        val expanded = expandedOverlayIds.contains(identity)
         parent.addView(action(if (expanded) "HIDE MODULE OVERLAY SETTINGS  −" else "CUSTOMIZE THIS MODULE  +", false) {
-            if (expandedOverlayIds.contains(module.id)) expandedOverlayIds.remove(module.id) else expandedOverlayIds.add(module.id)
+            if (expandedOverlayIds.contains(identity)) expandedOverlayIds.remove(identity) else expandedOverlayIds.add(identity)
             renderList()
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         if (!expanded) return
-        parent.addView(label(if (isEnemy) "ENEMY ANNOTATIONS · These settings apply when this YOLO detector is active." else "POSE ANNOTATIONS · These settings apply when MoveNet is active.").apply {
+        parent.addView(label("$heading · Settings are saved for this model.").apply {
             textSize = 10f
             setTextColor(Color.rgb(190, 165, 255))
             setPadding(0, dp(7), 0, dp(5))
@@ -779,14 +798,14 @@ class ModuleManagerActivity : Activity() {
                     gravity = Gravity.CENTER
                     textSize = 9f
                     typeface = Typeface.DEFAULT_BOLD
-                    minHeight = dp(44)
+                    minHeight = dp(48)
                     text = "${option.first} · ${if (enabled) "ON" else "OFF"}"
                     setTextColor(if (enabled) Color.WHITE else Color.rgb(145, 145, 145))
                     background = rounded(if (enabled) Color.rgb(49, 37, 64) else Color.rgb(27, 27, 30))
                     setOnClickListener {
                         val next = !prefs.getBoolean(option.second, option.third)
                         prefs.edit().putBoolean(option.second, next).apply()
-                        DebugLog.info("MODULE_OVERLAY_SETTING module=${module.id} key=${option.second} enabled=$next")
+                        DebugLog.info("MODULE_OVERLAY_SETTING module=$identity key=${option.second} enabled=$next")
                         sendBroadcast(Intent(DetectionService.ACTION_REFRESH_OVERLAY).setPackage(packageName))
                         renderList()
                     }
@@ -962,6 +981,7 @@ class ModuleManagerActivity : Activity() {
             else -> "Stored locally. No compatible runtime is registered for this file yet."
         }
         card.addView(label(runtimeNote).apply { setPadding(0, dp(9), 0, dp(8)) })
+        if (isYolo || (module?.compatible == true && !isGenericOnnx)) addInstalledOverlayControls(card, modelFile, isYolo)
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
