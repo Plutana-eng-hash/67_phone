@@ -82,4 +82,6 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
     // The GPU delegate Java API is published as a separate artifact.
     implementation("org.tensorflow:tensorflow-lite-gpu-api:2.16.1")
+    // Native ONNX inference for imported .onnx detection models.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }
