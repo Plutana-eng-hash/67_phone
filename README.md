@@ -27,11 +27,11 @@ Screen analysis runs locally on the device. Android displays its screen-capture 
 | --- | --- |
 | `.tflite` | Runs when compatible with a supported model engine and tensor layout. |
 | `.onnx` | Can be imported and stored; needs a compatible ONNX Runtime integration and model adapter to run. |
-| `.pte` | Can be imported and stored; needs a matching ExecuTorch runtime and adapter. |
-| `.pt`, `.pth` | Can be imported and stored; PyTorch checkpoints need their original model architecture and a compatible runtime/export. |
+| `.pte` | Loads and can be selected through the bundled ExecuTorch Android graph runtime; live overlay use still needs a model-specific task adapter. |
+| `.pt`, `.pth` | Can be imported safely. Supported Ultralytics YOLO `.pt` and RTMPose-Tiny `.pth` checkpoints have conversion workflows; other checkpoints need their original architecture and export recipe. |
 | `.ort` | Can be imported and stored; needs a compatible ONNX Runtime package. |
 
-Importing a file does not automatically mean it can run. Unsupported or incompatible models are kept in the library but are not activated.
+Importing a file does not automatically mean it can run. `.pte` programs are validated by ExecuTorch when selected; generic graph selection does not add an overlay task adapter. Raw `.pt` / `.pth` checkpoints are never unpickled or executed inside Android. Unsupported or incompatible models remain in the library but are not activated.
 
 **Default human-pose model:** MoveNet MultiPose Lightning (TFLite).
 
@@ -41,7 +41,7 @@ Importing a file does not automatically mean it can run. Unsupported or incompat
 
 Open **Detection model → Module library** to browse available models or manage installed files.
 
-External providers open in your browser. Download a model from its provider, then import it into the app. Provider sign-in and download permissions remain on the provider's website.
+External providers open in your browser. Download a model from its provider, then import it into the app. Provider sign-in and download permissions remain on the provider's website. Use **CONVERT** on a `.pt` / `.pth` file to open the existing GitHub Actions conversion workflow for the supported checkpoint families.
 
 ## Build
 
