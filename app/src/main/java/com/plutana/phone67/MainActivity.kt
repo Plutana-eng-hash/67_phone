@@ -251,18 +251,19 @@ class MainActivity : Activity() {
                 "SKELETON LINES" to ("show_skeleton" to true),
                 "POSE MESH" to ("show_mesh" to false),
                 "JOINT DOTS" to ("draw_show_joints" to true),
-                "PERSON IDS" to ("draw_show_names" to true),
+                "PERSON LABELS" to ("draw_show_names" to true),
                 "CONFIDENCE" to ("show_confidence" to false),
                 "DETECTED COUNT" to ("show_detection_count" to true),
-                "MODULE NAME" to ("show_module_status" to true)
+                "MODULE NAME" to ("show_module_status" to true),
+                "JOINT ANNOTATIONS" to ("show_joint_labels" to false)
             )
             visOptions.chunked(2).forEach { pair ->
                 val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 pair.forEachIndexed { index, option ->
                     row.addView(createMiniToggle(option.first, option.second.first, option.second.second),
-                        LinearLayout.LayoutParams(0, dp(43), 1f).apply { if (index == 0) rightMargin = dp(5) else leftMargin = dp(5) })
+                        LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (index == 0) rightMargin = dp(5) else leftMargin = dp(5) })
                 }
-                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, dp(43), 1f))
+                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, dp(48), 1f))
                 addView(row)
             }
             addView(TextView(this@MainActivity).apply {
