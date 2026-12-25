@@ -387,7 +387,7 @@ class MainActivity : Activity() {
             val holdStyle = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             holdStyle.addView(createNumberSetting("SIZE", "hold_size_dp", 48, 160, 64, " dp"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
             holdStyle.addView(createNumberSetting("OPACITY", "hold_opacity", 0, 100, 78, "%"), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
-            holdStyle.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1, 2, 3), arrayOf("Violet", "Blue", "Mint", "Dark")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
+            holdStyle.addView(createCycleSetting("COLOR", "hold_color", intArrayOf(0, 1), arrayOf("Purple", "Black")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
             addView(holdStyle)
             addView(TextView(this@MainActivity).apply {
                 text = "DRAW STYLE"
@@ -395,7 +395,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.rgb(190, 155, 245)); setPadding(0, dp(16), 0, dp(7))
             })
             val drawStyle = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            drawStyle.addView(createCycleSetting("LINE COLOR", "draw_color", intArrayOf(0, 1, 2, 3), arrayOf("White", "Purple", "Mint", "Red")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
+            drawStyle.addView(createCycleSetting("LINE COLOR", "draw_color", intArrayOf(0, 1), arrayOf("White", "Purple")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(4) })
             drawStyle.addView(createCycleSetting("THICKNESS", "draw_thickness", intArrayOf(1, 2, 3, 4), arrayOf("Thin", "Normal", "Bold", "Heavy")), LinearLayout.LayoutParams(0, dp(50), 1f).apply { leftMargin = dp(4) })
             addView(drawStyle)
             val markerSizeRow = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
