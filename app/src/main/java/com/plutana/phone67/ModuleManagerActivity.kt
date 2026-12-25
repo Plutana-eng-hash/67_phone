@@ -1194,6 +1194,9 @@ class ModuleManagerActivity : Activity() {
                 if (prefs.getString("selected_generic_model_path", null) == bundleModelPath) {
                     prefs.edit().remove("selected_generic_model_path").remove("selected_generic_model_name").apply()
                 }
+                if (prefs.getString("selected_executorch_model_path", null) == bundleModelPath) {
+                    prefs.edit().remove("selected_executorch_model_path").remove("selected_executorch_model_name").apply()
+                }
                 if (prefs.getString("pending_conversion_path", null) == bundleModelPath ||
                     prefs.getString("pending_conversion_path", null) == file.absolutePath) {
                     prefs.edit().remove("pending_conversion_path").remove("pending_conversion_name").apply()
@@ -1279,11 +1282,14 @@ class ModuleManagerActivity : Activity() {
             throw e
         }
         val prefs = getSharedPreferences("models", MODE_PRIVATE)
-        prefs.edit()
-            .putString("last_imported_module", target.name)
-            .putString("pending_conversion_path", target.absolutePath)
-            .putString("pending_conversion_name", target.name)
-            .apply()
+        val importPrefs = prefs.edit().putString("last_imported_module", target.name)
+        if (extension == "pte") {
+            importPrefs.remove("pending_conversion_path").remove("pending_conversion_name")
+        } else {
+            importPrefs.putString("pending_conversion_path", target.absolutePath)
+                .putString("pending_conversion_name", target.name)
+        }
+        importPrefs.apply()
         DebugLog.info("MODULE_FILE_IMPORTED: name=${target.name} extension=$extension bytes=${target.length()} sha256=${sha256(target)}")
         renderList()
         val importMessage = when (extension) {
@@ -1317,6 +1323,7 @@ class ModuleManagerActivity : Activity() {
             when (imported.adapter) {
                 "movenet_tflite" -> prefs.putString("selected_name", name).putString("selected_tflite", imported.modelFile.absolutePath).putString("selected_detector", "pose")
                 "yolo_tflite" -> prefs.putString("selected_name", name).putString("selected_yolo_tflite", imported.modelFile.absolutePath).putString("selected_detector", "yolo")
+                "executorch_generic", "executorch_pte" -> prefs.putString("last_imported_module", name)
                 else -> prefs.putString("last_imported_module", name)
                     .putString("pending_conversion_path", imported.modelFile.absolutePath)
                     .putString("pending_conversion_name", name)
