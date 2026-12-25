@@ -989,7 +989,7 @@ class ModuleManagerActivity : Activity() {
                 DebugLog.error("ONNX_YOLO_ADAPTER_REJECTED file=${file.name}", e)
                 runOnUiThread {
                     AlertDialog.Builder(this).setTitle("Not a supported YOLO model")
-                        .setMessage("This ONNX graph remains available in the generic ONNX runtime. It was not activated as YOLO.\\n\\n${e.message ?: e.javaClass.simpleName}")
+                        .setMessage("This ONNX graph remains available in the generic ONNX runtime. It was not activated as YOLO.\n\n${e.message ?: e.javaClass.simpleName}")
                         .setPositiveButton("OK", null).show()
                 }
             }
@@ -1042,7 +1042,7 @@ class ModuleManagerActivity : Activity() {
                 runOnUiThread {
                     renderList()
                     AlertDialog.Builder(this).setTitle("ExecuTorch graph selected")
-                        .setMessage(info.display() + "\\n\\nThe graph is now selected and validated in the model library. It does not replace MoveNet or YOLO overlay detection until a task-specific adapter is added.")
+                        .setMessage(info.display() + "\n\nThe graph is now selected and validated in the model library. It does not replace MoveNet or YOLO overlay detection until a task-specific adapter is added.")
                         .setPositiveButton("OK", null).show()
                 }
             } catch (e: Exception) {
@@ -1063,7 +1063,7 @@ class ModuleManagerActivity : Activity() {
             "The existing converter supports Ultralytics YOLO .pt detection checkpoints and exports a validated TFLite model for the separate YOLO engine. Other .pt files require their original architecture and export recipe."
         }
         AlertDialog.Builder(this).setTitle("Convert ${file.name}")
-            .setMessage(family + "\\n\\nThe workflow accepts a direct HTTPS checkpoint URL. Host the exact file somewhere you control, then open the repository Actions → Convert AI model for Android workflow and choose the matching checkpoint family.")
+            .setMessage(family + "\n\nThe workflow accepts a direct HTTPS checkpoint URL. Host the exact file somewhere you control, then open the repository Actions → Convert AI model for Android workflow and choose the matching checkpoint family.")
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("OPEN CONVERTER") { _, _ ->
                 openExternal("https://github.com/Plutana-eng-hash/67_phone/actions/workflows/convert-model.yml")
