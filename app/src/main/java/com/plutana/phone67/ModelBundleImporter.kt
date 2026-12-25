@@ -105,8 +105,10 @@ object ModelBundleImporter {
             if (adapter == "ort_generic" && !model.name.endsWith(".ort", true)) {
                 error("The ort_generic adapter requires an .ort model file")
             }
-            if (adapter in setOf("executorch_generic", "executorch_pte") && !model.name.endsWith(".pte", true)) {
-                error("The $adapter adapter requires a .pte model file")
+            if (adapter in setOf("executorch_generic", "executorch_pte") &&
+                !model.name.endsWith(".pte", true) &&
+                !(model.extension.lowercase(Locale.ROOT) in setOf("pt", "pth") && ExecuTorchModelRuntime.hasProgramMagic(model))) {
+                error("The $adapter adapter requires a .pte program (or a .pt/.pth file with the ExecuTorch ET signature)")
             }
             if (adapter == "mediapipe_task" && !model.name.endsWith(".task", true)) {
                 error("The mediapipe_task adapter requires a .task model file")
