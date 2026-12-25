@@ -5,9 +5,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Locale
 
-/** Public model catalog clients. Provider errors are returned with HTTP details for diagnostics. */
+/**
+ * Free public Hugging Face Hub catalog.
+ * Only returns concrete .onnx artifacts discovered in repository file listings.
+ */
 object ModelProviderClient {
     data class ModelResult(
         val provider: String,
@@ -18,54 +20,103 @@ object ModelProviderClient {
         val downloadUrl: String?,
         val format: String,
         val downloads: String,
-        val rawId: String
+        val rawId: String,
+        val artifactName: String,
+        val fileBytes: Long
     )
 
     data class SearchResult(val models: List<ModelResult>, val status: Int, val message: String)
 
     fun search(provider: String, query: String, apiKey: String? = null): SearchResult {
+        require(provider == "Hugging Face") { "Only the working public Hugging Face ONNX catalog is enabled." }
         val q = query.trim()
         require(q.isNotBlank()) { "Enter a search term first." }
         val encoded = URLEncoder.encode(q, "UTF-8")
-        val (url, headers) = when (provider) {
-            "Hugging Face" -> "https://huggingface.co/api/models?search=$encoded&limit=25&sort=downloads&direction=-1&full=true" to emptyMap()
-            "GitHub" -> "https://api.github.com/search/repositories?q=$encoded+onnx&sort=stars&order=desc&per_page=25" to mapOf("Accept" to "application/vnd.github+json")
-            "Roboflow Universe" -> {
-                require(!apiKey.isNullOrBlank()) { "Roboflow search requires your Roboflow API key. Add it in Provider settings." }
-                "https://api.roboflow.com/universe/search?q=$encoded+model&limit=12" to mapOf("Authorization" to "Bearer $apiKey")
-            }
-            "MossyModels" -> {
-                require(!apiKey.isNullOrBlank()) { "MossyModels API search requires an API key. Sign in on MossyModels and provide an authorized key. Protected downloads may additionally require Turnstile verification." }
-                val game = if (q.contains("fortnite", true)) "&game_slug=fortnite" else ""
-                "https://dev.mossymodels.com/v1/models?search=$encoded&file_type=onnx$game&page=1&page_size=25&sort=downloads" to mapOf("X-API-Key" to apiKey)
-            }
-            else -> error("Provider '$provider' has no implemented public catalog API.")
-        }
-        DebugLog.info("PROVIDER_FETCH_BEGIN provider=$provider url=$url")
-        val response = request(url, headers)
+        val endpoint = "https://huggingface.co/api/models?search=$encoded&limit=40&sort=downloads&direction=-1&full=true"
+        DebugLog.info("HF_ONNX_SEARCH_BEGIN query=$q endpoint=$endpoint")
+        val response = request(endpoint)
         if (response.first !in 200..299) {
-            val detail = "HTTP ${response.first}: ${response.second.take(900)}"
-            DebugLog.error("PROVIDER_FETCH_FAILED provider=$provider $detail")
+            val detail = "Hugging Face returned HTTP ${response.first}: ${response.second.take(900)}"
+            DebugLog.error("HF_ONNX_SEARCH_FAILED $detail")
             return SearchResult(emptyList(), response.first, detail)
         }
         return try {
-            val parsed = parse(provider, response.second)
-            DebugLog.info("PROVIDER_FETCH_OK provider=$provider results=${parsed.size}")
-            SearchResult(parsed, response.first, "Loaded ${parsed.size} result(s)")
+            val candidates = JSONArray(response.second)
+            val out = mutableListOf<ModelResult>()
+            var treeFallbacks = 0
+            for (i in 0 until candidates.length()) {
+                if (out.size >= 60) break
+                val item = candidates.optJSONObject(i) ?: continue
+                val id = item.optString("id", item.optString("modelId"))
+                if (id.isBlank()) continue
+                val files = mutableListOf<Pair<String, Long>>()
+                val siblings = item.optJSONArray("siblings") ?: JSONArray()
+                for (j in 0 until siblings.length()) {
+                    val sibling = siblings.optJSONObject(j) ?: continue
+                    val name = sibling.optString("rfilename")
+                    if (name.endsWith(".onnx", true)) {
+                        val lfs = sibling.optJSONObject("lfs")
+                        val size = lfs?.optLong("size", sibling.optLong("size", 0L))
+                            ?: sibling.optLong("size", 0L)
+                        files += name to size
+                    }
+                }
+                // Some Hub responses omit siblings. Ask the public repository tree endpoint
+                // for a bounded number of candidates rather than showing unverified entries.
+                if (files.isEmpty() && treeFallbacks < 12) {
+                    treeFallbacks++
+                    val tree = request("https://huggingface.co/api/models/${pathEncode(id)}/tree/main?recursive=true&expand=true")
+                    if (tree.first in 200..299) {
+                        val entries = runCatching { JSONArray(tree.second) }.getOrNull() ?: JSONArray()
+                        for (j in 0 until entries.length()) {
+                            val entry = entries.optJSONObject(j) ?: continue
+                            val name = entry.optString("path", entry.optString("rfilename"))
+                            if (name.endsWith(".onnx", true)) files += name to entry.optLong("size", 0L)
+                        }
+                    } else {
+                        DebugLog.warn("HF_ONNX_TREE_FAILED repo=$id status=${tree.first} body=${tree.second.take(300)}")
+                    }
+                }
+                val uniqueFiles = files.distinctBy { it.first }
+                for ((file, bytes) in uniqueFiles) {
+                    if (out.size >= 60) break
+                    val encodedFile = file.split('/').joinToString("/") { pathEncode(it) }
+                    val download = "https://huggingface.co/$id/resolve/main/$encodedFile"
+                    val pipeline = item.optString("pipeline_tag").takeIf { it.isNotBlank() } ?: "ONNX model"
+                    val tags = item.optJSONArray("tags")
+                    val description = buildString {
+                        append(pipeline)
+                        if (tags != null) {
+                            val useful = (0 until tags.length()).mapNotNull { tags.optString(it) }
+                                .filter { it !in setOf("onnx", "transformers", "safetensors") }
+                                .take(3)
+                            if (useful.isNotEmpty()) append(" · ").append(useful.joinToString(", "))
+                        }
+                    }
+                    out += ModelResult(
+                        "Hugging Face", file.substringAfterLast('/'), item.optString("author", id.substringBefore('/')),
+                        description, "https://huggingface.co/$id", download, "ONNX",
+                        item.opt("downloads")?.toString() ?: "—", id, file, bytes
+                    )
+                }
+            }
+            val sorted = out.sortedWith(compareByDescending<ModelResult> { it.downloads.toLongOrNull() ?: 0L }.thenBy { it.title.lowercase() })
+            DebugLog.info("HF_ONNX_SEARCH_OK query=$q repositories=${candidates.length()} onnx_files=${sorted.size} tree_fallbacks=$treeFallbacks")
+            SearchResult(sorted, response.first, "Found ${sorted.size} downloadable ONNX file(s) across ${candidates.length()} public repositories.")
         } catch (e: Exception) {
-            DebugLog.error("PROVIDER_PARSE_FAILED provider=$provider body=${response.second.take(1200)}", e)
-            SearchResult(emptyList(), response.first, "Could not understand provider response: ${e.message ?: e.javaClass.simpleName}")
+            DebugLog.error("HF_ONNX_PARSE_FAILED query=$q body=${response.second.take(1200)}", e)
+            SearchResult(emptyList(), response.first, "Could not parse Hugging Face model results: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
-    private fun request(address: String, headers: Map<String, String>): Pair<Int, String> {
+    private fun request(address: String): Pair<Int, String> {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
-            readTimeout = 20000
+            readTimeout = 25000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "67_phone-Android/1.0")
-            headers.forEach { (key, value) -> setRequestProperty(key, value) }
+            setRequestProperty("Accept", "application/json")
         }
         try {
             val code = connection.responseCode
@@ -77,71 +128,6 @@ object ModelProviderClient {
         }
     }
 
-    private fun parse(provider: String, body: String): List<ModelResult> {
-        val root = JSONObjectOrArray(body)
-        val array = when {
-            root.array != null -> root.array
-            else -> {
-                val obj = root.obj ?: JSONObject()
-                sequenceOf("models", "results", "items", "data", "repositories").mapNotNull { key ->
-                    obj.optJSONArray(key)
-                }.firstOrNull() ?: obj.optJSONObject("data")?.optJSONArray("models") ?: JSONArray()
-            }
-        }
-        val out = mutableListOf<ModelResult>()
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            when (provider) {
-                "Hugging Face" -> {
-                    val id = item.optString("id", item.optString("modelId"))
-                    if (id.isBlank()) continue
-                    val siblings = item.optJSONArray("siblings") ?: JSONArray()
-                    val onnx = (0 until siblings.length()).mapNotNull { siblings.optJSONObject(it)?.optString("rfilename") }
-                        .firstOrNull { it.endsWith(".onnx", true) }
-                    out += ModelResult(provider, id, item.optString("author", id.substringBefore('/')),
-                        item.optString("pipeline_tag", "Hugging Face model") + if (onnx == null) " · ONNX file not listed in search response" else " · ONNX available",
-                        "https://huggingface.co/$id", onnx?.let { "https://huggingface.co/$id/resolve/main/${pathEncode(it)}" },
-                        if (onnx != null) "ONNX" else "Repository", item.opt("downloads")?.toString() ?: "—", id)
-                }
-                "GitHub" -> {
-                    val full = item.optString("full_name")
-                    if (full.isBlank()) continue
-                    val page = item.optString("html_url", "https://github.com/$full")
-                    out += ModelResult(provider, item.optString("name", full), item.optString("owner").let {
-                        item.optJSONObject("owner")?.optString("login") ?: it
-                    }, item.optString("description", "Public GitHub repository"),
-                        page, null, "Repository", item.opt("stargazers_count")?.toString() ?: "—", full)
-                }
-                "Roboflow Universe" -> {
-                    val workspace = item.optString("workspace")
-                    val project = item.optString("project")
-                    if (workspace.isBlank() || project.isBlank()) continue
-                    val page = "https://universe.roboflow.com/$workspace/$project"
-                    out += ModelResult(provider, item.optString("name", project), workspace,
-                        item.optString("description", "Public computer-vision project"), page, null,
-                        "Project · export availability varies", item.opt("stars")?.toString() ?: "—", "$workspace/$project")
-                }
-                "MossyModels" -> {
-                    val id = item.opt("id")?.toString() ?: item.optString("model_id")
-                    val name = item.optString("title", item.optString("name", "Model $id"))
-                    if (id.isBlank()) continue
-                    val page = item.optString("site_url", item.optString("url", "https://mossymodels.com/model/$id"))
-                    val extension = item.optString("file_extension", item.optString("file_type", "onnx"))
-                    out += ModelResult(provider, name, item.optString("uploader", item.optString("author", "Community")),
-                        item.optString("description", "Community ONNX model"),
-                        page, null, extension.uppercase(Locale.ROOT), item.opt("downloads")?.toString() ?: "—", id)
-                }
-            }
-        }
-        return out
-    }
-
-    private fun pathEncode(value: String): String = value.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8") }
-
-    private data class JSONObjectOrArray(val obj: JSONObject?, val array: JSONArray?)
-    private fun JSONObjectOrArray(text: String): JSONObjectOrArray {
-        val trimmed = text.trim()
-        return if (trimmed.startsWith("[")) JSONObjectOrArray(null, JSONArray(trimmed))
-        else JSONObjectOrArray(JSONObject(trimmed), null)
-    }
+    private fun pathEncode(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 }
