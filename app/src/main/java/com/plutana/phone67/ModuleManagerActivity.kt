@@ -753,10 +753,47 @@ class ModuleManagerActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(4) })
         row.getChildAt(0).isEnabled = !isSelected
+        if (modelFile.extension.equals("onnx", true) || modelFile.extension.equals("ort", true)) {
+            row.addView(action("INSPECT", false) { inspectOnnxModel(modelFile) },
+                LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
+        }
         row.addView(action("DELETE", false) { confirmDelete(file) },
-            LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(4) })
+            LinearLayout.LayoutParams(0, dp(46), if (modelFile.extension.equals("onnx", true) || modelFile.extension.equals("ort", true)) 0.8f else 1f).apply { leftMargin = dp(4) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
         addAnimatedCard(card)
+    }
+
+    private fun inspectOnnxModel(file: File) {
+        if (!file.isFile || file.length() <= 0L) {
+            AlertDialog.Builder(this).setTitle("Model unavailable")
+                .setMessage("The selected model file is missing or empty.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        DebugLog.info("ONNX_INSPECT_BEGIN: " + file.name + " bytes=" + file.length())
+        android.widget.Toast.makeText(this, "Inspecting graph tensors…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val contract = OnnxModelRuntime.inspect(file)
+                DebugLog.info("ONNX_INSPECT_OK: " + file.name + " inputs=" + contract.inputs.size + " outputs=" + contract.outputs.size + " backend=" + contract.backend)
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Model graph · " + file.name)
+                        .setMessage(contract.display())
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            } catch (e: Exception) {
+                DebugLog.error("ONNX_INSPECT_FAILED: " + file.name, e)
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("ONNX graph could not be opened")
+                        .setMessage(e.javaClass.simpleName + ": " + (e.message ?: "No error detail"))
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            }
+        }.start()
     }
 
     private fun download(module: Module) {
