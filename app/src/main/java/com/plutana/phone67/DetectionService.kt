@@ -431,9 +431,10 @@ class DetectionService : Service() {
                             publishStatus("Enemy detection error", "${e.javaClass.simpleName}: ${e.message ?: "No details"}")
                         }
                     }
-                    // Keep the separate MoveNet skeleton fresh without letting it delay
-                    // the faster Enemy scan. Normal pose-only mode still runs every frame.
-                    if (!yoloTargetMode || frameTime - lastMoveNetRunMs >= 220L) {
+                    // The selected module owns its own pipeline. Do not run the
+                    // unrelated MoveNet pose model while YOLO is selected: it does not
+                    // contribute detections in Enemy mode and only steals CPU time.
+                    if (!yoloTargetMode) {
                         lastMoveNetRunMs = frameTime
                         try {
                             runPose(image)
