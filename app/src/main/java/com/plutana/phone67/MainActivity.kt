@@ -594,7 +594,8 @@ class MainActivity : Activity() {
         val defaults = mapOf("hold_size_dp" to 64, "hold_opacity" to 78, "hold_color" to 0, "aim_point" to 0, "aim_response" to 2, "draw_color" to 0, "draw_thickness" to 1)
         fun render(view: TextView) {
             val value = prefs.getInt(key, defaults[key] ?: values.first())
-            val index = values.indexOf(value).let { if (it < 0) 0 else it }
+            val safeValue = value.coerceIn(values.minOrNull() ?: value, values.maxOrNull() ?: value)
+            val index = values.indexOf(safeValue).let { if (it < 0) 0 else it }
             view.text = "$label\n${labels[index]}"
         }
         return TextView(this).apply {
@@ -607,7 +608,8 @@ class MainActivity : Activity() {
             render(this)
             setOnClickListener {
                 val current = prefs.getInt(key, defaults[key] ?: values.first())
-                val currentIndex = values.indexOf(current).let { if (it < 0) 0 else it }
+                val safeCurrent = current.coerceIn(values.minOrNull() ?: current, values.maxOrNull() ?: current)
+                val currentIndex = values.indexOf(safeCurrent).let { if (it < 0) 0 else it }
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle(label)
                     .setItems(labels) { _, which ->
