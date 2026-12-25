@@ -36,6 +36,7 @@ class PoseOverlayView(context: Context) : View(context) {
     @Volatile private var showLabelBackground = true
     @Volatile private var showEnemyClass = true
     @Volatile private var showTrackIds = true
+    @Volatile private var showJointLabels = false
     private val stylePrefs = context.getSharedPreferences("screen_points", Context.MODE_PRIVATE)
     @Volatile private var poses: List<DetectedPose> = emptyList()
     // Short-term history prevents one bad inference from flinging a joint across the screen.
@@ -183,6 +184,7 @@ class PoseOverlayView(context: Context) : View(context) {
         showLabelBackground = stylePrefs.getBoolean("show_label_background", true)
         showEnemyClass = stylePrefs.getBoolean("show_enemy_class", true)
         showTrackIds = stylePrefs.getBoolean("show_track_id", true)
+        showJointLabels = stylePrefs.getBoolean("${modulePrefix}_show_joint_labels", stylePrefs.getBoolean("show_joint_labels", false))
         showDetectionCount = stylePrefs.getBoolean("show_detection_count", true)
         showModuleStatus = stylePrefs.getBoolean("show_module_status", true)
         showMouseGuideLine = stylePrefs.getBoolean("mouse_line_enabled", true)
@@ -533,6 +535,21 @@ class PoseOverlayView(context: Context) : View(context) {
                         }
                     }
                     if (valid(0)) canvas.drawCircle(points[0].x*w, points[0].y*h, jointRadius * 1.25f, jointPaint)
+                    if (showJointLabels) {
+                        val jointNames = arrayOf("HEAD", "L-SHOULDER", "R-SHOULDER", "L-HIP", "R-HIP")
+                        val jointIndices = intArrayOf(0, 5, 6, 11, 12)
+                        textPaint.textSize = 8.5f * density
+                        textPaint.color = linePaint.color
+                        for (i in jointIndices.indices) {
+                            val point = points[jointIndices[i]]
+                            if (point.confidence >= .55f) {
+                                canvas.drawText(jointNames[i], (point.x * w + 5f * density).coerceAtMost(w - 55f * density),
+                                    (point.y * h - 5f * density).coerceAtLeast(10f * density), textPaint)
+                            }
+                        }
+                        textPaint.textSize = 11f * density
+                        textPaint.color = Color.WHITE
+                    }
                 }
             }
         }
