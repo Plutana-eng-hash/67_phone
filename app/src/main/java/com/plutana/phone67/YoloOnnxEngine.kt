@@ -16,7 +16,7 @@ import kotlin.math.min
  * float32 detection output [1,features,candidates] / [1,candidates,features].
  * This is intentionally strict: arbitrary ONNX graphs are not assumed to be YOLO.
  */
-class YoloOnnxEngine(file: File) : Closeable {
+class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession
     private val inputName: String
@@ -90,7 +90,7 @@ class YoloOnnxEngine(file: File) : Closeable {
     }
 
     @Synchronized
-    fun detect(image: Image, threshold: Float = .25f): List<YoloBox> {
+    override fun detect(image: Image, threshold: Float): List<YoloBox> {
         val plane = image.planes[0]
         val src = plane.buffer
         val scale = min(inputWidth.toFloat() / image.width, inputHeight.toFloat() / image.height)
