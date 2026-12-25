@@ -803,12 +803,22 @@ class DetectionService : Service() {
         // Report the detector that is actually driving the MOVE target, not merely
         // a model runtime that happens to be initialized for skeleton rendering.
         val modelPrefs = getSharedPreferences("models", MODE_PRIVATE)
-        val activeModule = if (yoloTargetMode && yoloEngine != null) {
-            modelPrefs.getString("selected_yolo_tflite", null)?.let { File(it).name } ?: "Selected YOLO module"
+        val activePath = if (yoloTargetMode && yoloEngine != null) {
+            modelPrefs.getString("selected_yolo_tflite", null)
         } else {
-            loadedPoseModuleName
+            modelPrefs.getString("selected_tflite", null)
         }
-        overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null)
+        val activeModule = activePath?.let { File(it).name } ?: if (yoloTargetMode) "Selected YOLO module" else loadedPoseModuleName
+        val settingsStem = activePath?.let { File(it).name.substringBeforeLast('.').lowercase(java.util.Locale.ROOT) }
+            ?.replace(Regex("[^a-z0-9]+"), "_")?.trim('_')
+        val settingsPrefix = when {
+            settingsStem.isNullOrBlank() && yoloTargetMode -> "module_phi_ai_v3_enemy_yolo"
+            settingsStem.isNullOrBlank() -> "module_movenet_multipose_lightning"
+            settingsStem.contains("phi_ai_v3") || settingsStem.contains("phi_ai_v3_enemy_yolo") -> "module_phi_ai_v3_enemy_yolo"
+            settingsStem.contains("movenet") -> "module_movenet_multipose_lightning"
+            else -> "module_$settingsStem"
+        }
+        overlay?.setModuleStatus(activeModule, interpreter != null || yoloEngine != null, settingsPrefix)
         holdControl?.visibility = if (overlayVisible && prefs.getBoolean("show_hold", true)) android.view.View.VISIBLE else android.view.View.GONE
         val size = dp(prefs.getInt("hold_size_dp", 64).coerceIn(48, 160))
         holdControlParams?.let { lp ->
