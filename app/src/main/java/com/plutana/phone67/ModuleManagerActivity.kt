@@ -333,10 +333,18 @@ class ModuleManagerActivity : Activity() {
         c.addView(label("Downloads / stars: ${model.downloads}"))
         c.addView(action("OPEN ORIGINAL MODEL PAGE", true) { openExternal(model.pageUrl) },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
-        model.downloadUrl?.let { url ->
-            c.addView(action("DOWNLOAD ONNX FILE", false) {
-                downloadProviderArtifact(model, url)
+        if (model.provider == "MossyModels") {
+            c.addView(action("DOWNLOAD ON OFFICIAL WEBSITE", false) {
+                DebugLog.info("PROVIDER_EXTERNAL_DOWNLOAD provider=MossyModels id=${model.rawId} page=${model.pageUrl} reason=Turnstile_required")
+                openExternal(model.pageUrl)
             }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
+            c.addView(label("MossyModels requires a valid Turnstile token for every API file download. Download on its official page, then import the file here."))
+        } else {
+            model.downloadUrl?.let { url ->
+                c.addView(action("DOWNLOAD ONNX FILE", false) {
+                    downloadProviderArtifact(model, url)
+                }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
+            }
         }
         addAnimatedCard(c)
     }
