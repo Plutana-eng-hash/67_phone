@@ -782,10 +782,11 @@ class ModuleManagerActivity : Activity() {
             file.name.equals("phi-ai-v3-enemy-yolo.tflite", true) ||
             modelFile.name.equals("PHI_AI_V3.tflite", true) ||
             modelFile.name.equals("phi-ai-v3-enemy-yolo.tflite", true)
-        val isGenericOnnx = (isBundle && adapter in setOf("onnx_generic", "ort_generic")) || (!isBundle && file.extension.equals("ort", true))
+        val isGenericOnnx = (isBundle && adapter in setOf("onnx_generic", "ort_generic")) ||
+            (!isBundle && (file.extension.equals("onnx", true) || file.extension.equals("ort", true)))
         val isExecuTorch = (isBundle && adapter in setOf("executorch_generic", "executorch_pte")) ||
             (!isBundle && file.extension.equals("pte", true))
-        val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo" || file.extension.equals("onnx", true)
+        val isYolo = if (isBundle) adapter in setOf("yolo_tflite", "yolo_onnx") else isKnownEnemyModel || module?.id == "phi-ai-v3-enemy-yolo"
         val isSelected = if (isGenericOnnx) {
             prefs.getString("selected_generic_model_path", null) == modelFile.absolutePath
         } else if (isExecuTorch) {
@@ -921,6 +922,10 @@ class ModuleManagerActivity : Activity() {
         if (modelFile.extension.equals("onnx", true) || modelFile.extension.equals("ort", true)) {
             row.addView(action("INSPECT", false) { inspectOnnxModel(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
+            if (modelFile.extension.equals("onnx", true) && !isYolo) {
+                row.addView(action("TRY YOLO", false) { trySelectYoloOnnx(modelFile) },
+                    LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
+            }
         } else if (isExecuTorch) {
             row.addView(action("INSPECT", false) { inspectExecuTorchModel(modelFile) },
                 LinearLayout.LayoutParams(0, dp(46), 0.8f).apply { leftMargin = dp(4) })
@@ -962,6 +967,30 @@ class ModuleManagerActivity : Activity() {
                         .setMessage(e.javaClass.simpleName + ": " + (e.message ?: "No error detail"))
                         .setPositiveButton("OK", null)
                         .show()
+                }
+            }
+        }.start()
+    }
+
+    private fun trySelectYoloOnnx(file: File) {
+        if (!file.isFile || file.length() <= 0L) return
+        android.widget.Toast.makeText(this, "Checking YOLO input/output tensor contract…", android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                YoloOnnxEngine(file).use { /* Constructor validates the complete YOLO tensor contract. */ }
+                runOnUiThread {
+                    activateYolo(file)
+                    renderList()
+                    AlertDialog.Builder(this).setTitle("YOLO model validated")
+                        .setMessage("${file.name} passed the YOLO ONNX input/output contract checks and is selected for the independent YOLO detector.")
+                        .setPositiveButton("OK", null).show()
+                }
+            } catch (e: Exception) {
+                DebugLog.error("ONNX_YOLO_ADAPTER_REJECTED file=${file.name}", e)
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Not a supported YOLO model")
+                        .setMessage("This ONNX graph remains available in the generic ONNX runtime. It was not activated as YOLO.\\n\\n${e.message ?: e.javaClass.simpleName}")
+                        .setPositiveButton("OK", null).show()
                 }
             }
         }.start()
