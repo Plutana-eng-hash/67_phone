@@ -953,6 +953,34 @@ class MainActivity : Activity() {
         if (hasFocus) applyImmersiveNavigationBar()
     }
 
+    // Android sends mouse secondary-button clicks as generic motion events,
+    // separate from touch ACTION_DOWN/ACTION_UP.
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        val mouseSource = event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) ||
+            event.isFromSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE)
+        if (mouseSource) {
+            val prefs = getSharedPreferences("screen_points", MODE_PRIVATE)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_BUTTON_PRESS -> {
+                    if (event.actionButton == MotionEvent.BUTTON_SECONDARY &&
+                        prefs.getBoolean("mouse_hold_enabled", true)) {
+                        prefs.edit().putBoolean("mouse_assist_active", true).apply()
+                        DebugLog.info("Activity received physical RMB press; source=" + event.source + ", deviceId=" + event.deviceId)
+                        return true
+                    }
+                }
+                MotionEvent.ACTION_BUTTON_RELEASE -> {
+                    if (event.actionButton == MotionEvent.BUTTON_SECONDARY) {
+                        prefs.edit().putBoolean("mouse_assist_active", false).apply()
+                        DebugLog.info("Activity received physical RMB release; source=" + event.source + ", deviceId=" + event.deviceId)
+                        return true
+                    }
+                }
+            }
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
         applyImmersiveNavigationBar()
