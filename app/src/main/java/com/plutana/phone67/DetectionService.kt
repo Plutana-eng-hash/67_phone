@@ -513,7 +513,8 @@ class DetectionService : Service() {
                     reconfiguringCapture.set(false)
                 }
             }
-            try { oldReader?.close() } catch (_: Exception) {}
+            // Queue old-reader disposal behind any in-flight inference using its Image.
+            worker.execute { try { oldReader?.close() } catch (e: Exception) { DebugLog.warn("Old ImageReader close failed: ${e.message}") } }
         } catch (e: Exception) {
             reconfiguringCapture.set(false)
             DebugLog.error("Could not rebuild capture surface after display rotation", e)
@@ -1219,18 +1220,23 @@ class DetectionService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         try { overlay?.let { wm.removeView(it) } } catch (_: Exception) {}
         try { holdControl?.let { wm.removeView(it) } } catch (_: Exception) {}
-        virtualDisplay?.release(); reader?.close(); projection?.stop(); inputBuffer = null
+        // Stop frame production first; the worker owns Images until its finally block.
+        virtualDisplay?.release()
+        projection?.stop()
+        inputBuffer = null
         try {
             worker.submit {
+                try { reader?.close() } catch (e: Exception) { DebugLog.warn("ImageReader close failed during shutdown: ${e.message}") }
+                reader = null
                 try { interpreter?.close() } catch (_: Exception) {}
                 try { gpuDelegate?.close() } catch (_: Exception) {}
                 try { yoloEngine?.close() } catch (_: Exception) {}
                 interpreter = null
                 gpuDelegate = null
                 yoloEngine = null
-            }.get(2, java.util.concurrent.TimeUnit.SECONDS)
-        } catch (e: Exception) { DebugLog.warn("Interpreter cleanup timed out: ${e.message}") }
-        worker.shutdownNow()
+            }.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) { DebugLog.warn("Inference/resource cleanup is still draining: ${e.message}") }
+        worker.shutdown()
         imageCallbackThread?.quitSafely(); imageCallbackThread = null
         DebugLog.info("DetectionService destroyed; releasing capture resources")
         stopForeground(STOP_FOREGROUND_REMOVE)
