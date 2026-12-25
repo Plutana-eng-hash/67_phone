@@ -12,6 +12,10 @@ import java.nio.ByteOrder
 import kotlin.math.max
 import kotlin.math.min
 
+interface YoloDetectionEngine : Closeable {
+    fun detect(image: Image, confidenceThreshold: Float = 0.25f): List<YoloBox>
+}
+
 data class YoloBox(val left: Float, val top: Float, val right: Float, val bottom: Float, val confidence: Float) {
     val targetX: Float get() = ((left + right) * 0.5f).coerceIn(0f, 1f)
     // Stable upper-body anchor: 22% down from the top edge, not a claimed head landmark.
@@ -22,7 +26,7 @@ data class YoloBox(val left: Float, val top: Float, val right: Float, val bottom
  * Runtime adapter for Ultralytics YOLO detection exports (float32 TFLite).
  * The original .pt checkpoint must first be exported with the companion workflow.
  */
-class YoloTfliteEngine(modelFile: File) : Closeable {
+class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
     private var interpreter: Interpreter
     private var gpuDelegate: GpuDelegate? = null
     private val inputWidth: Int
