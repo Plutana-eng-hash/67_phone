@@ -134,9 +134,7 @@ class ModuleManagerActivity : Activity() {
 
         searchPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sourcePicker = Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
-                "Built-in catalog", "MossyModels", "Hugging Face", "Roboflow Universe", "GitHub"
-            ))
+            adapter = android.widget.ArrayAdapter(this@ModuleManagerActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Hugging Face"))
             setSelection(0)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
@@ -172,14 +170,7 @@ class ModuleManagerActivity : Activity() {
         listOf("Fortnite", "Pose", "YOLO", "Object Detection", "Tracking", "Person").forEach { keyword ->
             keywordRow.addView(action(keyword.uppercase(Locale.ROOT), false) {
                 search.setText(keyword)
-                if (keyword.equals("Fortnite", true)) {
-                    val idx = (0 until sourcePicker.count).firstOrNull {
-                        sourcePicker.getItemAtPosition(it).toString() == "Roboflow Universe"
-                    } ?: 0
-                    sourcePicker.setSelection(idx)
-                    selectedSource = "Roboflow Universe"
-                    updateSourceHint()
-                }
+                selectedSource = "Hugging Face"
             }, LinearLayout.LayoutParams(-2, dp(34)).apply { rightMargin = dp(5) })
         }
         keywordScroll.addView(keywordRow)
