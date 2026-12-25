@@ -68,7 +68,7 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
         } catch (gpuError: Exception) {
             android.util.Log.w("67_phone", "YOLO GPU unavailable; using XNNPACK CPU", gpuError)
             Interpreter(modelFile, Interpreter.Options()
-                .setNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+                .setNumThreads((Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1).coerceAtMost(4))
                 .setUseXNNPACK(true))
         }
         interpreter = createdInterpreter
@@ -100,7 +100,7 @@ class YoloTfliteEngine(modelFile: File) : YoloDetectionEngine {
             if (selectedDelegate != null) {
                 var cpuCandidate: Interpreter? = null
                 try {
-                    val threads = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
+                    val threads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1).coerceAtMost(4)
                     cpuCandidate = Interpreter(modelFile, Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true))
                     require(cpuCandidate.getInputTensor(0).shape().contentEquals(input.shape())) {
                         "YOLO CPU/GPU input tensor shapes differ"
