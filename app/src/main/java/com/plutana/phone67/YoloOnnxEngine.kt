@@ -29,6 +29,7 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
     private val channelsFirst: Boolean
     private val inputType: ai.onnxruntime.OnnxJavaType
     private val outputName: String
+    private val outputType: ai.onnxruntime.OnnxJavaType
     private val outputShape: LongArray
     private val outputChannelsFirst: Boolean
     private val featureCount: Int
@@ -81,10 +82,11 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             val outInfo = session.outputInfo[outputName]?.info as? ai.onnxruntime.TensorInfo
                 ?: error("ONNX output '$outputName' is not a tensor")
             outputShape = outInfo.shape
-            require((outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT ||
-                outInfo.type == ai.onnxruntime.OnnxJavaType.FLOAT16) &&
+            outputType = outInfo.type
+            require((outputType == ai.onnxruntime.OnnxJavaType.FLOAT ||
+                outputType == ai.onnxruntime.OnnxJavaType.FLOAT16) &&
                 outputShape.size == 3 && outputShape[0] == 1L) {
-                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=${outInfo.type}; expected FLOAT32/FLOAT16 rank-3 output"
+                "Unsupported YOLO output: shape=${outputShape.contentToString()} type=$outputType; expected FLOAT32/FLOAT16 rank-3 output"
             }
             outputChannelsFirst = outputShape[1] in 5L..256L && outputShape[2] > outputShape[1]
             featureCount = (if (outputChannelsFirst) outputShape[1] else outputShape[2]).toInt()
@@ -155,10 +157,11 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
             val result = session.run(mapOf(inputName to tensor))
             try {
                 val out = result[outputName].orElseThrow() as OnnxTensor
-                val values = out.floatBuffer
+                val floatValues = if (outputType == ai.onnxruntime.OnnxJavaType.FLOAT) out.floatBuffer else null
+                val halfValues = if (outputType == ai.onnxruntime.OnnxJavaType.FLOAT16) out.shortBuffer else null
                 fun v(feature: Int, candidate: Int): Float {
                     val index = if (outputChannelsFirst) feature * candidateCount + candidate else candidate * featureCount + feature
-                    return values.get(index)
+                    return if (floatValues != null) floatValues.get(index) else halfToFloat(halfValues!!.get(index))
                 }
                 val boxes = ArrayList<YoloBox>()
                 for (i in 0 until candidateCount) {
@@ -188,6 +191,26 @@ class YoloOnnxEngine(file: File) : YoloDetectionEngine {
                 return kept
             } finally { result.close() }
         } finally { tensor.close() }
+    }
+
+    private fun halfToFloat(value: Short): Float {
+        val h = value.toInt() and 0xffff
+        val sign = (h and 0x8000) shl 16
+        var exponent = (h ushr 10) and 0x1f
+        var mantissa = h and 0x03ff
+        val bits = when (exponent) {
+            0 -> {
+                if (mantissa == 0) sign else {
+                    exponent = 1
+                    while ((mantissa and 0x0400) == 0) { mantissa = mantissa shl 1; exponent-- }
+                    mantissa = mantissa and 0x03ff
+                    sign or ((exponent + 127 - 15) shl 23) or (mantissa shl 13)
+                }
+            }
+            31 -> sign or 0x7f800000 or (mantissa shl 13)
+            else -> sign or ((exponent + 127 - 15) shl 23) or (mantissa shl 13)
+        }
+        return java.lang.Float.intBitsToFloat(bits)
     }
 
     /** IEEE-754 binary16 conversion; keeps FP16 graph inputs native without rewriting the model. */
