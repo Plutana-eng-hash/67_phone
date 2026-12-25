@@ -749,7 +749,7 @@ class DetectionService : Service() {
                         DebugLog.info("MODULE RELOAD_POSE_VALIDATING: ${file.name}")
                         createCompatibleInterpreter(file.readBytes()).also { candidatePoseName = file.name }
                     } else {
-                        createCompatibleInterpreter(builtinBytes)
+                        createCompatibleInterpreter(builtinBytes ?: error("Built-in pose model bytes were not loaded"))
                     }
                 } else if (detector == "yolo") {
                     // Independent YOLO task: no MoveNet interpreter is loaded in this mode.
