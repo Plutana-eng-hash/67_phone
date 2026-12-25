@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 
 /** Public model catalog clients. Provider errors are returned with HTTP details for diagnostics. */
 object ModelProviderClient {
