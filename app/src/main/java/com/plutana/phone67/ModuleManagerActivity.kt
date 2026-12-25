@@ -54,7 +54,7 @@ class ModuleManagerActivity : Activity() {
             "mediapipe-pose-landmarker-lite",
             "MediaPipe Pose Landmarker · Lite",
             "33-point pose · research module",
-            "Official LiteRT community MediaPipe bundle with a detector and 33-landmark model. Download and store only: the current 67_phone pose runtime expects MoveNet's 17-point output, so this .task bundle is not activated until its dedicated MediaPipe adapter is added.",
+            "33-landmark pose bundle. Stored for research until its dedicated MediaPipe adapter is available.",
             "BlazePose GHUM · FP16 · 33 landmarks",
             "task",
             "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/resolve/main/pose_landmarker_lite.task",
@@ -66,7 +66,7 @@ class ModuleManagerActivity : Activity() {
             "mediapipe-pose-landmarker-full",
             "MediaPipe Pose Landmarker · Full",
             "33-point pose · research module",
-            "Higher-capacity 33-landmark MediaPipe bundle. Stored for research only; it requires the MediaPipe Tasks runtime and coordinate adapter before activation.",
+            "Higher-capacity 33-landmark pose bundle. Requires the MediaPipe Tasks runtime and coordinate adapter.",
             "BlazePose GHUM · FP16 · 33 landmarks",
             "task",
             "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full/resolve/main/pose_landmarker_full.task",
@@ -78,7 +78,7 @@ class ModuleManagerActivity : Activity() {
             "phi-ai-v3-enemy-yolo",
             "PHI AI V3 · Enemy Detector",
             "Object detection · YOLO11s",
-            "Plutana's Enemy detection model. Downloads the Android-ready TFLite build from the official 67_phone M release. Uses the upper-center of each detected Enemy box for MOVE; MoveNet remains available for skeletons.",
+            "Android-ready enemy detector. Uses the upper-center of each detected box as its target; MoveNet can remain the separate pose companion.",
             "YOLO11s · 320 × 320 · FP32",
             "tflite",
             "https://github.com/Plutana-eng-hash/67_phone/releases/download/M/PHI_AI_V3.tflite",
@@ -90,7 +90,7 @@ class ModuleManagerActivity : Activity() {
             "movenet-multipose-lightning",
             "MoveNet MultiPose Lightning",
             "Pose detection",
-            "Official TensorFlow Hub multi-person pose model. This is the model family used by 67_phone's built-in engine; compatible downloads can be selected by the app.",
+            "Built-in-compatible multi-person pose model for person tracking and skeleton overlays.",
             "1 · Float16 TFLite",
             "tflite",
             "https://tfhub.dev/google/lite-model/movenet/multipose/lightning/tflite/float16/1?lite-format=tflite",
@@ -102,7 +102,7 @@ class ModuleManagerActivity : Activity() {
             "rtmpose-tiny-aic-coco",
             "RTMPose-Tiny AIC-COCO",
             "Pose checkpoint",
-            "Official OpenMMLab RTMPose-Tiny AIC-COCO checkpoint. The Python GitHub Actions converter can export it to ONNX with MMDeploy. The converted ONNX still needs the Android ONNX Runtime + SimCC adapter before it can be selected for live inference.",
+            "Compact pose checkpoint. Requires the RTMPose SimCC adapter before live inference.",
             "PyTorch checkpoint",
             "pth",
             "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-tiny_simcc-aic-coco_pt-aic-coco_420e-256x192-cfc8f33d_20230126.pth",
@@ -490,39 +490,8 @@ class ModuleManagerActivity : Activity() {
                     setTextColor(Color.WHITE)
                 })
                 mainContent.addView(hero)
-                val featured = card()
-                featured.addView(title("Featured models"))
-                featured.addView(label("MoveNet MultiPose Lightning · TFLite · human pose tracking"))
-                featured.addView(action("VIEW MOVENET IN LIBRARY", false) {
-                    selectTab("browse")
-                    search.setText("MoveNet")
-                }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(7) })
-                val enemyModule = modules.first { it.id == "phi-ai-v3-enemy-yolo" }
-                featured.addView(label("PHI AI V3 · Enemy Detector · YOLO11s · 320 × 320 · Android-ready TFLite. Downloading this module automatically selects it as the Enemy target."))
-                featured.addView(action(if (files.any { it.name == fileName(enemyModule) }) "OPEN ENEMY DETECTOR IN INSTALLED" else "DOWNLOAD PHI AI V3 ENEMY DETECTOR", true) {
-                    if (files.any { it.name == fileName(enemyModule) }) {
-                        selectTab("installed")
-                        search.setText("phi-ai-v3")
-                    } else {
-                        download(enemyModule)
-                    }
-                }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
-                featured.addView(label("MOSSYMODELS · COMMUNITY YOLO ONNX"))
-                featured.addView(label("These community pages offer ONNX and PyTorch downloads. For direct Android use, download the ONNX file from the page, then import it in INSTALLED. The app routes .onnx files to its ONNX Runtime YOLO detector; .pt/.pth checkpoints are not activated directly."))
-                listOf(
-                    "EXOAI FN · MODEL 866" to "https://mossymodels.com/model/866",
-                    "FN ZEN 1.0 · MODEL 953" to "https://mossymodels.com/model/953",
-                    "320 · MODEL 320" to "https://mossymodels.com/model/320"
-                ).forEach { (caption, url) ->
-                    featured.addView(action(caption, false) { openExternal(url) },
-                        LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-                }
-                mainContent.addView(featured)
-                val note = card()
-                note.addView(title("Compatibility"))
-                note.addView(label("TFLite models are not automatically compatible just because they download. The app checks the expected model contract before loading. ONNX, PyTorch, GGUF, and other files remain stored-only until a matching runtime is available."))
-                mainContent.addView(note)
             }
+            "browse" -> {            }
             "browse" -> {
                 val installed = installedFiles().map { it.name }.toSet()
                 val shown = modules.filter {
@@ -639,7 +608,7 @@ class ModuleManagerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(84), dp(84)).apply { rightMargin = dp(12) })
+        header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(56), dp(56)).apply { rightMargin = dp(12) })
         val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         details.addView(title(module.name))
         details.addView(label(module.category))
@@ -828,7 +797,7 @@ class ModuleManagerActivity : Activity() {
     }
 
     private fun moduleArtwork(module: Module): ImageView {
-        val size = dp(96)
+        val size = dp(64)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -840,10 +809,10 @@ class ModuleManagerActivity : Activity() {
             else -> Color.rgb(27, 20, 36)
         }
         paint.color = base
-        canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), dp(18).toFloat(), dp(18).toFloat(), paint)
+        canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), dp(10).toFloat(), dp(10).toFloat(), paint)
         paint.color = Color.rgb(190, 155, 245)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = dp(3).toFloat()
+        paint.strokeWidth = dp(2).toFloat()
         val cx = size / 2f
         val cy = size / 2f
         if (module.id == "phi-ai-v3-enemy-yolo") {
@@ -908,7 +877,7 @@ class ModuleManagerActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         if (module != null) {
-            header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(68), dp(68)).apply { rightMargin = dp(11) })
+            header.addView(moduleArtwork(module), LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(11) })
         } else {
             val icon = TextView(this).apply {
                 text = if (isBundle) "ZIP" else file.extension.uppercase(Locale.ROOT).take(4)
