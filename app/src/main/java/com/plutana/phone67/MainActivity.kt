@@ -767,7 +767,15 @@ class MainActivity : Activity() {
         } else {
             "Target detector: Pose"
         }
-        modelStatus.text = "$poseStatus\n$targetStatus"
+        val genericPath = prefs.getString("selected_generic_model_path", null)
+        val genericFile = genericPath?.let { File(it) }
+        val genericStatus = when {
+            genericPath.isNullOrBlank() -> null
+            genericFile?.isFile == true && genericFile.length() > 0L ->
+                "Selected graph API: ${genericFile.name} · ${genericFile.extension.uppercase(Locale.ROOT)} · inspect/run through ONNX tensor API"
+            else -> "SELECTED GRAPH FILE MISSING: $genericPath"
+        }
+        modelStatus.text = listOfNotNull(poseStatus, targetStatus, genericStatus).joinToString("\n")
     }
 
     private fun displayName(uri: Uri): String {
